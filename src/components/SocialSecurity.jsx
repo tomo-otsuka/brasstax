@@ -28,13 +28,11 @@ import {
   Warning,
   Timeline,
   AttachMoney,
-  CalendarToday,
   TrendingDown,
   TrendingUp,
   AccountBalance,
   Star,
   Person,
-  FamilyRestroom,
   Share,
   Calculate,
 } from "@mui/icons-material";
@@ -76,203 +74,6 @@ ChartJS.register(
 );
 
 // --- Data ---
-/* eslint-disable no-unused-vars */
-
-const originData = {
-  signed: "August 14, 1935",
-  firstTaxes: "January 1, 1937",
-  firstBenefits: "January 1, 1940",
-  firstCheckDate: "January 31, 1940",
-  firstRecipient: "Ida M. Fuller",
-  firstCheckAmount: 22.54,
-  totalContributed: 24.75,
-  legislation: "Social Security Act (H.R. 7260), Public Law 74-271",
-  president: "Franklin D. Roosevelt",
-  originalCoverage: "~50 million workers (~60% of workforce)",
-  originalTaxRate:
-    "1% each from employer and employee (2% total) on first $3,000",
-  excluded: "Agricultural workers, domestic workers, self-employed farmers",
-};
-
-const keyAmendments = [
-  {
-    year: 1939,
-    name: "Social Security Amendments of 1939",
-    summary:
-      "Added survivors and dependents benefits; shifted from individual accounts to pay-as-you-go system; advanced monthly benefits to 1940.",
-  },
-  {
-    year: 1950,
-    name: "Social Security Amendments of 1950",
-    summary:
-      "Extended coverage to ~10 million more workers (farmers, self-employed, government workers); substantially increased benefits; raised wage base to $3,600.",
-  },
-  {
-    year: 1954,
-    name: "Social Security Amendments of 1954",
-    summary:
-      "Added disability freeze provision; extended coverage to self-employed farmers, ministers, members of religious orders; added coverage for state/local government employees.",
-  },
-  {
-    year: 1956,
-    name: "Social Security Amendments of 1956",
-    summary:
-      "Created Disability Insurance (DI) benefits for workers aged 50–64; lowered widow retirement age to 62; added benefits for disabled children.",
-  },
-  {
-    year: 1965,
-    name: "Social Security Amendments of 1965",
-    summary:
-      "Created Medicare (Titles XVIII); added Supplemental Security Income (SSI) program (1972); increased cash benefits; liberalized eligibility.",
-  },
-  {
-    year: 1972,
-    name: "Social Security Amendments of 1972",
-    summary:
-      "Established SSI program (aged, blind, disabled); created automatic COLAs starting 1975; expanded Medicare.",
-  },
-  {
-    year: 1977,
-    name: "Social Security Amendments of 1977",
-    summary:
-      "Reformed benefit formula to protect higher earners; phased in gradual increase to Normal Retirement Age (NRA) from 65 to 66–67; aimed to restore long-range solvency.",
-  },
-  {
-    year: 1983,
-    name: "Social Security Amendments of 1983",
-    summary:
-      "Greenspan Commission reforms: phased in gradual increase of NRA to 67 for those born 1955+; taxed benefits for higher earners; brought federal employees into Social Security; increased payroll tax on benefits.",
-  },
-  {
-    year: 2000,
-    name: "Senior Citizens' Freedom to Work Act",
-    summary:
-      "Eliminated retirement earnings test for beneficiaries at or above Normal Retirement Age.",
-  },
-];
-
-const parameterEvolution = [
-  {
-    era: "1937",
-    taxRate: "2%",
-    wageBase: "$3,000",
-    NRA: "65",
-    earliest: "65",
-    maxMonthly: "~$73",
-  },
-  {
-    era: "1950",
-    taxRate: "2.25%",
-    wageBase: "$3,600",
-    NRA: "65",
-    earliest: "62",
-    maxMonthly: "~$140",
-  },
-  {
-    era: "1977",
-    taxRate: "12.4%",
-    wageBase: "~$16,500",
-    NRA: "65 (phasing up)",
-    earliest: "62",
-    maxMonthly: "~$600",
-  },
-  {
-    era: "2024",
-    taxRate: "12.4%",
-    wageBase: "$168,600",
-    NRA: "66–67",
-    earliest: "62",
-    maxMonthly: "$3,822",
-  },
-];
-
-const beneficiaryBreakdown = [
-  {
-    category: "Retired Workers & Dependents",
-    count: 53000000,
-    pct: 79,
-    icon: <AccountBalance />,
-  },
-  {
-    category: "Disabled Workers & Dependents",
-    count: 9000000,
-    pct: 13,
-    icon: <Person />,
-  },
-  {
-    category: "Survivors of Deceased Workers",
-    count: 6000000,
-    pct: 9,
-    icon: <FamilyRestroom />,
-  },
-];
-
-const beneficiaryBreakdownData = {
-  labels: beneficiaryBreakdown.map((b) => b.category),
-  datasets: [
-    {
-      data: beneficiaryBreakdown.map((b) => b.pct),
-      backgroundColor: ["#6366f1", "#a855f7", "#ec4899"],
-      borderColor: ["#6366f1", "#a855f7", "#ec4899"],
-      borderWidth: 2,
-      hoverOffset: 8,
-    },
-  ],
-};
-
-const beneficiaryBreakdownOptions = {
-  responsive: true,
-  plugins: {
-    legend: {
-      position: "bottom",
-      labels: { padding: 20, usePointStyle: true },
-    },
-    tooltip: {
-      callbacks: {
-        label: (ctx) => `${ctx.label}: ${ctx.parsed}% of beneficiaries`,
-      },
-    },
-  },
-};
-
-const currentStats = {
-  totalBeneficiaries: "67 million",
-  retiredAndDependents: "53 million",
-  disabledAndDependents: "9 million",
-  survivors: "6 million",
-  coveredWorkers: "~183 million",
-  totalCost2023Billion: "$1,392 billion",
-  totalIncome2023Billion: "$1,351 billion",
-  trustFundReservesBillion: "$2.788 trillion",
-  payrollTaxRate: "12.4% (6.2% + 6.2%)",
-  taxableWageBase: "$168,600 (2024)",
-  maxMonthlyBenefitFRA: "$3,822 (2024)",
-  averageDIMonthly: "~$1,483/month (2024)",
-  workersPerBeneficiary2023: "2.7",
-  workersPerBeneficiary2040: "2.3",
-};
-
-const depletionDates = {
-  intermediate: {
-    OASI: "2033",
-    combinedOASDI: "2035",
-    DI: "Not depleted (through 2098)",
-    OASIBenefitsAfterDepletionPct: 79,
-    combinedBenefitsAfterDepletionPct: 83,
-  },
-  highCost: { OASI: "2031", combinedOASDI: "2032", DI: "2043" },
-  lowCost: { OASI: "2040", combinedOASDI: "2080", fullBenefitsResumed: "2086" },
-  stochastic95PctRange: "2032–2043",
-};
-
-const solvencyNumbers = {
-  actuarialDeficitPctPayroll: "3.50% of taxable payroll",
-  actuarialDeficitPctGDP: "1.2% of GDP",
-  unfundedObligationTrillions: "$22.6 trillion (75-year present value)",
-  payrollTaxIncreaseNeeded: "From 12.4% to 15.73% (+3.33 percentage points)",
-  benefitReductionNeededPct:
-    "20.8% across the board (24.8% for new beneficiaries)",
-};
 
 const demographicAnalysis = {
   benefitMost: [
@@ -337,6 +138,14 @@ const demographicAnalysis = {
       status: "Receive ~50% of parent's benefit; average ~$1,000/month",
     },
   ],
+};
+
+const solvencyNumbers = {
+  actuarialDeficitPctPayroll: "4.42% of taxable payroll",
+  unfundedObligationTrillions: "~$31 trillion (75-year present value)",
+  payrollTaxIncreaseNeeded: "From 12.4% to 16.82% (+4.42 percentage points)",
+  benefitReductionNeededPct:
+    "~28% immediate across the board (or 22% OASI cut in 2032 / 17% combined in 2034)",
 };
 
 const roiComparison = [
@@ -417,9 +226,11 @@ const roiChartOptions = {
       title: {
         display: true,
         text: "Benefit Multiplier (Log Scale)",
+        color: "rgba(255, 255, 255, 0.7)",
         font: { weight: "bold" },
       },
       ticks: {
+        color: "rgba(255, 255, 255, 0.6)",
         callback: function (value) {
           if (
             value === 0.1 ||
@@ -433,6 +244,11 @@ const roiChartOptions = {
           return null;
         },
       },
+      grid: { color: "rgba(255, 255, 255, 0.1)" },
+    },
+    y: {
+      ticks: { color: "rgba(255, 255, 255, 0.7)" },
+      grid: { color: "rgba(255, 255, 255, 0.08)" },
     },
   },
 };
@@ -457,14 +273,14 @@ const generationalData = [
     taxExperience:
       "First generation to pay the modern 12.4% rate for bulk of high-earning years.",
     outcome:
-      "Generally positive return. The vast majority will lock in full benefits before the 2035 trust fund depletion.",
+      "Generally positive return. The vast majority will lock in full benefits before the 2032–2034 trust fund depletion.",
   },
   {
     generation: "Generation X (1965–1980)",
     taxExperience:
       "Paid 12.4% for entire careers. Faced gradual increase of FRA from 65 to 67.",
     outcome:
-      "Tail-end will reach FRA right as Trust Fund depletes (2033-2035). At high risk of facing ~17% automatic benefit cuts.",
+      "Tail-end will reach FRA right as Trust Fund depletes (2032–2034). At high risk of facing ~17–22% automatic benefit cuts.",
   },
   {
     generation: "Millennials & Gen Z (1981+)",
@@ -544,7 +360,9 @@ const historicalProjections = [
   { year: "2003", depletion: "2042" },
   { year: "2009", depletion: "2037" },
   { year: "2011", depletion: "2036" },
-  { year: "2024 (current)", depletion: "2035 (combined), 2033 (OASI)" },
+  { year: "2024", depletion: "2035 (combined), 2033 (OASI)" },
+  { year: "2025", depletion: "2034 (combined), 2033 (OASI)" },
+  { year: "2026 (current)", depletion: "2034 (combined), 2032 (OASI)" },
 ];
 
 const historicalProjectionData = {
@@ -593,64 +411,32 @@ const historicalProjectionOptions = {
   scales: {
     x: {
       type: "linear",
-      title: { display: true, text: "Report Year" },
+      title: {
+        display: true,
+        text: "Report Year",
+        color: "rgba(255, 255, 255, 0.7)",
+      },
       ticks: {
+        color: "rgba(255, 255, 255, 0.6)",
         stepSize: 5,
         callback: (value) => value.toString(),
       },
+      grid: { color: "rgba(255, 255, 255, 0.1)" },
     },
     y: {
       reverse: true,
       min: 2010,
       max: 2090,
-      ticks: { stepSize: 10 },
-      title: { display: true, text: "Projected Depletion Year" },
+      ticks: { stepSize: 10, color: "rgba(255, 255, 255, 0.6)" },
+      title: {
+        display: true,
+        text: "Projected Depletion Year",
+        color: "rgba(255, 255, 255, 0.7)",
+      },
+      grid: { color: "rgba(255, 255, 255, 0.1)" },
     },
   },
 };
-
-const keyDates = [
-  {
-    date: "August 14, 1935",
-    event: "Social Security Act signed by FDR",
-    icon: <History color="primary" />,
-  },
-  {
-    date: "January 1, 1937",
-    event: "First payroll taxes collected",
-    icon: <AttachMoney color="primary" />,
-  },
-  {
-    date: "January 1, 1940",
-    event: "First monthly benefit payments began",
-    icon: <CalendarToday color="primary" />,
-  },
-  {
-    date: "January 31, 1940",
-    event: `First check: $22.54 to Ida M. Fuller`,
-    icon: <AttachMoney color="primary" />,
-  },
-  {
-    date: "2010",
-    event: "First year costs exceed non-interest income",
-    icon: <TrendingDown color="error" />,
-  },
-  {
-    date: "2021",
-    event: "First year costs exceed total income (including interest)",
-    icon: <TrendingDown color="error" />,
-  },
-  {
-    date: "2033 (est.)",
-    event: "OASI trust fund depleted (79% benefits payable)",
-    icon: <Warning color="warning" />,
-  },
-  {
-    date: "2035 (est.)",
-    event: "Combined OASDI trust fund depleted (83% benefits payable)",
-    icon: <Warning color="warning" />,
-  },
-];
 
 const SOCIAL_SECURITY_PERSONAS = {
   averageEarner: {
@@ -665,11 +451,11 @@ const SOCIAL_SECURITY_PERSONAS = {
   highEarner: {
     name: "Max Earner",
     icon: <Star fontSize="small" />,
-    pia: 3822,
+    pia: 4152,
     fra: 67,
     lifeExpectancy: 85,
     cola: 2.4,
-    description: "Maxed out taxable earnings (2024 max PIA)",
+    description: "Maxed out taxable earnings (2026 max PIA)",
   },
   lowEarner: {
     name: "Low Earner",
@@ -708,7 +494,6 @@ const SOCIAL_SECURITY_PERSONAS = {
     description: "Set your own parameters",
   },
 };
-/* eslint-enable no-unused-vars */
 
 // --- Components ---
 
@@ -723,11 +508,15 @@ export function SocialSecurity({
       "Explore the history, math, and future projections of the US Social Security system.",
   });
 
-  const persona =
+  const rawPersona =
     (searchParams && searchParams.get("persona")) || "averageEarner";
+  const persona = SOCIAL_SECURITY_PERSONAS[rawPersona]
+    ? rawPersona
+    : "averageEarner";
   const getParam = (key, fallback) => {
-    if (searchParams && searchParams.get(key)) {
-      return Number(searchParams.get(key));
+    const val = searchParams && searchParams.get(key);
+    if (val !== null && val !== undefined && val !== "") {
+      return Number(val);
     }
     return fallback;
   };
@@ -800,7 +589,7 @@ export function SocialSecurity({
     const delayYears = 70 - fra;
     const benefit70 = pia * (1 + delayYears * 0.08);
 
-    const years = lifeExpectancy - 62 + 1;
+    const years = Math.max(1, lifeExpectancy - 62 + 1);
     const labels = Array.from({ length: years }, (_, i) => 62 + i);
 
     let cum62 = 0;
@@ -980,7 +769,7 @@ export function SocialSecurity({
               >
                 Social Security Claiming Analyzer
               </Typography>
-              <TaxYearBadge year="2024" />
+              <TaxYearBadge />
             </Box>
           </Grid>
           <Grid>
@@ -1492,11 +1281,12 @@ export function SocialSecurity({
             sx={{ borderRadius: 3, mb: 3 }}
           >
             <Typography variant="body1">
-              <strong>Warning:</strong> Based on the 2024 Trustees Report
-              (Intermediate Assumptions), the combined OASDI trust fund is
-              projected to be depleted by <strong>2035</strong>, after which
-              only <strong>83%</strong> of scheduled benefits can be paid from
-              ongoing tax income.
+              <strong>Warning:</strong> Based on the 2026 Trustees Report
+              (Intermediate Assumptions), the OASI trust fund is projected to be
+              depleted in Q4 <strong>2032</strong> (paying <strong>78%</strong>{" "}
+              of scheduled benefits), and the combined OASDI trust fund in Q3{" "}
+              <strong>2034</strong> (paying <strong>83%</strong> of scheduled
+              benefits).
             </Typography>
           </Alert>
           <Grid container spacing={3}>

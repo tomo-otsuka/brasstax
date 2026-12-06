@@ -4,10 +4,15 @@
 
 ## Key Features
 
-- **Estimated Tax Calculator:** Project your federal and state tax liabilities for the year based on your income, deductions, and credits. This tool helps you determine the appropriate estimated tax payments for each period to avoid underpayment penalties.
-- **Marriage Penalty Analysis:** Compare the tax implications of filing as a single individual versus married filing jointly. This feature helps you understand how your tax situation might change after marriage.
-- **State-by-State Tax Comparison:** Analyze and compare income, property, and sales tax rates across different states. This is particularly useful for individuals considering a move or those with income in multiple states.
-- **Interactive Tax Charts:** Visualize your tax breakdown through interactive charts, making it easier to understand where your money is going and how different income sources are taxed.
+- **Estimated Taxes:** Project quarterly federal and state tax payments using the annualized income method and prior-year safe harbor rules.
+- **Tax Rate Explorer:** Interactive stacked marginal and effective tax rate visualization across income levels and states.
+- **Traditional vs Roth Analyzer:** Compare long-term net purchasing power of Traditional vs. Roth contributions, including reinvested tax savings.
+- **Marriage Penalty Calculator:** Compare tax liabilities filing jointly (MFJ) versus as two single filers or filing separately (MFS).
+- **State Tax Comparison:** Compare estimated income, property, and sales tax burdens across all 50 US states and D.C.
+- **Bonus Tax Truth:** Compare flat supplemental bonus withholding (22% / 37%) against actual marginal federal income tax liability.
+- **Prop 13 Analysis:** Explore California property tax timing asymmetries, revenue-neutral rates, and the commercial transfer loophole.
+- **Social Security Claiming Analyzer:** Model claiming ages (62, FRA, 70), break-even ages, cohort ROI, and 2026 Trustees Report solvency projections.
+- **Mega-Cap IPOs:** Model index inclusion timelines, float dynamics, and forced passive buying for mega-cap IPOs (SPCX, ANT).
 
 ## Tech Stack
 
@@ -42,7 +47,8 @@ To run brasstax locally, follow these steps:
 ## Available Scripts
 
 - `npm start`: Runs the app in development mode.
-- `npm test`: Launches the test runner in interactive watch mode.
+- `npm test`: Runs the test suite once non-interactively (`--watchAll=false`).
+- `npm run lint`: Runs ESLint and Prettier checks across the codebase.
 - `npm run build`: Builds the app for production to the `docs/` folder.
 
 ## Deployment

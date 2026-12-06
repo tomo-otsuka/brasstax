@@ -14,6 +14,7 @@ import {
   Filler,
 } from "chart.js";
 import { CHART_COLORS } from "../constants/colors";
+import { SOCIAL_SECURITY_WAGE_BASE_LIMIT } from "../constants/taxRates";
 import {
   DeductionTypeEnum,
   FilingStatusEnum,
@@ -67,7 +68,7 @@ Chart.register(
 
 const getNumericParam = (searchParams, paramName, defaultValue) => {
   const param = searchParams.get(paramName);
-  return param !== null ? Number(param) : defaultValue;
+  return param !== null && param !== "" ? Number(param) : defaultValue;
 };
 
 export const TaxRateExplorer = ({
@@ -145,12 +146,13 @@ export const TaxRateExplorer = ({
   );
 
   const totalIncome =
-    Number(ordinaryIncome) +
-    Number(shortTermCapitalGains) +
-    Number(longTermCapitalGains);
+    Math.max(0, Number(ordinaryIncome)) +
+    Math.max(0, Number(shortTermCapitalGains)) +
+    Math.max(0, Number(longTermCapitalGains));
 
   const taxBreakdown = calculateTaxForChart(totalIncome);
-  const effectiveTaxRate = taxBreakdown["Total Tax"] / totalIncome;
+  const effectiveTaxRate =
+    totalIncome > 0 ? taxBreakdown["Total Tax"] / totalIncome : 0;
 
   useEffect(() => {
     setFilingStatus(
@@ -283,19 +285,22 @@ export const TaxRateExplorer = ({
   useEffect(() => {
     if (chartInstance.current) {
       const stepSize = Math.max(1, Math.ceil(totalIncome / 100));
-      const labels = Array.from(
-        { length: Math.ceil(totalIncome / stepSize) },
-        (v, x) => x * stepSize,
+      const steps = totalIncome > 0 ? Math.ceil(totalIncome / stepSize) : 0;
+      const labels = Array.from({ length: steps + 1 }, (v, x) =>
+        Math.min(totalIncome, x * stepSize),
       );
 
-      const effectiveTaxRateData = labels.map((x, i) =>
+      const effectiveTaxRateData = labels.map((x) =>
         x === 0 ? 0 : calculateTaxForChart(x)["Total Tax"] / x,
       );
 
       const datasets = [];
 
       let previousTaxes = undefined;
-      for (const label of labels) {
+      let previousLabel = 0;
+      for (let i = 0; i < labels.length; i++) {
+        const label = labels[i];
+        const delta = i === 0 ? stepSize : Math.max(1, label - previousLabel);
         const currentTaxes = calculateTaxForChart(label);
         for (const [name, value] of Object.entries(currentTaxes)) {
           if (name === "Total Tax") {
@@ -325,9 +330,10 @@ export const TaxRateExplorer = ({
           }
 
           const taxAmount = value - (previousTaxes ? previousTaxes[name] : 0);
-          datasets[datasetIndex].data.push(taxAmount / stepSize);
+          datasets[datasetIndex].data.push(taxAmount / delta);
         }
         previousTaxes = currentTaxes;
+        previousLabel = label;
       }
 
       datasets.push({
@@ -390,7 +396,7 @@ export const TaxRateExplorer = ({
             >
               Tax Rate Explorer
             </Typography>
-            <TaxYearBadge year="2025" />
+            <TaxYearBadge />
           </Box>
           <Typography variant="body2" color="text.secondary">
             Interactive visualization of marginal tax brackets and effective
@@ -444,7 +450,7 @@ export const TaxRateExplorer = ({
           />
         </Box>
         <Grid container spacing={2} alignItems="center">
-          <Grid item xs={12} sm={6} md={2.5} size={{ xs: 12, sm: 6, md: 2.5 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
             <TextField
               select
               label="Filing Status"
@@ -464,7 +470,7 @@ export const TaxRateExplorer = ({
               ))}
             </TextField>
           </Grid>
-          <Grid item xs={12} sm={6} md={2.5} size={{ xs: 12, sm: 6, md: 2.5 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
             <TextField
               select
               label="State Jurisdiction"
@@ -486,7 +492,7 @@ export const TaxRateExplorer = ({
                 ))}
             </TextField>
           </Grid>
-          <Grid item xs={12} sm={4} md={2.3} size={{ xs: 12, sm: 4, md: 2.3 }}>
+          <Grid size={{ xs: 12, sm: 4, md: 2.3 }}>
             <TextField
               label="Ordinary Income"
               type="number"
@@ -501,7 +507,7 @@ export const TaxRateExplorer = ({
               inputProps={{ step: 1000 }}
             />
           </Grid>
-          <Grid item xs={12} sm={4} md={2.3} size={{ xs: 12, sm: 4, md: 2.3 }}>
+          <Grid size={{ xs: 12, sm: 4, md: 2.3 }}>
             <TextField
               label="Short Term Gains"
               type="number"
@@ -516,7 +522,7 @@ export const TaxRateExplorer = ({
               inputProps={{ step: 1000 }}
             />
           </Grid>
-          <Grid item xs={12} sm={4} md={2.4} size={{ xs: 12, sm: 4, md: 2.4 }}>
+          <Grid size={{ xs: 12, sm: 4, md: 2.4 }}>
             <TextField
               label="Long Term Gains"
               type="number"
@@ -595,7 +601,10 @@ export const TaxRateExplorer = ({
                             {key}
                           </TableCell>
                           <TableCell align="right" sx={{ fontWeight: 600 }}>
-                            ${value.toLocaleString()}
+                            $
+                            {value.toLocaleString(undefined, {
+                              maximumFractionDigits: 2,
+                            })}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -625,7 +634,7 @@ export const TaxRateExplorer = ({
             <br />
             <br />
             <a
-              href="https://www.irs.gov/dataset/2024-individual-income-tax-rates-and-brackets"
+              href="https://www.irs.gov/filing/federal-income-tax-rates-and-brackets"
               target="_blank"
               rel="noopener noreferrer"
               style={{ color: "inherit" }}
@@ -697,7 +706,8 @@ export const TaxRateExplorer = ({
                 <ul style={{ paddingLeft: 20, margin: 0 }}>
                   <li>
                     <strong>Social Security Cap:</strong> The SS tax disappears
-                    after $168,600 in wages.
+                    after ${SOCIAL_SECURITY_WAGE_BASE_LIMIT.toLocaleString()} in
+                    wages.
                   </li>
                   <li>
                     <strong>Progressivity:</strong> Notice the "steps" in

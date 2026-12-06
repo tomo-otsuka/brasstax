@@ -20,14 +20,12 @@ import {
   ADDITIONAL_MEDICARE_RATE,
   ADDITIONAL_MEDICARE_THRESHOLD_JOINT,
   ADDITIONAL_MEDICARE_THRESHOLD_SINGLE,
+  ADDITIONAL_MEDICARE_THRESHOLD_SEPARATE,
   NIIT_RATE,
   NIIT_THRESHOLD_SINGLE,
   NIIT_THRESHOLD_JOINT,
   NIIT_THRESHOLD_SEPARATE,
 } from "./constants/taxRates.js";
-
-const JURISDICTIONS_THAT_TREAT_LONG_TERM_CAPITAL_GAINS_AS_ORDINARY_INCOME =
-  new Set([JurisdictionEnum.CALIFORNIA.name]);
 
 /**
  * Main tax calculation entry point.
@@ -44,25 +42,23 @@ export function calculateTax({
   taxCredits = 0,
   stateJurisdiction = null,
 }) {
-  // Validate inputs
-  if (ordinaryIncome < 0) ordinaryIncome = 0;
-  if (shortTermCapitalGains < 0) shortTermCapitalGains = 0;
-  if (longTermCapitalGains < 0) longTermCapitalGains = 0;
-
   // Handle ordinaryIncome as either a single number or an object of earners
-  const earners =
-    typeof ordinaryIncome === "object"
+  const earners = (
+    typeof ordinaryIncome === "object" && ordinaryIncome !== null
       ? Object.values(ordinaryIncome)
-      : [Number(ordinaryIncome)];
+      : [ordinaryIncome]
+  ).map((v) => Math.max(0, Number(v) || 0));
   const totalOrdinaryIncome = earners.reduce((a, b) => a + b, 0);
+  const stcg = Number(shortTermCapitalGains) || 0;
+  const ltcg = Number(longTermCapitalGains) || 0;
 
   const [adjOrdinaryIncome, adjShortTermCapitalGains, adjLongTermCapitalGains] =
     adjustIncomes({
       jurisdiction,
       filingStatus,
       ordinaryIncome: totalOrdinaryIncome,
-      shortTermCapitalGains,
-      longTermCapitalGains,
+      shortTermCapitalGains: stcg,
+      longTermCapitalGains: ltcg,
       deductionType,
       itemizedDeduction,
     });
@@ -83,7 +79,7 @@ export function calculateTax({
     longTermCapitalGains: adjLongTermCapitalGains,
   });
 
-  // LTCG Tax (Usually Federal only in this app's context, but logic is generic)
+  // LTCG Tax (Federal preferential rates, or state-specific LTCG brackets such as WA)
   taxBreakdown["LTCG Tax"] = calculateLongTermCapitalGainsTax({
     jurisdiction,
     filingStatus,
@@ -98,10 +94,25 @@ export function calculateTax({
       filingStatus,
       totalOrdinaryIncome,
     );
+    const maxCapLossDeduction =
+      filingStatus === FilingStatusEnum.MARRIED_FILING_SEPARATELY.name
+        ? -1500
+        : -3000;
+    const netCapGainOrLoss = stcg + ltcg;
+    const magiOrdinaryIncome =
+      netCapGainOrLoss < 0
+        ? Math.max(
+            0,
+            totalOrdinaryIncome +
+              Math.max(netCapGainOrLoss, maxCapLossDeduction),
+          )
+        : totalOrdinaryIncome;
+    const netInvestmentIncome = Math.max(0, netCapGainOrLoss);
+
     taxBreakdown["NIIT"] = calculateNetInvestmentIncomeTax(
       filingStatus,
-      adjOrdinaryIncome,
-      adjShortTermCapitalGains + adjLongTermCapitalGains,
+      magiOrdinaryIncome,
+      netInvestmentIncome,
     );
     taxBreakdown["Medicare Tax"] = totalOrdinaryIncome * MEDICARE_RATE;
     taxBreakdown["Social Security Tax"] = earners.reduce(
@@ -110,7 +121,7 @@ export function calculateTax({
     );
   }
 
-  // State Income Tax if calculated ALONG with Federal
+  // State Income Tax (and state LTCG tax, e.g. WA) if calculated ALONG with Federal
   if (stateJurisdiction) {
     const [
       adjStateOrdinaryIncome,
@@ -120,21 +131,30 @@ export function calculateTax({
       jurisdiction: stateJurisdiction,
       filingStatus,
       ordinaryIncome: totalOrdinaryIncome,
-      shortTermCapitalGains,
-      longTermCapitalGains,
+      shortTermCapitalGains: stcg,
+      longTermCapitalGains: ltcg,
       deductionType,
       itemizedDeduction,
     });
 
-    taxBreakdown[
-      `${JurisdictionNameToEnum[stateJurisdiction]?.readable || stateJurisdiction} Income Tax`
-    ] = calculateIncomeTax({
+    const stateIncomeTax = calculateIncomeTax({
       jurisdiction: stateJurisdiction,
       filingStatus,
       ordinaryIncome: adjStateOrdinaryIncome,
       shortTermCapitalGains: adjStateShortTermCapitalGains,
       longTermCapitalGains: adjStateLongTermCapitalGains,
     });
+    const stateLtcgTax = calculateLongTermCapitalGainsTax({
+      jurisdiction: stateJurisdiction,
+      filingStatus,
+      ordinaryIncome: adjStateOrdinaryIncome,
+      shortTermCapitalGains: adjStateShortTermCapitalGains,
+      longTermCapitalGains: adjStateLongTermCapitalGains,
+    });
+
+    taxBreakdown[
+      `${JurisdictionNameToEnum[stateJurisdiction]?.readable || stateJurisdiction} Income Tax`
+    ] = stateIncomeTax + stateLtcgTax;
   }
 
   // Calculate Finals
@@ -161,16 +181,32 @@ export function adjustIncomes({
 }) {
   let adjSTCG = shortTermCapitalGains;
   let adjLTCG = longTermCapitalGains;
-  let adjOrdinary = ordinaryIncome;
+  let adjOrdinary = Math.max(0, ordinaryIncome);
+  const maxCapLossDeduction =
+    filingStatus === FilingStatusEnum.MARRIED_FILING_SEPARATELY.name
+      ? -1500
+      : -3000;
 
-  if (adjLTCG < 0) {
+  if (adjSTCG < 0 && adjLTCG < 0) {
+    adjOrdinary += Math.max(adjSTCG + adjLTCG, maxCapLossDeduction);
+    adjSTCG = 0;
+    adjLTCG = 0;
+  } else if (adjLTCG < 0) {
     adjSTCG += adjLTCG;
     adjLTCG = 0;
-  }
-  if (adjSTCG < 0) {
-    adjOrdinary += Math.max(adjSTCG, -3000);
+    if (adjSTCG < 0) {
+      adjOrdinary += Math.max(adjSTCG, maxCapLossDeduction);
+      adjSTCG = 0;
+    }
+  } else if (adjSTCG < 0) {
+    adjLTCG += adjSTCG;
     adjSTCG = 0;
+    if (adjLTCG < 0) {
+      adjOrdinary += Math.max(adjLTCG, maxCapLossDeduction);
+      adjLTCG = 0;
+    }
   }
+  adjOrdinary = Math.max(0, adjOrdinary);
 
   let deduction = calculateDeduction({
     jurisdiction,
@@ -260,11 +296,7 @@ export function calculateIncomeTax({
   }
 
   let applicableIncome = ordinaryIncome + shortTermCapitalGains;
-  if (
-    JURISDICTIONS_THAT_TREAT_LONG_TERM_CAPITAL_GAINS_AS_ORDINARY_INCOME.has(
-      jurisdiction,
-    )
-  ) {
+  if (!isFederal) {
     applicableIncome += longTermCapitalGains;
   }
 
@@ -272,7 +304,7 @@ export function calculateIncomeTax({
 }
 
 /**
- * Dedicated LTCG tax calculation for jurisdictions that distinguish it (e.g. Federal).
+ * Dedicated LTCG tax calculation for jurisdictions with separate LTCG brackets (Federal, WA).
  */
 export function calculateLongTermCapitalGainsTax({
   jurisdiction,
@@ -281,13 +313,13 @@ export function calculateLongTermCapitalGainsTax({
   shortTermCapitalGains = 0,
   longTermCapitalGains = 0,
 }) {
-  if (
-    jurisdiction !== JurisdictionEnum.FEDERAL.name ||
-    JURISDICTIONS_THAT_TREAT_LONG_TERM_CAPITAL_GAINS_AS_ORDINARY_INCOME.has(
-      jurisdiction,
-    )
-  ) {
-    return 0;
+  if (jurisdiction !== JurisdictionEnum.FEDERAL.name) {
+    const stateLtcgBrackets =
+      STATE_TAX_DATA[jurisdiction]?.long_term_capital_gains_brackets;
+    if (!stateLtcgBrackets || longTermCapitalGains <= 0) {
+      return 0;
+    }
+    return calculateTaxFromBrackets(longTermCapitalGains, stateLtcgBrackets);
   }
   const taxBrackets = FILING_STATUS_TO_LONG_TERM_BRACKETS[filingStatus];
   let accountedIncome = ordinaryIncome + shortTermCapitalGains;
@@ -328,10 +360,12 @@ export function calculateMedicareTax(filingStatus, ordinaryIncome) {
 }
 
 export function calculateAdditionalMedicareTax(filingStatus, ordinaryIncome) {
-  const additionalTaxThreshold =
-    filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name
-      ? ADDITIONAL_MEDICARE_THRESHOLD_JOINT
-      : ADDITIONAL_MEDICARE_THRESHOLD_SINGLE;
+  let additionalTaxThreshold = ADDITIONAL_MEDICARE_THRESHOLD_SINGLE;
+  if (filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name) {
+    additionalTaxThreshold = ADDITIONAL_MEDICARE_THRESHOLD_JOINT;
+  } else if (filingStatus === FilingStatusEnum.MARRIED_FILING_SEPARATELY.name) {
+    additionalTaxThreshold = ADDITIONAL_MEDICARE_THRESHOLD_SEPARATE;
+  }
   const additionalTaxApplicableIncome = Math.max(
     0,
     ordinaryIncome - additionalTaxThreshold,

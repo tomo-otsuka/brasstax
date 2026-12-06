@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Box, Typography, Button, Link } from "@mui/material";
 import { ShieldOutlined } from "@mui/icons-material";
+import { TAX_YEAR } from "../../constants/taxRates";
 import { LegalModal } from "./LegalModal";
 
 export const Disclaimer = () => {
@@ -45,8 +46,8 @@ export const Disclaimer = () => {
         <strong>Disclaimer:</strong> This application is for mathematical
         illustration and educational purposes only. It does not constitute
         financial, tax, or legal advice. Calculations are estimates based on
-        simplified 2025 tax models. Always consult with a qualified professional
-        before making financial decisions. Use at your own risk.
+        simplified {TAX_YEAR} tax models. Always consult with a qualified
+        professional before making financial decisions. Use at your own risk.
       </Typography>
 
       <Box

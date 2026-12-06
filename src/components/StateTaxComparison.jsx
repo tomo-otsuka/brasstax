@@ -2,7 +2,16 @@ import React, { useState } from "react";
 import { STATE_TAX_DATA } from "../data/stateTaxData.js";
 import { FilingStatusEnum } from "../constants.js";
 import { Bar } from "react-chartjs-2";
-import { calculateIncomeTax } from "../taxFunctions";
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+} from "chart.js";
+import { calculateTax } from "../taxFunctions";
 import { usePageMeta } from "./common/usePageMeta";
 import {
   Grid,
@@ -36,6 +45,20 @@ import {
 import { JurisdictionNameToEnum } from "../constants.js";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+);
+
+const getNumericParam = (searchParams, paramName, defaultValue) => {
+  const param = searchParams.get(paramName);
+  return param !== null && param !== "" ? Number(param) : defaultValue;
+};
+
 export function StateTaxComparison({
   searchParams,
   setSearchParams,
@@ -44,17 +67,17 @@ export function StateTaxComparison({
   usePageMeta({
     title: "State Tax Comparison",
     description:
-      "Compare total tax burdens across all 50 US states including income, property, and sales taxes.",
+      "Compare total tax burdens across all 50 US states and D.C. including income, property, and sales taxes.",
   });
 
   const [income, setIncome] = useState(
-    Number(searchParams.get("income")) || 100000,
+    getNumericParam(searchParams, "income", 100000),
   );
   const [homeValue, setHomeValue] = useState(
-    Number(searchParams.get("homeValue")) || 500000,
+    getNumericParam(searchParams, "homeValue", 500000),
   );
   const [spending, setSpending] = useState(
-    Number(searchParams.get("spending")) || 20000,
+    getNumericParam(searchParams, "spending", 20000),
   );
   const [filingStatus, setFilingStatus] = useState(
     searchParams.get("filingStatus") || FilingStatusEnum.SINGLE.name,
@@ -81,15 +104,13 @@ export function StateTaxComparison({
 
   const results = Object.entries(STATE_TAX_DATA)
     .map(([stateName, taxData]) => {
-      const incomeTax = calculateIncomeTax({
+      const incomeTax = calculateTax({
         jurisdiction: stateName,
         filingStatus,
         ordinaryIncome: income,
-        shortTermCapitalGains: 0,
-        longTermCapitalGains: 0,
-      });
-      const propertyTax = homeValue * taxData.property_tax_rate;
-      const salesTax = spending * taxData.sales_tax_rate;
+      })["Total Tax"];
+      const propertyTax = Math.max(0, homeValue) * taxData.property_tax_rate;
+      const salesTax = Math.max(0, spending) * taxData.sales_tax_rate;
       const totalTax = incomeTax + propertyTax + salesTax;
 
       return {
@@ -101,11 +122,12 @@ export function StateTaxComparison({
       };
     })
     .sort((a, b) => {
-      if (order === "asc") {
-        return a[orderBy] > b[orderBy] ? 1 : -1;
-      } else {
-        return b[orderBy] > a[orderBy] ? 1 : -1;
+      if (orderBy === "stateName") {
+        const cmp = a.stateName.localeCompare(b.stateName);
+        return order === "asc" ? cmp : -cmp;
       }
+      const diff = a[orderBy] - b[orderBy];
+      return order === "asc" ? diff : -diff;
     });
 
   return (
@@ -116,7 +138,7 @@ export function StateTaxComparison({
             <Typography variant="h4" component="h1">
               State Tax Comparison
             </Typography>
-            <TaxYearBadge year="2025" />
+            <TaxYearBadge />
           </Box>
         </Grid>
         <Grid>
@@ -143,7 +165,7 @@ export function StateTaxComparison({
         <AccordionDetails>
           <Typography paragraph>
             Get a high-level comparison of state tax burdens. This tool
-            estimates income, property, and sales taxesâ€”it's meant for general
+            estimates income, property, and sales taxes—it's meant for general
             comparison, not precise planning.
           </Typography>
           <Typography variant="h6" gutterBottom>
@@ -268,18 +290,32 @@ export function StateTaxComparison({
             maintainAspectRatio: false,
             responsive: true,
             indexAxis: "y",
+            plugins: {
+              legend: {
+                labels: {
+                  color: "rgba(255, 255, 255, 0.8)",
+                },
+              },
+            },
             scales: {
               x: {
                 stacked: true,
+                ticks: {
+                  color: "rgba(255, 255, 255, 0.6)",
+                  callback: (value) => `$${value.toLocaleString()}`,
+                },
+                grid: { color: "rgba(255, 255, 255, 0.08)" },
               },
               y: {
                 stacked: true,
                 ticks: {
                   autoSkip: false,
+                  color: "rgba(255, 255, 255, 0.7)",
                   font: {
                     size: 10,
                   },
                 },
+                grid: { color: "rgba(255, 255, 255, 0.05)" },
               },
             },
           }}

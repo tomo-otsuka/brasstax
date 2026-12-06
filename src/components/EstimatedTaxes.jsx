@@ -100,6 +100,11 @@ const ResultRow = ({
   </Box>
 );
 
+const getNumericParam = (searchParams, paramName, defaultValue) => {
+  const param = searchParams.get(paramName);
+  return param !== null && param !== "" ? Number(param) : defaultValue;
+};
+
 export const EstimatedTaxes = ({
   searchParams,
   setSearchParams,
@@ -118,38 +123,38 @@ export const EstimatedTaxes = ({
     searchParams.get("filingStatus") || FilingStatusEnum.SINGLE.name,
   );
   const [timePeriod, setTimePeriod] = useState(
-    searchParams.get("timePeriod") || TimePeriodEnum.FIRST.name,
+    getNumericParam(searchParams, "timePeriod", TimePeriodEnum.FIRST.name),
   );
   const [ordinaryIncome, setOrdinaryIncome] = useState(
-    Number(searchParams.get("ordinaryIncome")) || 0,
+    getNumericParam(searchParams, "ordinaryIncome", 0),
   );
   const [shortTermCapitalGains, setShortTermCapitalGains] = useState(
-    Number(searchParams.get("shortTermCapitalGains")) || 0,
+    getNumericParam(searchParams, "shortTermCapitalGains", 0),
   );
   const [longTermCapitalGains, setLongTermCapitalGains] = useState(
-    Number(searchParams.get("longTermCapitalGains")) || 0,
+    getNumericParam(searchParams, "longTermCapitalGains", 0),
   );
   const [deductionType, setDeductionType] = useState(
     searchParams.get("deductionType") || DeductionTypeEnum.STANDARD.name,
   );
   const [itemizedDeductions, setItemizedDeductions] = useState(
-    Number(searchParams.get("itemizedDeductions")) || 0,
+    getNumericParam(searchParams, "itemizedDeductions", 0),
   );
   const [taxCreditsAnnual, setTaxCreditsAnnual] = useState(
-    Number(searchParams.get("taxCreditsAnnual")) || 0,
+    getNumericParam(searchParams, "taxCreditsAnnual", 0),
   );
   const [includePriorYearCalculation, setIncludePriorYearCalculation] =
     useState(
       searchParams.get("includePriorYearCalculation") === "true" || false,
     );
   const [priorYearAgi, setPriorYearAgi] = useState(
-    Number(searchParams.get("priorYearAgi")) || 0,
+    getNumericParam(searchParams, "priorYearAgi", 0),
   );
   const [priorYearTax, setPriorYearTax] = useState(
-    Number(searchParams.get("priorYearTax")) || 0,
+    getNumericParam(searchParams, "priorYearTax", 0),
   );
   const [withholding, setWithholding] = useState(
-    Number(searchParams.get("withholding")) || 0,
+    getNumericParam(searchParams, "withholding", 0),
   );
 
   const updateSearchParams = (key, value) => {
@@ -232,24 +237,24 @@ export const EstimatedTaxes = ({
     return 0.9 * taxBreakdown["Total Tax"];
   }, [taxBreakdown]);
 
+  const caSafeHarborThreshold =
+    filingStatus === FilingStatusEnum.MARRIED_FILING_SEPARATELY.name
+      ? 500000
+      : 1000000;
+  const caPriorYearDisallowed =
+    jurisdiction === JurisdictionEnum.CALIFORNIA.name &&
+    annualizedIncome >= caSafeHarborThreshold;
+
   const annualizedObligation = useMemo(() => {
     let obligations = [obligationBasedOnAnnualizedIncome];
-    if (includePriorYearCalculation) {
-      if (
-        !(
-          jurisdiction === JurisdictionEnum.CALIFORNIA.name &&
-          annualizedIncome > 1000000
-        )
-      ) {
-        obligations.push(obligationBasedOnPriorYear);
-      }
+    if (includePriorYearCalculation && !caPriorYearDisallowed) {
+      obligations.push(obligationBasedOnPriorYear);
     }
     return Math.min(...obligations);
   }, [
     obligationBasedOnAnnualizedIncome,
     includePriorYearCalculation,
-    jurisdiction,
-    annualizedIncome,
+    caPriorYearDisallowed,
     obligationBasedOnPriorYear,
   ]);
 
@@ -267,7 +272,9 @@ export const EstimatedTaxes = ({
   }, [obligationDuringTimePeriod, withholding]);
 
   const annualizedEffectiveTaxRate = useMemo(() => {
-    return taxBreakdown["Total Tax"] / annualizedIncome || 0;
+    return annualizedIncome > 0
+      ? taxBreakdown["Total Tax"] / annualizedIncome
+      : 0;
   }, [taxBreakdown, annualizedIncome]);
 
   return (
@@ -278,7 +285,7 @@ export const EstimatedTaxes = ({
             <Typography variant="h4" component="h1">
               Estimated Taxes
             </Typography>
-            <TaxYearBadge year="2025" />
+            <TaxYearBadge />
           </Box>
         </Grid>
         <Grid>
@@ -318,7 +325,7 @@ export const EstimatedTaxes = ({
             <br />
             <br />
             <a
-              href="https://www.irs.gov/publications/p505#en_US_2024_publink1000194460"
+              href="https://www.irs.gov/publications/p505"
               target="_blank"
               rel="noopener noreferrer"
               style={{ color: "inherit" }}
@@ -611,12 +618,27 @@ export const EstimatedTaxes = ({
                   />
                   {includePriorYearCalculation && (
                     <ResultRow
-                      label="Prior Year Safe Harbor"
+                      label={
+                        caPriorYearDisallowed
+                          ? "Prior Year Safe Harbor (N/A >= $1M CA)"
+                          : "Prior Year Safe Harbor"
+                      }
                       value={obligationBasedOnPriorYear}
                       active={
+                        !caPriorYearDisallowed &&
                         annualizedObligation === obligationBasedOnPriorYear
                       }
                     />
+                  )}
+                  {includePriorYearCalculation && caPriorYearDisallowed && (
+                    <Typography
+                      variant="caption"
+                      color="warning.light"
+                      sx={{ display: "block", mt: 0.5 }}
+                    >
+                      CA disallows prior-year safe harbor when AGI is $
+                      {caSafeHarborThreshold.toLocaleString()}+.
+                    </Typography>
                   )}
                   <Divider sx={{ my: 1.5, opacity: 0.1 }} />
                   <ResultRow

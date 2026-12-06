@@ -70,10 +70,10 @@ const CA_PROPERTY_TAX_RATE = 0.01;
 const ANNUAL_ASSESSMENT_CAP = 0.02;
 const LOOP_HOLE_REVENUE_IMPACT = 269000000;
 
-// The California Board of Equalization reported the state's total assessed property value
-// at ~$8.7 trillion for 2024. However, market estimates (e.g., Zillow) place the total
+// The California Board of Equalization reported the state's total net assessed property value
+// at ~$9.15 trillion for 2025-26. However, market estimates (e.g., Zillow) place the total
 // true market value of all California real estate (residential + commercial) significantly higher,
-// historically estimated to be ~1.8x the assessed value (around $15+ trillion).
+// historically estimated to be ~1.8x the assessed value (around $16+ trillion).
 const MARKET_TO_ASSESSED_RATIO = 1.8;
 const REVENUE_NEUTRAL_RATE = CA_PROPERTY_TAX_RATE / MARKET_TO_ASSESSED_RATIO;
 
@@ -424,17 +424,18 @@ export const Prop13Analysis = ({
   });
 
   const mode = searchParams.get("mode") || "my-property";
-  const persona = searchParams.get("persona") || "recentHomePurchaser";
+  const rawPersona = searchParams.get("persona") || "recentHomePurchaser";
+  const persona = PERSONAS[rawPersona] ? rawPersona : "recentHomePurchaser";
   const loopholeClosed = searchParams.get("loopholeClosed") === "true";
 
   const [purchasePrice, setPurchasePrice] = useState(
-    searchParams.get("purchasePrice") || PERSONAS[persona].purchasePrice,
+    searchParams.get("purchasePrice") ?? PERSONAS[persona].purchasePrice,
   );
   const [purchaseYear, setPurchaseYear] = useState(
-    searchParams.get("purchaseYear") || PERSONAS[persona].purchaseYear,
+    searchParams.get("purchaseYear") ?? PERSONAS[persona].purchaseYear,
   );
   const [currentValue, setCurrentValue] = useState(
-    searchParams.get("currentValue") || PERSONAS[persona].currentValue,
+    searchParams.get("currentValue") ?? PERSONAS[persona].currentValue,
   );
 
   const chartRef = useRef(null);
@@ -455,7 +456,12 @@ export const Prop13Analysis = ({
   };
 
   const handlePersonaChange = (p) => {
-    updateSearchParams("persona", p);
+    const newSearchParams = new URLSearchParams(searchParams);
+    newSearchParams.set("persona", p);
+    newSearchParams.delete("purchasePrice");
+    newSearchParams.delete("purchaseYear");
+    newSearchParams.delete("currentValue");
+    setSearchParams(newSearchParams);
     const personaData = PERSONAS[p];
     setPurchasePrice(personaData.purchasePrice);
     setPurchaseYear(personaData.purchaseYear);
@@ -463,7 +469,7 @@ export const Prop13Analysis = ({
   };
 
   const handleLoopholeToggle = (e) => {
-    updateSearchParams("loopholeClosed", e.target.checked);
+    updateSearchParams("loopholeClosed", !e.target.checked);
   };
 
   const results = useProp13Results(
@@ -516,7 +522,11 @@ export const Prop13Analysis = ({
           maintainAspectRatio: true,
           aspectRatio: 2,
           plugins: {
-            legend: { display: true, position: "top" },
+            legend: {
+              display: true,
+              position: "top",
+              labels: { color: "rgba(255, 255, 255, 0.8)" },
+            },
             tooltip: {
               callbacks: {
                 label: (ctx) =>
@@ -526,10 +536,14 @@ export const Prop13Analysis = ({
           },
           scales: {
             y: {
-              ticks: { callback: (v) => formatCompactCurrency(v) },
+              ticks: {
+                color: "rgba(255, 255, 255, 0.6)",
+                callback: (v) => formatCompactCurrency(v),
+              },
               grid: { color: "rgba(255,255,255,0.05)" },
             },
             x: {
+              ticks: { color: "rgba(255, 255, 255, 0.6)" },
               grid: { color: "rgba(255,255,255,0.05)" },
             },
           },
@@ -825,7 +839,7 @@ export const Prop13Analysis = ({
                 }
                 label={
                   results.cumulativeSubsidy >= 0
-                    ? `You have been subsidized by ${formatCompactCurrency(Math.abs(results.cumulativeSubsidy))} total from long-time property owners`
+                    ? `You have been subsidized by ${formatCompactCurrency(Math.abs(results.cumulativeSubsidy))} total by newer property buyers`
                     : `You have overpaid ${formatCompactCurrency(Math.abs(results.cumulativeSubsidy))} total, subsidizing long-time property owners`
                 }
                 resultColor={
@@ -898,7 +912,7 @@ export const Prop13Analysis = ({
               title="Total State Property Tax"
               value="100B"
               icon={<MonetizationOn />}
-              label="2024-2025 FY total revenue"
+              label="2025-2026 FY total revenue"
               resultColor="#10b981"
             />
           </Grid>
@@ -955,8 +969,8 @@ export const Prop13Analysis = ({
             need to drop proportionally.
           </Typography>
           <Typography variant="body2" paragraph sx={{ lineHeight: 1.8 }}>
-            The California Board of Equalization reported the state's total
-            assessed property value at ~$8.7 trillion for 2024. However,
+            The California Board of Equalization reported the state's total net
+            assessed property value at ~$9.15 trillion for 2025–26. However,
             estimates of the <em>true market value</em> of all CA real estate
             (including Zillow's ~$10T+ residential estimate plus commercial real
             estate) place the total market value at approximately{" "}

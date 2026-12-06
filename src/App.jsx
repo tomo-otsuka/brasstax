@@ -1,4 +1,3 @@
-import "./App.css";
 import React, { useState } from "react";
 import {
   HashRouter as Router,
@@ -46,6 +45,7 @@ import {
   Security,
   Gavel,
   RocketLaunch,
+  FactCheck,
 } from "@mui/icons-material";
 
 const navItems = [
@@ -75,6 +75,11 @@ const navItems = [
     icon: <Public />,
   },
   {
+    label: "Bonus Truth",
+    path: "/bonus-truth",
+    icon: <FactCheck />,
+  },
+  {
     label: "Prop 13 Analysis",
     path: "/prop-13",
     icon: <Gavel />,
@@ -98,7 +103,10 @@ function App() {
   const [open, setOpen] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const isMobile = useMediaQuery(theme.breakpoints.down("lg"));
+  const activeTab = navItems.some((item) => item.path === location.pathname)
+    ? location.pathname
+    : false;
 
   const handleMenuOpen = (event) => {
     setAnchorEl(event.currentTarget);
@@ -126,23 +134,18 @@ function App() {
 
   return (
     <>
-      <AppBar position="static" sx={{ position: "relative" }}>
+      <AppBar position="static">
         <Box
           sx={{
             display: "flex",
             alignItems: "center",
-            justifyContent: "center",
+            justifyContent: "space-between",
             minHeight: 64,
+            px: 2,
+            gap: 2,
           }}
         >
-          <Box
-            sx={{
-              position: "absolute",
-              left: 16,
-              top: "50%",
-              transform: "translateY(-50%)",
-            }}
-          >
+          <Box sx={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
             <Link to="/" style={{ textDecoration: "none", display: "flex" }}>
               <Logo style={{ height: 32, width: "auto" }} />
             </Link>
@@ -150,13 +153,11 @@ function App() {
 
           {isMobile ? (
             <>
-              <Box sx={{ flexGrow: 1 }} />
               <IconButton
                 color="inherit"
                 aria-label="open drawer"
                 edge="end"
                 onClick={handleMenuOpen}
-                sx={{ mr: 2 }}
               >
                 <MenuIcon />
               </IconButton>
@@ -179,18 +180,21 @@ function App() {
             </>
           ) : (
             <Tabs
-              value={location.pathname}
+              value={activeTab}
               onChange={(event, newValue) => {
                 navigate(newValue);
               }}
-              centered
+              variant="scrollable"
+              scrollButtons="auto"
               textColor="inherit"
               indicatorColor="primary"
               sx={{
+                minWidth: 0,
+                mx: "auto",
                 "& .MuiTab-root": {
-                  fontSize: "0.9rem",
+                  fontSize: "0.875rem",
                   textTransform: "none",
-                  minWidth: 120,
+                  minWidth: 110,
                   fontWeight: 500,
                   opacity: 0.7,
                 },
@@ -323,6 +327,7 @@ function App() {
               path="/spcx-ipo"
               element={<Navigate to="/ipo-inclusion?ticker=spcx" replace />}
             />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           <Disclaimer />
         </Container>

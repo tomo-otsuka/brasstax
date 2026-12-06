@@ -1,8 +1,9 @@
 import React from "react";
 import { Chip, Tooltip } from "@mui/material";
 import { InfoOutlined } from "@mui/icons-material";
+import { TAX_YEAR } from "../../constants/taxRates";
 
-export const TaxYearBadge = ({ year = "2025" }) => {
+export const TaxYearBadge = ({ year = String(TAX_YEAR) }) => {
   return (
     <Tooltip
       title={`Calculations are based on ${year} tax brackets and limits.`}

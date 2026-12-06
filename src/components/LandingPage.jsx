@@ -80,7 +80,7 @@ const tools = [
   {
     title: "State Tax Comparison",
     description:
-      "Compare your total tax burden across different states, including income tax impact for all 50 jurisdictions.",
+      "Compare your total tax burden across different states, including income tax impact for all 50 states and D.C.",
     path: "/state-tax-comparison",
     buttonText: "Compare States",
     delay: "0.5s",
@@ -110,7 +110,7 @@ const tools = [
   {
     title: "Social Security",
     description:
-      "Explore the complete history of Social Security — from its 1935 origins to the 2035 trust fund depletion crisis, including who benefits most and least.",
+      "Explore the complete history of Social Security — from its 1935 origins to the projected 2032–2034 trust fund depletion, including who benefits most and least.",
     path: "/social-security",
     buttonText: "Explore History",
     delay: "0.8s",

@@ -48,6 +48,11 @@ Chart.register(
   Filler,
 );
 
+const getNumericParam = (searchParams, paramName, defaultValue) => {
+  const param = searchParams.get(paramName);
+  return param !== null && param !== "" ? Number(param) : defaultValue;
+};
+
 export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
   usePageMeta({
     title: "Traditional vs Roth IRA Calculator",
@@ -56,22 +61,22 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
   });
 
   const [currentIncome, setCurrentIncome] = useState(
-    Number(searchParams.get("currentIncome")) || 100000,
+    getNumericParam(searchParams, "currentIncome", 100000),
   );
   const [retirementIncome, setRetirementIncome] = useState(
-    Number(searchParams.get("retirementIncome")) || 60000,
+    getNumericParam(searchParams, "retirementIncome", 60000),
   );
   const [filingStatus, setFilingStatus] = useState(
     searchParams.get("filingStatus") || FilingStatusEnum.SINGLE.name,
   );
   const [yearsToGrow, setYearsToGrow] = useState(
-    Number(searchParams.get("yearsToGrow")) || 20,
+    getNumericParam(searchParams, "yearsToGrow", 20),
   );
   const [annualReturn, setAnnualReturn] = useState(
-    Number(searchParams.get("annualReturn")) || 7,
+    getNumericParam(searchParams, "annualReturn", 7),
   );
   const [investmentAmount, setInvestmentAmount] = useState(
-    Number(searchParams.get("investmentAmount")) || 6000,
+    getNumericParam(searchParams, "investmentAmount", 7500),
   );
 
   // UX State - Not persisted in URL necessarily, or could be
@@ -112,8 +117,8 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
 
     // 1. Determine Rates
     if (taxInputMode === "rate") {
-      currentRate = customCurrentRate / 100;
-      futureRateStr = customFutureRate / 100;
+      currentRate = Math.min(0.99, Math.max(0, customCurrentRate / 100));
+      futureRateStr = Math.min(1, Math.max(0, customFutureRate / 100));
     } else {
       currentRate = calculateMarginalRate(currentIncome, filingStatus);
       futureRateStr = calculateMarginalRate(retirementIncome, filingStatus);
@@ -230,8 +235,8 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                   ? "Traditional + Invested Savings"
                   : "Traditional (Net after Tax)",
               data: tradData,
-              borderColor: CHART_COLORS["Federal Income Tax"], // Using existing redish color
-              backgroundColor: "rgba(255, 99, 132, 0.1)",
+              borderColor: `rgb(${CHART_COLORS["Federal Income Tax"]})`, // Using existing redish color
+              backgroundColor: `rgba(${CHART_COLORS["Federal Income Tax"]}, 0.15)`,
               borderWidth: 3,
               tension: 0.4,
               fill: true,
@@ -239,8 +244,8 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
             {
               label: "Roth (Tax Free)",
               data: rothData,
-              borderColor: CHART_COLORS["Social Security Tax"], // Using existing greenish color
-              backgroundColor: "rgba(75, 192, 192, 0.1)",
+              borderColor: `rgb(${CHART_COLORS["Social Security Tax"]})`, // Using existing greenish color
+              backgroundColor: `rgba(${CHART_COLORS["Social Security Tax"]}, 0.15)`,
               borderWidth: 3,
               tension: 0.4,
               fill: true,
@@ -321,7 +326,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
               <Typography variant="h4" component="h1">
                 Traditional vs Roth Analyzer
               </Typography>
-              <TaxYearBadge year="2025" />
+              <TaxYearBadge />
             </Box>
           </Grid>
           <Grid>
@@ -350,23 +355,24 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
           </Typography>
           <Typography paragraph>
             <strong>The "fair" comparison:</strong> We compare equal
-            contributions (e.g. $6,000 to either account).
+            contributions (e.g. $7,500 to either account).
           </Typography>
           <ul>
             <li>
               <Typography>
-                <strong>Roth:</strong> You put $6,000 in. It grows tax-free.
-                Take-home pay reduction: ~$7,900 (assuming 24% tax).
+                <strong>Roth:</strong> You put $7,500 in. It grows tax-free.
+                Pre-tax earnings required: ~$9,868 (assuming 24% marginal tax).
               </Typography>
             </li>
             <li>
               <Typography>
-                <strong>Traditional:</strong> You put $6,000 in. It grows
-                tax-deferred. Take-home pay reduction: $6,000.
+                <strong>Traditional:</strong> You put $7,500 in. It grows
+                tax-deferred. Pre-tax earnings required: $7,500 (you save $1,800
+                in current taxes).
                 <br />
-                <em>Model Assumption</em>: We invest the $1,900 difference in a
-                taxable brokerage account so the total initial cost matches the
-                Roth.
+                <em>Model Assumption</em>: We invest the $1,800 tax savings in a
+                taxable brokerage account so both strategies start on equal
+                footing.
               </Typography>
             </li>
           </ul>
@@ -476,8 +482,11 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                       type="number"
                       value={customCurrentRate}
                       onChange={(e) =>
-                        setCustomCurrentRate(Number(e.target.value))
+                        setCustomCurrentRate(
+                          Math.min(99, Math.max(0, Number(e.target.value))),
+                        )
                       }
+                      inputProps={{ min: 0, max: 99, step: 1 }}
                       fullWidth
                     />
                   </Grid>
@@ -487,8 +496,11 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                       type="number"
                       value={customFutureRate}
                       onChange={(e) =>
-                        setCustomFutureRate(Number(e.target.value))
+                        setCustomFutureRate(
+                          Math.min(100, Math.max(0, Number(e.target.value))),
+                        )
                       }
+                      inputProps={{ min: 0, max: 100, step: 1 }}
                       fullWidth
                     />
                   </Grid>

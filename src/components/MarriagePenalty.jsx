@@ -67,6 +67,11 @@ function TabPanel(props) {
 
 Chart.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
+const getNumericParam = (searchParams, paramName, defaultValue) => {
+  const param = searchParams.get(paramName);
+  return param !== null && param !== "" ? Number(param) : defaultValue;
+};
+
 export function MarriagePenalty({
   searchParams,
   setSearchParams,
@@ -79,22 +84,22 @@ export function MarriagePenalty({
   });
 
   const [ordinaryIncome1, setOrdinaryIncome1] = useState(
-    Number(searchParams.get("ordinaryIncome1")) || 75000,
+    getNumericParam(searchParams, "ordinaryIncome1", 75000),
   );
   const [shortTermCapitalGains1, setShortTermCapitalGains1] = useState(
-    Number(searchParams.get("shortTermCapitalGains1")) || 5000,
+    getNumericParam(searchParams, "shortTermCapitalGains1", 5000),
   );
   const [longTermCapitalGains1, setLongTermCapitalGains1] = useState(
-    Number(searchParams.get("longTermCapitalGains1")) || 10000,
+    getNumericParam(searchParams, "longTermCapitalGains1", 10000),
   );
   const [ordinaryIncome2, setOrdinaryIncome2] = useState(
-    Number(searchParams.get("ordinaryIncome2")) || 75000,
+    getNumericParam(searchParams, "ordinaryIncome2", 75000),
   );
   const [shortTermCapitalGains2, setShortTermCapitalGains2] = useState(
-    Number(searchParams.get("shortTermCapitalGains2")) || 0,
+    getNumericParam(searchParams, "shortTermCapitalGains2", 0),
   );
   const [longTermCapitalGains2, setLongTermCapitalGains2] = useState(
-    Number(searchParams.get("longTermCapitalGains2")) || 0,
+    getNumericParam(searchParams, "longTermCapitalGains2", 0),
   );
   const [selectedState, setSelectedState] = useState(
     searchParams.get("selectedState") || JurisdictionEnum.CALIFORNIA.name,
@@ -321,7 +326,7 @@ export function MarriagePenalty({
               <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
                 Marriage Penalty Calculator
               </Typography>
-              <TaxYearBadge year="2025" />
+              <TaxYearBadge />
             </Box>
             <Typography variant="body2" color="text.secondary">
               Analyze the financial impact of filing jointly vs individually as
@@ -580,7 +585,10 @@ export function MarriagePenalty({
                 component="div"
                 sx={{ fontWeight: 800, color: resultColor, mb: 1 }}
               >
-                ${Math.abs(totalDifference).toLocaleString()}
+                $
+                {Math.abs(totalDifference).toLocaleString(undefined, {
+                  maximumFractionDigits: 0,
+                })}
               </Typography>
               <Typography
                 variant="h5"
@@ -598,7 +606,7 @@ export function MarriagePenalty({
 
           <Grid size={{ xs: 12, md: 7, lg: 8 }}>
             <Card variant="outlined" sx={{ height: "100%" }}>
-              <CardContent sx={{ h: "100%", p: 3 }}>
+              <CardContent sx={{ height: "100%", p: 3 }}>
                 <Typography
                   variant="h6"
                   sx={{
@@ -670,16 +678,21 @@ export function MarriagePenalty({
                       <TableCell align="right">
                         <Typography variant="body1">
                           $
-                          {(tax1[key] + tax2[key]).toLocaleString(undefined, {
-                            minimumFractionDigits: 0,
-                          })}
+                          {((tax1[key] || 0) + (tax2[key] || 0)).toLocaleString(
+                            undefined,
+                            {
+                              minimumFractionDigits: 0,
+                              maximumFractionDigits: 0,
+                            },
+                          )}
                         </Typography>
                       </TableCell>
                       <TableCell align="right">
                         <Typography variant="body1">
                           $
-                          {taxMarried[key].toLocaleString(undefined, {
+                          {(taxMarried[key] || 0).toLocaleString(undefined, {
                             minimumFractionDigits: 0,
+                            maximumFractionDigits: 0,
                           })}
                         </Typography>
                       </TableCell>
@@ -703,6 +716,7 @@ export function MarriagePenalty({
                           {taxDifference[key] > 0 ? "+" : ""}$
                           {taxDifference[key].toLocaleString(undefined, {
                             minimumFractionDigits: 0,
+                            maximumFractionDigits: 0,
                           })}
                         </Box>
                       </TableCell>
@@ -740,7 +754,11 @@ export function MarriagePenalty({
                     Separate Tax Liability:
                   </Typography>
                   <Typography variant="h6">
-                    ${(taxMFSCombined["Total Tax"] || 0).toLocaleString()}
+                    $
+                    {(taxMFSCombined["Total Tax"] || 0).toLocaleString(
+                      undefined,
+                      { maximumFractionDigits: 0 },
+                    )}
                   </Typography>
                 </Box>
                 <Box
@@ -753,7 +771,10 @@ export function MarriagePenalty({
                 >
                   <Typography variant="body1">Joint Tax Liability:</Typography>
                   <Typography variant="h6">
-                    ${taxMarried["Total Tax"].toLocaleString()}
+                    $
+                    {taxMarried["Total Tax"].toLocaleString(undefined, {
+                      maximumFractionDigits: 0,
+                    })}
                   </Typography>
                 </Box>
                 <Divider sx={{ my: 2 }} />
@@ -767,8 +788,8 @@ export function MarriagePenalty({
                         : "rgba(244, 63, 94, 0.1)",
                     color:
                       taxMarried["Total Tax"] < taxMFSCombined["Total Tax"]
-                        ? "success.dark"
-                        : "error.dark",
+                        ? "success.light"
+                        : "error.light",
                   }}
                 >
                   <Typography variant="subtitle1" fontWeight="bold">
@@ -780,7 +801,7 @@ export function MarriagePenalty({
                     Difference: $
                     {Math.abs(
                       taxMarried["Total Tax"] - taxMFSCombined["Total Tax"],
-                    ).toLocaleString()}
+                    ).toLocaleString(undefined, { maximumFractionDigits: 0 })}
                   </Typography>
                 </Box>
               </CardContent>
@@ -803,7 +824,7 @@ export function MarriagePenalty({
                   display: "flex",
                   alignItems: "center",
                   gap: 1,
-                  color: "warning.dark",
+                  color: "warning.light",
                   fontWeight: 700,
                 }}
               >
@@ -899,6 +920,7 @@ export function MarriagePenalty({
                           $
                           {valMFS.toLocaleString(undefined, {
                             minimumFractionDigits: 0,
+                            maximumFractionDigits: 0,
                           })}
                         </Typography>
                       </TableCell>
@@ -907,6 +929,7 @@ export function MarriagePenalty({
                           $
                           {valMFJ.toLocaleString(undefined, {
                             minimumFractionDigits: 0,
+                            maximumFractionDigits: 0,
                           })}
                         </Typography>
                       </TableCell>
@@ -930,10 +953,11 @@ export function MarriagePenalty({
                           }}
                         >
                           {diff > 0 ? "+" : ""}
-                          {diff === 0 ? "-" : "$"}
-                          {diff !== 0 &&
+                          {Math.round(diff) === 0 ? "-" : "$"}
+                          {Math.round(diff) !== 0 &&
                             diff.toLocaleString(undefined, {
                               minimumFractionDigits: 0,
+                              maximumFractionDigits: 0,
                             })}
                         </Box>
                       </TableCell>
@@ -985,7 +1009,7 @@ export function MarriagePenalty({
               <br />
               <br />
               <a
-                href="https://www.irs.gov/newsroom/irs-provides-tax-inflation-adjustments-for-tax-year-2024"
+                href="https://www.irs.gov/filing/federal-income-tax-rates-and-brackets"
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{ color: "inherit" }}

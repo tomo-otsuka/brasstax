@@ -8,6 +8,7 @@ import {
   Typography,
   Box,
 } from "@mui/material";
+import { TAX_YEAR } from "../../constants/taxRates";
 
 export const LegalModal = ({ open, onClose, type }) => {
   const isPrivacy = type === "privacy";
@@ -69,10 +70,10 @@ export const LegalModal = ({ open, onClose, type }) => {
             <Typography variant="body1">
               <strong>2. Accuracy & Limitation of Liability</strong>
               <br />
-              While we strive to align our algorithms with 2025 IRS tax tables,
-              tax laws are complex and subject to change. We expressly disclaim
-              liability for any errors, omissions, or financial decisions made
-              based on these outputs.
+              While we strive to align our algorithms with {TAX_YEAR} IRS tax
+              tables, tax laws are complex and subject to change. We expressly
+              disclaim liability for any errors, omissions, or financial
+              decisions made based on these outputs.
             </Typography>
             <Typography variant="body1">
               <strong>3. "As-Is" Provision</strong>
