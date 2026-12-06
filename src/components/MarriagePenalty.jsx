@@ -372,6 +372,7 @@ export function MarriagePenalty({
                   size="small"
                   variant="filled"
                   hiddenLabel
+                  inputProps={{ "aria-label": "State Jurisdiction" }}
                 >
                   {Object.values(JurisdictionEnum)
                     .filter((j) => j.name !== JurisdictionEnum.FEDERAL.name)
@@ -521,8 +522,16 @@ export function MarriagePenalty({
           onChange={handleTabChange}
           aria-label="analysis tabs"
         >
-          <Tab label="1. Marriage Impact (Single vs Joint)" />
-          <Tab label="2. Filing Optimization (Separate vs Joint)" />
+          <Tab
+            id="simple-tab-0"
+            aria-controls="simple-tabpanel-0"
+            label="1. Marriage Impact (Single vs Joint)"
+          />
+          <Tab
+            id="simple-tab-1"
+            aria-controls="simple-tabpanel-1"
+            label="2. Filing Optimization (Separate vs Joint)"
+          />
         </Tabs>
       </Box>
 
@@ -823,7 +832,7 @@ export function MarriagePenalty({
               >
                 ⚠️ Important MFS Warnings
               </Typography>
-              <Typography variant="body2" paragraph>
+              <Typography variant="body2" sx={{ mb: 2 }}>
                 Even if the math above shows a lower tax available with MFS,
                 filing separately typically disqualifies you from major tax
                 benefits, including:
@@ -970,7 +979,7 @@ export function MarriagePenalty({
             <Typography sx={{ fontWeight: 600 }}>About This Tool</Typography>
           </AccordionSummary>
           <AccordionDetails>
-            <Typography paragraph>
+            <Typography sx={{ mb: 2 }}>
               The "marriage penalty" (or bonus) is the difference between what a
               couple pays filing <strong>Jointly (MFJ)</strong> versus what they
               would pay as <strong>two Single filers</strong>.
@@ -978,7 +987,7 @@ export function MarriagePenalty({
             <Typography variant="subtitle2" gutterBottom sx={{ mt: 2 }}>
               Why compare to Single filing?
             </Typography>
-            <Typography paragraph variant="body2">
+            <Typography variant="body2" sx={{ mb: 2 }}>
               This comparison shows the tax impact of <em>being married</em>.
               We've also added a{" "}
               <strong>Married Filing Separately (MFS)</strong> comparison point
@@ -993,7 +1002,7 @@ export function MarriagePenalty({
             >
               Why Does This Happen?
             </Typography>
-            <Typography paragraph>
+            <Typography sx={{ mb: 2 }}>
               When two people with similar incomes marry, their combined income
               can push them into higher brackets—because joint brackets aren't
               always double the single brackets. On the flip side, couples with

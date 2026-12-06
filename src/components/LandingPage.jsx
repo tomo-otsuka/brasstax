@@ -196,7 +196,6 @@ export const LandingPage = () => {
       <Typography
         variant="h5"
         color="text.secondary"
-        paragraph
         sx={{
           mb: 8,
           fontWeight: 400,
@@ -334,13 +333,13 @@ export const LandingPage = () => {
         </Typography>
         <Typography
           variant="body1"
-          paragraph
           sx={{
             fontSize: "1.2rem",
             color: "text.secondary",
             maxWidth: "700px",
             mx: "auto",
             lineHeight: 1.7,
+            mb: 2,
           }}
         >
           We strip away the noise and focus on the essential facts. Just a dev

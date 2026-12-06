@@ -156,7 +156,7 @@ export function StateTaxComparison({
           <Typography variant="h6">About This Tool</Typography>
         </AccordionSummary>
         <AccordionDetails>
-          <Typography paragraph>
+          <Typography sx={{ mb: 2 }}>
             Get a high-level comparison of state tax burdens. This tool
             estimates income, property, and sales taxes—it's meant for general
             comparison, not precise planning.

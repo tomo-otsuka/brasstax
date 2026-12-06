@@ -1,11 +1,6 @@
-import React, {
-  useState,
-  useEffect,
-  useRef,
-  useCallback,
-  useMemo,
-} from "react";
-import { ChartJS } from "../utils/chartConfig";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { Chart } from "react-chartjs-2";
+import { DARK_CHART_THEME } from "../utils/chartConfig";
 import {
   getEnumParam,
   getNumericParam,
@@ -90,8 +85,6 @@ export const TaxRateExplorer = ({
       JurisdictionEnum.WASHINGTON.name,
     ),
   );
-  const chartRef = useRef(null);
-  const chartInstance = useRef(null);
 
   const updateSearchParams = (key, value) => {
     applySearchParams(searchParams, setSearchParams, { [key]: value });
@@ -176,218 +169,194 @@ export const TaxRateExplorer = ({
     );
   }, [searchParams]);
 
-  useEffect(() => {
-    if (chartRef.current) {
-      const myChartRef = chartRef.current.getContext("2d");
-      chartInstance.current = new ChartJS(myChartRef, {
-        type: "bar",
-        data: {
-          labels: [],
-          datasets: [],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: true,
-          aspectRatio: 2,
-          interaction: {
-            mode: "index",
-            intersect: false,
-          },
-          elements: {
-            point: {
-              radius: 0,
-            },
-            line: {
-              borderWidth: 3,
-            },
-          },
-          scales: {
-            y: {
-              type: "linear",
-              position: "left",
-              min: 0,
-              max: 0.6,
-              title: {
-                display: true,
-                text: "Tax Rate",
-                color: "rgba(255, 255, 255, 0.7)",
-                font: { size: 14, weight: "500" },
-              },
-              ticks: {
-                color: "rgba(255, 255, 255, 0.6)",
-                callback: (value) => `${(value * 100).toFixed(0)}%`,
-              },
-              grid: {
-                color: "rgba(255, 255, 255, 0.1)",
-              },
-              stacked: true,
-            },
-            x: {
-              type: "category",
-              title: {
-                display: true,
-                text: "Income",
-                color: "rgba(255, 255, 255, 0.7)",
-                font: { size: 14, weight: "500" },
-              },
-              ticks: {
-                color: "rgba(255, 255, 255, 0.6)",
-                callback: function (value) {
-                  const label = this.getLabelForValue(value);
-                  return label >= 1000000
-                    ? `$${(label / 1000000).toFixed(1)}M`
-                    : `$${(label / 1000).toFixed(0)}k`;
-                },
-                maxTicksLimit: 10,
-              },
-              grid: {
-                color: "rgba(255, 255, 255, 0.05)",
-              },
-              stacked: true,
-              offset: false,
-            },
-          },
-          plugins: {
-            title: {
-              display: true,
-              text: "Marginal and Effective Tax Rates",
-              color: "rgba(255, 255, 255, 0.9)",
-              font: { size: 18, weight: "600" },
-              padding: { bottom: 20 },
-            },
-            legend: {
-              labels: {
-                color: "rgba(255, 255, 255, 0.8)",
-                usePointStyle: true,
-                padding: 20,
-              },
-            },
-            tooltip: {
-              backgroundColor: "rgba(17, 24, 39, 0.95)",
-              titleColor: "#fff",
-              bodyColor: "rgba(255, 255, 255, 0.8)",
-              borderColor: "rgba(255, 255, 255, 0.1)",
-              borderWidth: 1,
-              cornerRadius: 8,
-              padding: 12,
-              callbacks: {
-                label: (context) => {
-                  const value = context.parsed.y;
-                  return `${context.dataset.label}: ${(value * 100).toFixed(1)}%`;
-                },
-              },
-            },
-          },
-        },
-      });
-    }
-    return () => {
-      if (chartInstance.current) {
-        chartInstance.current.destroy();
-      }
-    };
-  }, []);
+  const chartData = useMemo(() => {
+    const stepSize = Math.max(1, Math.ceil(totalIncome / 100));
+    const steps = totalIncome > 0 ? Math.ceil(totalIncome / stepSize) : 0;
+    const labels = Array.from({ length: steps + 1 }, (_, x) =>
+      Math.min(totalIncome, x * stepSize),
+    );
 
-  useEffect(() => {
-    if (chartInstance.current) {
-      const stepSize = Math.max(1, Math.ceil(totalIncome / 100));
-      const steps = totalIncome > 0 ? Math.ceil(totalIncome / stepSize) : 0;
-      const labels = Array.from({ length: steps + 1 }, (v, x) =>
-        Math.min(totalIncome, x * stepSize),
-      );
+    const effectiveTaxRateData = labels.map((x) =>
+      x === 0 ? 0 : calculateTaxForChart(x)["Total Tax"] / x,
+    );
 
-      const effectiveTaxRateData = labels.map((x) =>
-        x === 0 ? 0 : calculateTaxForChart(x)["Total Tax"] / x,
-      );
+    const datasets = [];
+    let previousTaxes;
+    let previousLabel = 0;
 
-      const datasets = [];
+    for (let i = 0; i < labels.length; i++) {
+      const label = labels[i];
+      const delta = i === 0 ? stepSize : Math.max(1, label - previousLabel);
+      const currentTaxes = calculateTaxForChart(label);
 
-      let previousTaxes = undefined;
-      let previousLabel = 0;
-      for (let i = 0; i < labels.length; i++) {
-        const label = labels[i];
-        const delta = i === 0 ? stepSize : Math.max(1, label - previousLabel);
-        const currentTaxes = calculateTaxForChart(label);
-        for (const [name, value] of Object.entries(currentTaxes)) {
-          if (name === "Total Tax") {
-            continue;
-          }
-          let datasetIndex = datasets.findIndex(
-            (element) => element.label === name,
-          );
-          if (datasetIndex === -1) {
-            datasets.push({
-              type: "bar",
-              label: name,
-              backgroundColor: `rgba(${CHART_COLORS[name] || CHART_COLORS["State Income Tax"]}, 0.7)`,
-              borderColor: `rgba(${CHART_COLORS[name] || CHART_COLORS["State Income Tax"]}, 1)`,
-              borderWidth: 0,
-              borderRadius: 2,
-              pointRadius: 0, // Ensure no points on bars
-              yAxisID: "y",
-              xAxisID: "x",
-              data: [],
-              stack: "tax-layers",
-              barPercentage: 1.0,
-              categoryPercentage: 1.0,
-              order: 1,
-            });
-            datasetIndex = datasets.length - 1;
-          }
+      for (const [name, value] of Object.entries(currentTaxes)) {
+        if (name === "Total Tax") continue;
 
-          const taxAmount = value - (previousTaxes ? previousTaxes[name] : 0);
-          datasets[datasetIndex].data.push(taxAmount / delta);
+        let datasetIndex = datasets.findIndex(
+          (element) => element.label === name,
+        );
+        if (datasetIndex === -1) {
+          datasets.push({
+            type: "bar",
+            label: name,
+            backgroundColor: `rgba(${CHART_COLORS[name] || CHART_COLORS["State Income Tax"]}, 0.7)`,
+            borderColor: `rgba(${CHART_COLORS[name] || CHART_COLORS["State Income Tax"]}, 1)`,
+            borderWidth: 0,
+            borderRadius: 2,
+            pointRadius: 0,
+            yAxisID: "y",
+            xAxisID: "x",
+            data: [],
+            stack: "tax-layers",
+            barPercentage: 1.0,
+            categoryPercentage: 1.0,
+            order: 1,
+          });
+          datasetIndex = datasets.length - 1;
         }
-        previousTaxes = currentTaxes;
-        previousLabel = label;
+
+        const taxAmount = value - (previousTaxes ? previousTaxes[name] : 0);
+        datasets[datasetIndex].data.push(taxAmount / delta);
       }
 
-      datasets.push({
-        type: "line",
-        label: "Effective Tax Rate",
-        yAxisID: "y",
-        xAxisID: "x",
-        data: effectiveTaxRateData,
-        borderColor: "rgba(255, 255, 255, 1)",
-        backgroundColor: (context) => {
-          const chart = context.chart;
-          const { ctx, chartArea } = chart;
-          if (!chartArea) return "rgba(255, 255, 255, 0.1)";
-          const gradient = ctx.createLinearGradient(
-            0,
-            chartArea.bottom,
-            0,
-            chartArea.top,
-          );
-          gradient.addColorStop(0, "rgba(255, 255, 255, 0)");
-          gradient.addColorStop(1, "rgba(255, 255, 255, 0.15)");
-          return gradient;
-        },
-        fill: "origin",
-        borderDash: [],
-        borderWidth: 3,
-        pointRadius: 0,
-        pointHitRadius: 10,
-        pointHoverRadius: 0,
-        pointHoverBackgroundColor: "transparent",
-        tension: 0.4,
-        spanGaps: true,
-        stack: "line-layer",
-        order: 0,
-      });
-
-      chartInstance.current.data.labels = labels;
-      chartInstance.current.data.datasets = datasets;
-      chartInstance.current.update("active");
+      previousTaxes = currentTaxes;
+      previousLabel = label;
     }
-  }, [
-    ordinaryIncome,
-    shortTermCapitalGains,
-    longTermCapitalGains,
-    filingStatus,
-    calculateTaxForChart,
-    totalIncome,
-  ]);
+
+    datasets.push({
+      type: "line",
+      label: "Effective Tax Rate",
+      yAxisID: "y",
+      xAxisID: "x",
+      data: effectiveTaxRateData,
+      borderColor: "rgba(255, 255, 255, 1)",
+      backgroundColor: (context) => {
+        const chart = context.chart;
+        const { ctx, chartArea } = chart;
+        if (!chartArea) return "rgba(255, 255, 255, 0.1)";
+        const gradient = ctx.createLinearGradient(
+          0,
+          chartArea.bottom,
+          0,
+          chartArea.top,
+        );
+        gradient.addColorStop(0, "rgba(255, 255, 255, 0)");
+        gradient.addColorStop(1, "rgba(255, 255, 255, 0.15)");
+        return gradient;
+      },
+      fill: "origin",
+      borderDash: [],
+      borderWidth: 3,
+      pointRadius: 0,
+      pointHitRadius: 10,
+      pointHoverRadius: 0,
+      pointHoverBackgroundColor: "transparent",
+      tension: 0.4,
+      spanGaps: true,
+      stack: "line-layer",
+      order: 0,
+    });
+
+    return { labels, datasets };
+  }, [calculateTaxForChart, totalIncome]);
+
+  const chartOptions = useMemo(
+    () => ({
+      responsive: true,
+      maintainAspectRatio: true,
+      aspectRatio: 2,
+      interaction: {
+        mode: "index",
+        intersect: false,
+      },
+      elements: {
+        point: {
+          radius: 0,
+        },
+        line: {
+          borderWidth: 3,
+        },
+      },
+      scales: {
+        y: {
+          type: "linear",
+          position: "left",
+          min: 0,
+          max: 0.6,
+          title: {
+            display: true,
+            text: "Tax Rate",
+            color: DARK_CHART_THEME.textColor,
+            font: { size: 14, weight: "500" },
+          },
+          ticks: {
+            color: DARK_CHART_THEME.tickColor,
+            callback: (value) => `${(value * 100).toFixed(0)}%`,
+          },
+          grid: {
+            color: DARK_CHART_THEME.gridColor,
+          },
+          stacked: true,
+        },
+        x: {
+          type: "category",
+          title: {
+            display: true,
+            text: "Income",
+            color: DARK_CHART_THEME.textColor,
+            font: { size: 14, weight: "500" },
+          },
+          ticks: {
+            color: DARK_CHART_THEME.tickColor,
+            callback: function (value) {
+              const label = Number(this.getLabelForValue(value));
+              return label >= 1000000
+                ? `$${(label / 1000000).toFixed(1)}M`
+                : `$${(label / 1000).toFixed(0)}k`;
+            },
+            maxTicksLimit: 10,
+          },
+          grid: {
+            color: "rgba(255, 255, 255, 0.05)",
+          },
+          stacked: true,
+          offset: false,
+        },
+      },
+      plugins: {
+        title: {
+          display: true,
+          text: "Marginal and Effective Tax Rates",
+          color: DARK_CHART_THEME.titleColor,
+          font: { size: 18, weight: "600" },
+          padding: { bottom: 20 },
+        },
+        legend: {
+          labels: {
+            color: DARK_CHART_THEME.textColor,
+            usePointStyle: true,
+            padding: 20,
+          },
+        },
+        tooltip: {
+          backgroundColor: DARK_CHART_THEME.tooltipBg,
+          titleColor: "#fff",
+          bodyColor: DARK_CHART_THEME.textColor,
+          borderColor: DARK_CHART_THEME.tooltipBorder,
+          borderWidth: 1,
+          cornerRadius: 8,
+          padding: 12,
+          callbacks: {
+            label: (context) => {
+              const value = context.parsed.y;
+              return `${context.dataset.label}: ${(value * 100).toFixed(1)}%`;
+            },
+          },
+        },
+      },
+    }),
+    [],
+  );
 
   return (
     <Box sx={{ flexGrow: 1, padding: { xs: 2, md: 3 } }}>
@@ -552,7 +521,7 @@ export const TaxRateExplorer = ({
             }}
           >
             <Box sx={{ position: "relative", minHeight: 400 }}>
-              <canvas id="myChart" ref={chartRef} />
+              <Chart type="bar" data={chartData} options={chartOptions} />
             </Box>
           </Card>
         </Grid>
@@ -624,7 +593,7 @@ export const TaxRateExplorer = ({
           </Typography>
         </AccordionSummary>
         <AccordionDetails sx={{ px: 3, pb: 4 }}>
-          <Typography paragraph color="text.secondary">
+          <Typography color="text.secondary" sx={{ mb: 2 }}>
             This chart visualizes how each dollar of your income is taxed,
             exposing the hidden dynamics of marginal brackets and effective
             rates.
@@ -662,13 +631,13 @@ export const TaxRateExplorer = ({
                 />
                 Reading the Chart
               </Typography>
-              <Typography paragraph variant="body2" color="text.secondary">
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                 <strong>Stacked Bars</strong> represent your{" "}
                 <strong>marginal rate</strong>—the tax on your next dollar.
                 Watch for jumps as you cross brackets. Each color corresponds to
                 a different tax level (Federal, SS, State, etc.).
               </Typography>
-              <Typography paragraph variant="body2" color="text.secondary">
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                 <strong>The White Line</strong> represents your{" "}
                 <strong>effective rate</strong>—total tax divided by total
                 income. It provides a smoother view of your actual tax burden.

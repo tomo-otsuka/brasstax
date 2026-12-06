@@ -325,7 +325,7 @@ export const EstimatedTaxes = ({
           <Typography variant="h6">About This Tool</Typography>
         </AccordionSummary>
         <AccordionDetails>
-          <Typography paragraph>
+          <Typography sx={{ mb: 2 }}>
             Estimate your quarterly tax payments to the IRS. This is especially
             useful if you're self-employed or have income that isn't subject to
             withholding.
@@ -333,7 +333,7 @@ export const EstimatedTaxes = ({
           <Typography variant="h6" gutterBottom>
             How It Works
           </Typography>
-          <Typography paragraph>
+          <Typography sx={{ mb: 2 }}>
             We use the <strong>annualized income method</strong>: your income
             for the selected period is projected to a full year, and your
             required quarterly payment is calculated from that annual estimate.
@@ -351,7 +351,7 @@ export const EstimatedTaxes = ({
           <Typography variant="h6" gutterBottom>
             Safe Harbor Rule
           </Typography>
-          <Typography paragraph>
+          <Typography sx={{ mb: 2 }}>
             Per IRS guidelines, penalty avoidance typically requires paying 90%
             of your current year's tax. Alternatively providing a{" "}
             <strong>safe harbor</strong>: paying 100% of last year's tax (110%

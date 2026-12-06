@@ -1,0 +1,62 @@
+import React from "react";
+import { render, screen, fireEvent } from "@testing-library/react";
+import { MarriagePenalty } from "./MarriagePenalty";
+
+jest.mock("react-chartjs-2", () => ({
+  Bar: () => null,
+}));
+
+describe("MarriagePenalty Component", () => {
+  test("preserves zero income for single-earner couple and shows Marriage Bonus", () => {
+    const searchParams = new URLSearchParams({
+      ordinaryIncome1: "150000",
+      shortTermCapitalGains1: "0",
+      longTermCapitalGains1: "0",
+      ordinaryIncome2: "0",
+      shortTermCapitalGains2: "0",
+      longTermCapitalGains2: "0",
+      selectedState: "texas",
+    });
+
+    render(
+      <MarriagePenalty
+        searchParams={searchParams}
+        setSearchParams={jest.fn()}
+        showSnackbar={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Marriage Bonus")).toBeInTheDocument();
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
+  });
+
+  test("shows Marriage Penalty for high-earning dual-income couple and switches to MFS tab", () => {
+    const searchParams = new URLSearchParams({
+      ordinaryIncome1: "400000",
+      shortTermCapitalGains1: "0",
+      longTermCapitalGains1: "0",
+      ordinaryIncome2: "400000",
+      shortTermCapitalGains2: "0",
+      longTermCapitalGains2: "0",
+      selectedState: "california",
+    });
+
+    render(
+      <MarriagePenalty
+        searchParams={searchParams}
+        setSearchParams={jest.fn()}
+        showSnackbar={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Marriage Penalty")).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("tab", {
+        name: /2\. Filing Optimization \(Separate vs Joint\)/i,
+      }),
+    );
+
+    expect(screen.getByText(/Important MFS Warnings/i)).toBeInTheDocument();
+  });
+});

@@ -124,8 +124,9 @@ function useProp13Results(
     for (let i = 0; i < yearsSincePurchase; i++) {
       av = av * (1 + ANNUAL_ASSESSMENT_CAP);
     }
-    return av;
-  }, [purchasePrice, yearsSincePurchase]);
+    // CA Prop 8 caps taxable assessed value at current fair market value
+    return currentValue > 0 ? Math.min(av, currentValue) : av;
+  }, [purchasePrice, yearsSincePurchase, currentValue]);
 
   const annualTax = useMemo(
     () => assessedValue * CA_PROPERTY_TAX_RATE,
@@ -142,12 +143,18 @@ function useProp13Results(
   const totalPaid = useMemo(() => {
     let total = 0;
     let av = purchasePrice;
+    let mv = purchasePrice;
+    const impliedGrowthRate =
+      yearsSincePurchase > 0 && purchasePrice > 0
+        ? Math.pow(currentValue / purchasePrice, 1 / yearsSincePurchase) - 1
+        : 0;
     for (let i = 0; i < yearsSincePurchase; i++) {
-      total += av * CA_PROPERTY_TAX_RATE;
+      total += (mv > 0 ? Math.min(av, mv) : av) * CA_PROPERTY_TAX_RATE;
       av = av * (1 + ANNUAL_ASSESSMENT_CAP);
+      mv = mv * (1 + impliedGrowthRate);
     }
     return total;
-  }, [purchasePrice, yearsSincePurchase]);
+  }, [purchasePrice, currentValue, yearsSincePurchase]);
 
   const totalFairTaxPaid = useMemo(() => {
     let total = 0;
@@ -194,12 +201,13 @@ function useProp13Results(
         : 0;
 
     for (let i = 0; i <= yearsSincePurchase; i++) {
+      const cappedAv = mv > 0 ? Math.min(av, mv) : av;
       labels.push(purchaseYear + i);
       actualCumulative.push(cumActual);
       fairTaxCumulative.push(cumFair);
-      assessedValues.push(av);
+      assessedValues.push(cappedAv);
       marketValues.push(mv);
-      cumActual += av * CA_PROPERTY_TAX_RATE;
+      cumActual += cappedAv * CA_PROPERTY_TAX_RATE;
       cumFair += mv * REVENUE_NEUTRAL_RATE;
       av = av * (1 + ANNUAL_ASSESSMENT_CAP);
       mv = mv * (1 + impliedGrowthRate);
@@ -246,8 +254,10 @@ const LoopholeTab = ({ loopholeClosed, handleLoopholeToggle }) => {
 
   const r1Tax = r1.annualTax;
   const r2Tax = r2.loopholeAnnualTax.annualTax;
+  const r1Rate = p1.currentValue > 0 ? r1Tax / p1.currentValue : 0;
+  const r2Rate = p2.currentValue > 0 ? r2Tax / p2.currentValue : 0;
 
-  const ratio = r2Tax > 0 ? r1Tax / r2Tax : 0;
+  const ratio = r2Rate > 0 ? r1Rate / r2Rate : 0;
 
   return (
     <Box sx={{ animation: "fadeInUp 0.8s ease-out" }}>
@@ -255,14 +265,14 @@ const LoopholeTab = ({ loopholeClosed, handleLoopholeToggle }) => {
         title="The Commercial Property Transfer Loophole"
         icon={<Store />}
       >
-        <Typography variant="body2" paragraph sx={{ lineHeight: 1.8 }}>
+        <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
           A second layer of asymmetry exists for commercial real estate. Under
           current law, if a corporation or partnership owns commercial property,
           the property can stay deeded to the entity even when ownership changes
           hands -- effectively transferring control without triggering
           reassessment.
         </Typography>
-        <Typography variant="body2" paragraph sx={{ lineHeight: 1.8 }}>
+        <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
           <strong>The key rule:</strong> No single partner may exceed 50%
           control of the entity. As long as ownership is split among partners
           each holding ≤50%, no "change in ownership" is triggered and the low
@@ -339,10 +349,10 @@ const LoopholeTab = ({ loopholeClosed, handleLoopholeToggle }) => {
 
         <Box sx={{ mt: 3 }}>
           <Typography variant="body2" color="text.secondary">
-            <strong>Impact:</strong> The Recent Commercial Buyer pays{" "}
-            {ratio.toFixed(1)}x more in annual property taxes than the Corporate
-            Entity Owner for a property of similar market value, solely due to
-            the ownership structure loophole.
+            <strong>Impact:</strong>{" "}
+            {loopholeClosed
+              ? `With the loophole closed, the Corporate Entity Owner is reassessed to full market value and pays a ${(r2Rate * 100).toFixed(2)}% effective property tax rate—aligned with recent commercial buyers.`
+              : `The Recent Commercial Buyer pays ${ratio.toFixed(1)}x the effective property tax rate (${(r1Rate * 100).toFixed(2)}% vs. ${(r2Rate * 100).toFixed(2)}%) of the Corporate Entity Owner per dollar of market value, solely due to the ownership structure loophole.`}
           </Typography>
         </Box>
       </InputSection>
@@ -360,7 +370,7 @@ const LoopholeTab = ({ loopholeClosed, handleLoopholeToggle }) => {
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <Box sx={{ p: 2 }}>
-              <Typography variant="body2" paragraph sx={{ lineHeight: 1.8 }}>
+              <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
                 The CA Board of Equalization estimated closing this loophole
                 would raise up to <strong>$269 million annually</strong>.
               </Typography>
@@ -557,7 +567,6 @@ export const Prop13Analysis = ({
       <Typography
         variant="h6"
         color="text.secondary"
-        paragraph
         sx={{ maxWidth: "700px", mb: 4, lineHeight: 1.6 }}
       >
         See how California's same-rule system creates a two-tier tax outcome
@@ -924,14 +933,14 @@ export const Prop13Analysis = ({
           </Typography>
         </AccordionSummary>
         <AccordionDetails>
-          <Typography variant="body2" paragraph sx={{ lineHeight: 1.8 }}>
+          <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
             If Proposition 13 were repealed and all properties were reassessed
             to their true market value, total assessed value in California would
             roughly double. If we wanted to keep total property tax revenue
             exactly the same ("revenue neutral"), the overall tax rate would
             need to drop proportionally.
           </Typography>
-          <Typography variant="body2" paragraph sx={{ lineHeight: 1.8 }}>
+          <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
             The California Board of Equalization reported the state's total net
             assessed property value at ~$9.15 trillion for 2025–26. However,
             estimates of the <em>true market value</em> of all CA real estate
@@ -939,13 +948,13 @@ export const Prop13Analysis = ({
             estate) place the total market value at approximately{" "}
             <strong>{MARKET_TO_ASSESSED_RATIO}x</strong> the assessed value.
           </Typography>
-          <Typography variant="body2" paragraph sx={{ lineHeight: 1.8 }}>
+          <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
             Therefore, if every property paid taxes on its true market value, a
             fair, revenue-neutral tax rate would only need to be roughly{" "}
             <strong>{(REVENUE_NEUTRAL_RATE * 100).toFixed(2)}%</strong> instead
             of the current 1% to generate the exact same state revenue.
           </Typography>
-          <Typography variant="body2" paragraph sx={{ lineHeight: 1.8 }}>
+          <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
             When recent buyers pay 1% on their true market value, they are
             paying a <strong>penalty</strong> to subsidize long-time owners who
             pay 1% on artificially low assessed values.
@@ -961,13 +970,13 @@ export const Prop13Analysis = ({
           </Typography>
         </AccordionSummary>
         <AccordionDetails>
-          <Typography variant="body2" paragraph sx={{ lineHeight: 1.8 }}>
+          <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
             <strong>Proposition 13</strong> (1978) amended the California
             Constitution to cap property taxes at 1% of assessed value, with
             annual assessed value increases capped at 2%. Full reassessment only
             occurs upon change of ownership.
           </Typography>
-          <Typography variant="body2" paragraph sx={{ lineHeight: 1.8 }}>
+          <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
             This created an asymmetry by timing:
           </Typography>
           <Box sx={{ ml: 2, mb: 2 }}>
@@ -980,7 +989,7 @@ export const Prop13Analysis = ({
               market value (full reassessment)
             </Typography>
           </Box>
-          <Typography variant="body2" paragraph sx={{ lineHeight: 1.8 }}>
+          <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
             There is no distinction between residential and commercial -- the
             same rule creates different outcomes depending on when you bought.
           </Typography>

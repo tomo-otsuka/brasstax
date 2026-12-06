@@ -185,8 +185,12 @@ function App() {
           }}
         >
           <Box sx={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
-            <Link to="/" style={{ textDecoration: "none", display: "flex" }}>
-              <Logo style={{ height: 32, width: "auto" }} />
+            <Link
+              to="/"
+              aria-label="Brass Tax Home"
+              style={{ textDecoration: "none", display: "flex" }}
+            >
+              <Logo style={{ height: 32, width: "auto" }} aria-hidden="true" />
             </Link>
           </Box>
 
@@ -194,7 +198,9 @@ function App() {
             <>
               <IconButton
                 color="inherit"
-                aria-label="open drawer"
+                aria-label="Open navigation menu"
+                aria-haspopup="true"
+                aria-expanded={Boolean(anchorEl)}
                 edge="end"
                 onClick={handleMenuOpen}
               >

@@ -258,6 +258,7 @@ export function BonusTruth({
                   ${annualSalary.toLocaleString()}
                 </Typography>
                 <Slider
+                  aria-label="Annual Salary"
                   value={annualSalary}
                   min={0}
                   max={500000}
@@ -277,6 +278,7 @@ export function BonusTruth({
                   }}
                   size="small"
                   fullWidth
+                  inputProps={{ "aria-label": "Annual Salary" }}
                   InputProps={{ startAdornment: "$" }}
                 />
               </Box>
@@ -293,6 +295,7 @@ export function BonusTruth({
                   ${bonusAmount.toLocaleString()}
                 </Typography>
                 <Slider
+                  aria-label="Bonus Amount"
                   value={bonusAmount}
                   min={0}
                   max={100000}
@@ -312,6 +315,7 @@ export function BonusTruth({
                   }}
                   size="small"
                   fullWidth
+                  inputProps={{ "aria-label": "Bonus Amount" }}
                   InputProps={{ startAdornment: "$" }}
                 />
               </Box>

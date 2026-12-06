@@ -772,7 +772,7 @@ export function SocialSecurity({
               <Typography variant="h6">How this works</Typography>
             </AccordionSummary>
             <AccordionDetails>
-              <Typography paragraph>
+              <Typography sx={{ mb: 2 }}>
                 This tool calculates the{" "}
                 <strong>Cumulative Lifetime Benefits</strong> of different
                 claiming strategies. Delaying benefits until age 70 results in

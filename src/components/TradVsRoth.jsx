@@ -303,11 +303,11 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
           <Typography variant="h6">How this works</Typography>
         </AccordionSummary>
         <AccordionDetails>
-          <Typography paragraph>
+          <Typography sx={{ mb: 2 }}>
             This calculator compares the <strong>net spending power</strong> of
             contributing to a Traditional (Pre-tax) vs Roth (Post-tax) account.
           </Typography>
-          <Typography paragraph>
+          <Typography sx={{ mb: 2 }}>
             <strong>The "fair" comparison:</strong> We compare equal
             contributions (e.g. $7,500 to either account).
           </Typography>
