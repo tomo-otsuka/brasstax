@@ -53,12 +53,13 @@ export const generateTradingDates = (startDateStr, endDateStr) => {
   return dates;
 };
 
+const toUtcDayMs = (dateStr) => {
+  const [year, month, day] = dateStr.split("-").map(Number);
+  return Date.UTC(year, month - 1, day);
+};
+
 export const calendarDaysBetween = (startDateStr, endDateStr) =>
-  Math.floor(
-    (new Date(`${endDateStr}T00:00:00`) -
-      new Date(`${startDateStr}T00:00:00`)) /
-      (1000 * 60 * 60 * 24),
-  );
+  Math.round((toUtcDayMs(endDateStr) - toUtcDayMs(startDateStr)) / 86400000);
 
 // Current NY market calendar date (YYYY-MM-DD), shared by chart lines,
 // timeline divider, and past/future UI splits so they never disagree.
@@ -353,13 +354,13 @@ export const IPO_CONFIGS = {
     impliedSharesB: 13.17,
     listedSharesB: 7.57,
     listedSharesNote: "* % of 7.57B index-eligible listed shares",
-    indexReviewDates: ["2026-09-18", "2026-12-18", "2027-03-19", "2027-06-18"],
+    indexReviewDates: ["2026-09-18", "2026-12-18", "2027-03-19", "2027-06-17"],
     floatToggle: {
       paramKey: "bonus",
       label: "Simulate 10% Q2 Performance Unlock",
       tooltipTitle: "Q2 Performance Bonus Criteria",
       tooltipBody:
-        "An additional 10% lockup tranche unlocks if the SPCX stock price closes at or above $175.50 (30% above the $135 IPO price) for at least 5 of the 10 consecutive trading days ending on the Q2 earnings release date.",
+        "An additional 10% lockup tranche unlocks if the SPCX stock price closes at or above $175.50 (30% above the $135 IPO price) for at least 5 of the 10 consecutive trading days ending on the Q2 earnings release date. (Did not trigger in Q2 — toggle models the counterfactual.)",
       defaultValue: false,
     },
     floatPercentForDay: (calendarDays, includePerformanceBonus) => {
@@ -414,16 +415,16 @@ export const IPO_CONFIGS = {
       },
       sp500: {
         executionDate: "2027-06-17",
-        effectiveDate: "2027-06-18",
-        inclusionLabel: "June 18, 2027",
+        effectiveDate: "2027-06-21",
+        inclusionLabel: "June 21, 2027",
         isIncluded: (
           dateStr,
           tradingDaysSinceIpo,
           calendarDays,
           sp500Profitable,
-        ) => calendarDays >= 371 && sp500Profitable,
+        ) => dateStr >= "2027-06-21" && sp500Profitable,
         inclusionRule:
-          "Standard seasoning requirement of at least 1 year (365 days) of active trading before eligibility, added on the nearest quarterly rebalance date (calendar day 371). Must also meet strict profitability requirements (positive recent quarter and positive sum of last 4 quarters).",
+          "Standard seasoning requirement of at least 1 year (365 days) of active trading before eligibility, executing at the June 17 close (effective June 21 open due to the June 18 Juneteenth Observed holiday). Must also meet strict profitability requirements (positive recent quarter and positive sum of last 4 quarters).",
       },
     },
     actuals: SPCX_ACTUALS,
@@ -497,7 +498,8 @@ export const IPO_CONFIGS = {
       {
         date: "2026-12-09",
         title: "180-Day Lockup Expiry",
-        description: "Standard lockup expiration for remaining insider shares.",
+        description:
+          "~797.6M Class A shares unlock after the Dec 8 close (including untriggered Q2 performance shares that rolled over). Elon Musk's ~6.4B shares remain under a separate 366-day lockup until June 12, 2027.",
         type: "downward",
       },
       {
@@ -508,9 +510,10 @@ export const IPO_CONFIGS = {
         type: "upward",
       },
       {
-        date: "2027-06-18",
+        date: "2027-06-21",
         title: "S&P 500 Inclusion",
-        description: "Eligible for S&P 500 after 1 year of trading seasoning.",
+        description:
+          "Eligible for S&P 500 after 1 year of trading seasoning (executing at the June 17 close, effective June 21 open due to the June 18 Juneteenth Observed holiday).",
         type: "upward",
       },
     ],
@@ -548,7 +551,7 @@ export const IPO_CONFIGS = {
     listedSharesB: 7.73, // 7.583B base Class A + 0.147B exercised greenshoe
     listedSharesNote:
       "* % of 7.73B listed Class A shares (excl. 5.64B unlisted Class N)",
-    indexReviewDates: ["2027-03-19", "2027-06-18", "2027-09-17", "2027-12-17"],
+    indexReviewDates: ["2027-03-19", "2027-06-17", "2027-09-17", "2027-12-17"],
     floatToggle: {
       paramKey: "earlyUnlock",
       label: "Include Day-1 10% Employee Unlock (+315M)",
@@ -610,15 +613,15 @@ export const IPO_CONFIGS = {
       sp500: {
         executionDate: "2027-12-17",
         effectiveDate: "2027-12-20",
-        inclusionLabel: "December 17, 2027",
+        inclusionLabel: "December 20, 2027",
         isIncluded: (
           dateStr,
           tradingDaysSinceIpo,
           calendarDays,
           sp500Profitable,
-        ) => dateStr >= "2027-12-17" && sp500Profitable,
+        ) => dateStr >= "2027-12-20" && sp500Profitable,
         inclusionRule:
-          "Standard 12-month trading seasoning plus positive GAAP earnings in the most recent quarter and trailing four quarters. While PBC and multi-class governance do not block eligibility, S&P declined to waive the 1-year rule and non-cash convertible charges drove a large 2026 GAAP loss.",
+          "Standard 12-month trading seasoning plus positive GAAP earnings in the most recent quarter and trailing four quarters (executing at the December 17 close, effective December 20 open). While PBC and multi-class governance do not block eligibility, S&P declined to waive the 1-year rule and non-cash convertible charges drove a large 2026 GAAP loss.",
       },
     },
     actuals: ANT_ACTUALS,
@@ -663,14 +666,14 @@ export const IPO_CONFIGS = {
         date: "2027-01-19",
         title: "Third Staggered Lockup Expiry",
         description:
-          "Roughly 203M Class A shares plus Class N (~350M+ total shares) unlock.",
+          "Up to 353M shares (~203M Class A / ~150M Class N) unlock under the Form 424B4 staggered schedule.",
         type: "downward",
       },
       {
         date: "2027-02-02",
         title: "Fourth Staggered Lockup Expiry",
         description:
-          "Fourth calendar-printed staggered lockup tranche (~2.6% of listed Class A).",
+          "Fourth calendar-printed staggered lockup tranche: up to 353M shares (~203M Class A / ~150M Class N).",
         type: "downward",
       },
       {
@@ -695,10 +698,10 @@ export const IPO_CONFIGS = {
         type: "downward",
       },
       {
-        date: "2027-06-18",
+        date: "2027-06-17",
         title: "Q2 Index Review — 180-Day Float Update Implemented",
         description:
-          "Index providers absorb the 180-day lockup release at the June quarterly rebalance.",
+          "Index providers absorb the 180-day lockup release at the June 17 close (one day early due to the June 18 Juneteenth Observed holiday).",
         type: "upward",
       },
       {

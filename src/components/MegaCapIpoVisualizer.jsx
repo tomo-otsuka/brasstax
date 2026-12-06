@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Box,
   Typography,
@@ -148,6 +148,141 @@ const getDefaultPriceForConfig = (config) => {
   return config.defaultPrice;
 };
 
+const resolveTickerId = (rawTicker) => {
+  const normalized = rawTicker ? rawTicker.toLowerCase() : "";
+  return IPO_CONFIGS[normalized] ? normalized : "spcx";
+};
+
+const readParamForTicker = (key, tickerId, routerParams) => {
+  const fromRouter = routerParams?.get(key);
+  if (fromRouter !== null && fromRouter !== undefined) return fromRouter;
+  if (tickerId === "spcx") {
+    return new URLSearchParams(window.location.search).get(key);
+  }
+  return null;
+};
+
+const hydrateStateFromParams = (tickerId, routerParams) => {
+  const cfg = IPO_CONFIGS[tickerId];
+  const dates = generateTradingDates(cfg.ipoDate, cfg.endDate);
+
+  const rawPrice = readParamForTicker("price", tickerId, routerParams);
+  let hydratedPrice = getDefaultPriceForConfig(cfg);
+  if (rawPrice !== null && rawPrice.trim() !== "" && !isNaN(Number(rawPrice))) {
+    hydratedPrice = clampPrice(Number(rawPrice), cfg.priceSlider);
+  }
+
+  const rawDay = readParamForTicker("day", tickerId, routerParams);
+  let hydratedDay = getTodayIndex(dates);
+  if (rawDay !== null && rawDay.trim() !== "" && !isNaN(Number(rawDay))) {
+    const parsedDay = Math.floor(Number(rawDay));
+    if (parsedDay >= 0 && parsedDay < dates.length) {
+      hydratedDay = parsedDay;
+    }
+  }
+
+  const rawToggle = readParamForTicker(
+    cfg.floatToggle.paramKey,
+    tickerId,
+    routerParams,
+  );
+  const hydratedToggle =
+    rawToggle !== null ? rawToggle === "true" : cfg.floatToggle.defaultValue;
+
+  const rawSp500 = readParamForTicker(
+    "sp500Profitable",
+    tickerId,
+    routerParams,
+  );
+  const hydratedSp500 = rawSp500 !== null ? rawSp500 === "true" : false;
+
+  return {
+    price: hydratedPrice,
+    daysSinceIpo: hydratedDay,
+    floatToggleEnabled: hydratedToggle,
+    sp500ProfitabilityMet: hydratedSp500,
+  };
+};
+
+// Module-level Chart.js plugins reading live indices from `pluginOptions`
+// so `chart.update()` always reflects the latest slider/Today state.
+const pastShadingPlugin = {
+  id: "pastShading",
+  beforeDatasetsDraw: (chart, _args, pluginOptions) => {
+    const {
+      ctx,
+      chartArea: { top, bottom, left, right },
+      scales: { x },
+    } = chart;
+    const idx = Math.min(
+      pluginOptions?.index ?? 0,
+      pluginOptions?.maxIndex ?? 0,
+    );
+    const xCoord = x.getPixelForValue(idx);
+    if (!isFinite(xCoord)) return;
+    const shadeRight = Math.max(left, Math.min(xCoord, right));
+    ctx.save();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.035)";
+    ctx.fillRect(left, top, shadeRight - left, bottom - top);
+    ctx.restore();
+  },
+};
+
+const todayLinePlugin = {
+  id: "todayLine",
+  afterDraw: (chart, _args, pluginOptions) => {
+    const idx = pluginOptions?.index;
+    if (idx === undefined || idx === null) return;
+    const {
+      ctx,
+      chartArea: { top, bottom },
+      scales: { x },
+    } = chart;
+    const xCoord = x.getPixelForValue(idx);
+    if (!isFinite(xCoord) || xCoord < x.left || xCoord > x.right) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.strokeStyle = "rgba(248, 250, 252, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([]);
+    ctx.moveTo(xCoord, top);
+    ctx.lineTo(xCoord, bottom);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(248, 250, 252, 0.8)";
+    ctx.font = "11px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("Today", xCoord + 6, top + 12);
+    ctx.restore();
+  },
+};
+
+const verticalLinePlugin = {
+  id: "verticalLine",
+  afterDraw: (chart, _args, pluginOptions) => {
+    const idx = pluginOptions?.index;
+    if (idx === undefined || idx === null) return;
+    const {
+      ctx,
+      chartArea: { top, bottom },
+      scales: { x },
+    } = chart;
+    const xCoord = x.getPixelForValue(idx);
+    if (isFinite(xCoord) && xCoord >= x.left && xCoord <= x.right) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 5]);
+      ctx.moveTo(xCoord, top);
+      ctx.lineTo(xCoord, bottom);
+      ctx.stroke();
+      ctx.restore();
+    }
+  },
+};
+
+const CHART_PLUGINS = [pastShadingPlugin, todayLinePlugin, verticalLinePlugin];
+
 const eventColor = (type) => {
   if (type === "upward") return "#34d399";
   if (type === "downward") return "#f87171";
@@ -282,19 +417,28 @@ export const MegaCapIpoVisualizer = ({
   setSearchParams,
   showSnackbar,
 }) => {
-  const readParam = (key) => {
-    const fromRouter = searchParams?.get(key);
-    if (fromRouter !== null && fromRouter !== undefined) return fromRouter;
-    return new URLSearchParams(window.location.search).get(key);
-  };
+  const initialTicker = resolveTickerId(
+    searchParams?.get("ticker") ??
+      new URLSearchParams(window.location.search).get("ticker"),
+  );
+  const initialHydratedRef = useRef(null);
+  if (initialHydratedRef.current === null) {
+    initialHydratedRef.current = hydrateStateFromParams(
+      initialTicker,
+      searchParams,
+    );
+  }
 
-  const resolveTickerId = (rawTicker) => {
-    const normalized = rawTicker ? rawTicker.toLowerCase() : "";
-    return IPO_CONFIGS[normalized] ? normalized : "spcx";
-  };
-
-  const [activeTicker, setActiveTicker] = useState(() =>
-    resolveTickerId(readParam("ticker")),
+  const [activeTicker, setActiveTicker] = useState(initialTicker);
+  const [price, setPrice] = useState(initialHydratedRef.current.price);
+  const [daysSinceIpo, setDaysSinceIpo] = useState(
+    initialHydratedRef.current.daysSinceIpo,
+  );
+  const [floatToggleEnabled, setFloatToggleEnabled] = useState(
+    initialHydratedRef.current.floatToggleEnabled,
+  );
+  const [sp500ProfitabilityMet, setSp500ProfitabilityMet] = useState(
+    initialHydratedRef.current.sp500ProfitabilityMet,
   );
 
   const config = IPO_CONFIGS[activeTicker];
@@ -304,42 +448,33 @@ export const MegaCapIpoVisualizer = ({
     [config.ipoDate, config.endDate],
   );
 
-  const [price, setPrice] = useState(() => {
-    const rawPrice = readParam("price");
-    if (
-      rawPrice !== null &&
-      rawPrice.trim() !== "" &&
-      !isNaN(Number(rawPrice))
-    ) {
-      return clampPrice(Number(rawPrice), config.priceSlider);
-    }
-    return getDefaultPriceForConfig(config);
+  // Sync state when URL searchParams change externally (e.g. /spcx-ipo redirect,
+  // shared URL navigation, or browser back/forward).
+  const searchParamsStr = searchParams ? searchParams.toString() : "";
+  const lastInternalParamsRef = useRef(searchParamsStr);
+  useEffect(() => {
+    if (searchParamsStr === lastInternalParamsRef.current) return;
+    lastInternalParamsRef.current = searchParamsStr;
+    const nextTicker = resolveTickerId(
+      searchParams?.get("ticker") ??
+        new URLSearchParams(window.location.search).get("ticker"),
+    );
+    const hydrated = hydrateStateFromParams(nextTicker, searchParams);
+    setActiveTicker(nextTicker);
+    setPrice(hydrated.price);
+    setDaysSinceIpo(hydrated.daysSinceIpo);
+    setFloatToggleEnabled(hydrated.floatToggleEnabled);
+    setSp500ProfitabilityMet(hydrated.sp500ProfitabilityMet);
+  }, [searchParams, searchParamsStr]);
+
+  usePageMeta({
+    title: `${config.ticker} — Mega-Cap IPO & Index Inclusion Dynamics`,
+    description:
+      "Model index inclusion timelines, float dynamics, and forced passive buying for mega-cap IPOs like SpaceX (SPCX) and Anthropic (ANT).",
   });
 
-  const [daysSinceIpo, setDaysSinceIpo] = useState(() => {
-    const rawDay = readParam("day");
-    if (rawDay !== null && rawDay.trim() !== "" && !isNaN(Number(rawDay))) {
-      const parsedDay = Math.floor(Number(rawDay));
-      if (parsedDay >= 0 && parsedDay < simulatedDates.length) {
-        return parsedDay;
-      }
-    }
-    return getTodayIndex(simulatedDates);
-  });
-
-  const [floatToggleEnabled, setFloatToggleEnabled] = useState(() => {
-    const rawToggle = readParam(config.floatToggle.paramKey);
-    if (rawToggle !== null) return rawToggle === "true";
-    return config.floatToggle.defaultValue;
-  });
-
-  const [sp500ProfitabilityMet, setSp500ProfitabilityMet] = useState(() => {
-    const rawVal = readParam("sp500Profitable");
-    if (rawVal !== null) return rawVal === "true";
-    return false;
-  });
-
-  const applyTickerDefaults = (nextId) => {
+  const handleTickerChange = (event, nextId) => {
+    if (!nextId || nextId === activeTicker || !IPO_CONFIGS[nextId]) return;
     const nextConfig = IPO_CONFIGS[nextId];
     const nextDates = generateTradingDates(
       nextConfig.ipoDate,
@@ -350,30 +485,10 @@ export const MegaCapIpoVisualizer = ({
     setDaysSinceIpo(getTodayIndex(nextDates));
     setFloatToggleEnabled(nextConfig.floatToggle.defaultValue);
     setSp500ProfitabilityMet(false);
-  };
-
-  // Sync if URL `ticker` param changes externally (e.g. /spcx-ipo redirect or back/forward).
-  const routerTickerParam = searchParams?.get("ticker");
-  useEffect(() => {
-    if (!routerTickerParam) return;
-    const resolved = resolveTickerId(routerTickerParam);
-    if (resolved !== activeTicker) {
-      applyTickerDefaults(resolved);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routerTickerParam]);
-
-  usePageMeta({
-    title: `${config.ticker} — Mega-Cap IPO & Index Inclusion Dynamics`,
-    description:
-      "Model index inclusion timelines, float dynamics, and forced passive buying for mega-cap IPOs like SpaceX (SPCX) and Anthropic (ANT).",
-  });
-
-  const handleTickerChange = (event, nextId) => {
-    if (!nextId || nextId === activeTicker || !IPO_CONFIGS[nextId]) return;
-    applyTickerDefaults(nextId);
     if (setSearchParams) {
-      setSearchParams({ ticker: nextId }, { replace: true });
+      const nextParams = new URLSearchParams({ ticker: nextId });
+      lastInternalParamsRef.current = nextParams.toString();
+      setSearchParams(nextParams, { replace: true });
     }
   };
 
@@ -460,6 +575,10 @@ export const MegaCapIpoVisualizer = ({
   );
   const currentFloat = chartData.floatValues[safeDayIndex] ?? 0;
   const selectedDateStr = chartData.dates[safeDayIndex] ?? config.ipoDate;
+  const selectedActualClose = getActualClose(
+    selectedDateStr,
+    config.actuals.closes,
+  );
   const calendarDaysSelected = calendarDaysBetween(
     config.ipoDate,
     selectedDateStr,
@@ -603,78 +722,6 @@ export const MegaCapIpoVisualizer = ({
     };
   };
 
-  const verticalLinePlugin = {
-    id: "verticalLine",
-    afterDraw: (chart) => {
-      if (safeDayIndex === undefined || safeDayIndex === null) return;
-      const {
-        ctx,
-        chartArea: { top, bottom },
-        scales: { x },
-      } = chart;
-      const xCoord = x.getPixelForValue(safeDayIndex);
-      if (isFinite(xCoord) && xCoord >= x.left && xCoord <= x.right) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([5, 5]);
-        ctx.moveTo(xCoord, top);
-        ctx.lineTo(xCoord, bottom);
-        ctx.stroke();
-        ctx.restore();
-      }
-    },
-  };
-
-  const pastShadingPlugin = {
-    id: "pastShading",
-    beforeDatasetsDraw: (chart) => {
-      const {
-        ctx,
-        chartArea: { top, bottom, left, right },
-        scales: { x },
-      } = chart;
-      const xCoord = x.getPixelForValue(
-        Math.min(todayIndex, chartData.dates.length - 1),
-      );
-      if (!isFinite(xCoord)) return;
-      const shadeRight = Math.max(left, Math.min(xCoord, right));
-      ctx.save();
-      ctx.fillStyle = "rgba(255, 255, 255, 0.035)";
-      ctx.fillRect(left, top, shadeRight - left, bottom - top);
-      ctx.restore();
-    },
-  };
-
-  const todayLinePlugin = {
-    id: "todayLine",
-    afterDraw: (chart) => {
-      const {
-        ctx,
-        chartArea: { top, bottom },
-        scales: { x },
-      } = chart;
-      const xCoord = x.getPixelForValue(todayIndex);
-      if (!isFinite(xCoord) || xCoord < x.left || xCoord > x.right) return;
-      ctx.save();
-      ctx.beginPath();
-      ctx.strokeStyle = "rgba(248, 250, 252, 0.55)";
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([]);
-      ctx.moveTo(xCoord, top);
-      ctx.lineTo(xCoord, bottom);
-      ctx.stroke();
-      ctx.fillStyle = "rgba(248, 250, 252, 0.8)";
-      ctx.font = "11px sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillText("Today", xCoord + 6, top + 12);
-      ctx.restore();
-    },
-  };
-
-  const chartPlugins = [pastShadingPlugin, todayLinePlugin, verticalLinePlugin];
-
   const floatPointSettings = getPointSettings(
     chartData.floatValues,
     CHART_COLORS.teal.border,
@@ -749,12 +796,20 @@ export const MegaCapIpoVisualizer = ({
         cornerRadius: 8,
         padding: 12,
         callbacks: {
-          label: (context) =>
-            context.dataset.yAxisID === "y1"
+          label: (context) => {
+            if (context.parsed.y == null) return null;
+            return context.dataset.yAxisID === "y1"
               ? `Actual Close: $${context.parsed.y.toFixed(2)}`
-              : `Float: ${context.parsed.y}%`,
+              : `Float: ${context.parsed.y}%`;
+          },
         },
       },
+      pastShading: {
+        index: todayIndex,
+        maxIndex: Math.max(0, chartData.dates.length - 1),
+      },
+      todayLine: { index: todayIndex },
+      verticalLine: { index: safeDayIndex },
     },
     scales: {
       y: {
@@ -850,6 +905,12 @@ export const MegaCapIpoVisualizer = ({
             `${context.dataset.label.replace(" (%)", "")}: ${context.parsed.y.toFixed(3)}%`,
         },
       },
+      pastShading: {
+        index: todayIndex,
+        maxIndex: Math.max(0, chartData.dates.length - 1),
+      },
+      todayLine: { index: todayIndex },
+      verticalLine: { index: safeDayIndex },
     },
     scales: {
       y: {
@@ -976,7 +1037,11 @@ export const MegaCapIpoVisualizer = ({
                   <Box>
                     <Typography
                       variant="subtitle1"
-                      sx={{ fontWeight: 800, lineHeight: 1.2 }}
+                      sx={{
+                        fontWeight: 800,
+                        lineHeight: 1.2,
+                        color: "text.primary",
+                      }}
                     >
                       {item.ticker}{" "}
                       <Box
@@ -1074,8 +1139,8 @@ export const MegaCapIpoVisualizer = ({
                 }}
               >
                 <Typography variant="caption" color="text.secondary">
-                  Applies to today and future dates; past dates use recorded
-                  closes.
+                  Applies to dates without a recorded close (future dates);
+                  recorded dates use actual closes.
                 </Typography>
                 {hasActuals && (
                   <Chip
@@ -1110,6 +1175,15 @@ export const MegaCapIpoVisualizer = ({
                   variant="outlined"
                   sx={{ ml: 0.5, verticalAlign: "middle" }}
                 />
+                {selectedActualClose !== null && (
+                  <Chip
+                    label={`Actual close: $${selectedActualClose.toFixed(2)}`}
+                    size="small"
+                    color="info"
+                    variant="outlined"
+                    sx={{ ml: 0.5, verticalAlign: "middle" }}
+                  />
+                )}
               </Typography>
               <Slider
                 value={safeDayIndex}
@@ -1407,7 +1481,7 @@ export const MegaCapIpoVisualizer = ({
                 key={`etf-${activeTicker}`}
                 data={etfData}
                 options={etfOptions}
-                plugins={chartPlugins}
+                plugins={CHART_PLUGINS}
               />
             </Box>
           </Paper>
@@ -1626,7 +1700,7 @@ export const MegaCapIpoVisualizer = ({
             key={`float-${activeTicker}`}
             data={floatChartData}
             options={floatChartOptions}
-            plugins={chartPlugins}
+            plugins={CHART_PLUGINS}
           />
         </Box>
       </Paper>

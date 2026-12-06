@@ -7,8 +7,10 @@ import {
 } from "./ipoActuals";
 import {
   IPO_CONFIGS,
+  IPO_ORDER,
   INDEX_BENCHMARKS,
   generateTradingDates,
+  calendarDaysBetween,
   indexFloatPercentForDate,
 } from "./ipoConfigs";
 
@@ -364,5 +366,45 @@ describe("ipoConfigs date & float lag mechanics", () => {
     });
     expect(vtLots).toHaveLength(0);
     expect(qqqLots).toHaveLength(0);
+  });
+
+  test("calendarDaysBetween is immune to DST transitions", () => {
+    expect(calendarDaysBetween("2026-11-19", "2027-03-19")).toBe(120);
+    expect(calendarDaysBetween("2026-11-19", "2027-05-18")).toBe(180);
+    expect(calendarDaysBetween("2026-06-12", "2026-12-09")).toBe(180);
+    // ANT 180-day lockup fires on May 18, 2027, not May 19
+    expect(
+      IPO_CONFIGS.ant.floatPercentForDay(
+        calendarDaysBetween("2026-11-19", "2027-05-18"),
+        false,
+      ),
+    ).toBe(65.0);
+  });
+
+  test("all IPO_ORDER configs satisfy trading-day and inclusion invariants", () => {
+    IPO_ORDER.forEach((id) => {
+      const cfg = IPO_CONFIGS[id];
+      const dates = generateTradingDates(cfg.ipoDate, cfg.endDate);
+      const dateSet = new Set(dates);
+
+      cfg.indexReviewDates.forEach((reviewDate) => {
+        expect(dateSet.has(reviewDate)).toBe(true);
+      });
+
+      Object.keys(cfg.actuals.closes).forEach((closeDate) => {
+        expect(dateSet.has(closeDate)).toBe(true);
+      });
+
+      INDEX_BENCHMARKS.forEach((benchmark) => {
+        const inc = cfg.inclusions[benchmark.id];
+        expect(dateSet.has(inc.executionDate)).toBe(true);
+        expect(dateSet.has(inc.effectiveDate)).toBe(true);
+
+        const firstIncluded = dates.find((d, idx) =>
+          inc.isIncluded(d, idx + 1, calendarDaysBetween(cfg.ipoDate, d), true),
+        );
+        expect(firstIncluded).toBe(inc.effectiveDate);
+      });
+    });
   });
 });
