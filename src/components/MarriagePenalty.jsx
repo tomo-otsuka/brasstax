@@ -1,14 +1,11 @@
 import React, { useState, useMemo } from "react";
-import {
-  Chart,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-} from "chart.js";
 import { Bar } from "react-chartjs-2";
+import { DARK_CHART_THEME } from "../utils/chartConfig";
+import {
+  getEnumParam,
+  getNumericParam,
+  updateSearchParams as applySearchParams,
+} from "../utils/urlParams";
 import {
   DeductionTypeEnum,
   FilingStatusEnum,
@@ -25,7 +22,6 @@ import {
   Card,
   CardContent,
   Divider,
-  Button,
   TableContainer,
   Table,
   TableHead,
@@ -40,7 +36,6 @@ import {
   Tab,
 } from "@mui/material";
 import {
-  Share,
   ExpandMore as ExpandMoreIcon,
   LocationOn as StateIcon,
   Person as PersonIcon,
@@ -48,6 +43,7 @@ import {
 } from "@mui/icons-material";
 
 import { TaxYearBadge } from "./common/TaxYearBadge";
+import { ShareButton } from "./common/ShareButton";
 
 function TabPanel(props) {
   const { children, value, index, ...other } = props;
@@ -65,12 +61,9 @@ function TabPanel(props) {
   );
 }
 
-Chart.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
-
-const getNumericParam = (searchParams, paramName, defaultValue) => {
-  const param = searchParams.get(paramName);
-  return param !== null && param !== "" ? Number(param) : defaultValue;
-};
+const STATE_VALUES = Object.values(JurisdictionEnum)
+  .filter((j) => j.name !== JurisdictionEnum.FEDERAL.name)
+  .map((j) => j.name);
 
 export function MarriagePenalty({
   searchParams,
@@ -84,7 +77,7 @@ export function MarriagePenalty({
   });
 
   const [ordinaryIncome1, setOrdinaryIncome1] = useState(
-    getNumericParam(searchParams, "ordinaryIncome1", 75000),
+    getNumericParam(searchParams, "ordinaryIncome1", 75000, { min: 0 }),
   );
   const [shortTermCapitalGains1, setShortTermCapitalGains1] = useState(
     getNumericParam(searchParams, "shortTermCapitalGains1", 5000),
@@ -93,7 +86,7 @@ export function MarriagePenalty({
     getNumericParam(searchParams, "longTermCapitalGains1", 10000),
   );
   const [ordinaryIncome2, setOrdinaryIncome2] = useState(
-    getNumericParam(searchParams, "ordinaryIncome2", 75000),
+    getNumericParam(searchParams, "ordinaryIncome2", 75000, { min: 0 }),
   );
   const [shortTermCapitalGains2, setShortTermCapitalGains2] = useState(
     getNumericParam(searchParams, "shortTermCapitalGains2", 0),
@@ -102,7 +95,12 @@ export function MarriagePenalty({
     getNumericParam(searchParams, "longTermCapitalGains2", 0),
   );
   const [selectedState, setSelectedState] = useState(
-    searchParams.get("selectedState") || JurisdictionEnum.CALIFORNIA.name,
+    getEnumParam(
+      searchParams,
+      "selectedState",
+      STATE_VALUES,
+      JurisdictionEnum.CALIFORNIA.name,
+    ),
   );
   const [tabValue, setTabValue] = useState(0);
 
@@ -111,9 +109,7 @@ export function MarriagePenalty({
   };
 
   const updateSearchParams = (key, value) => {
-    const newSearchParams = new URLSearchParams(searchParams);
-    newSearchParams.set(key, value);
-    setSearchParams(newSearchParams);
+    applySearchParams(searchParams, setSearchParams, { [key]: value });
   };
 
   const tax1 = useMemo(
@@ -246,76 +242,82 @@ export function MarriagePenalty({
     totalDifference >= 0 ? "Marriage Penalty" : "Marriage Bonus";
   const resultColor = totalDifference >= 0 ? "error.main" : "success.main";
 
-  const chartData = {
-    labels: ["Individually (Single)", "Jointly (MFJ)"],
-    datasets: Object.keys(taxMarried)
-      .filter((key) => key !== "Total Tax")
-      .map((key, index) => {
-        const colors = [
-          "rgba(99, 102, 241, 0.8)", // Indigo
-          "rgba(168, 85, 247, 0.8)", // Purple
-          "rgba(236, 72, 153, 0.8)", // Pink
-          "rgba(59, 130, 246, 0.8)", // Blue
-          "rgba(16, 185, 129, 0.8)", // Emerald
-        ];
-        return {
-          label: key,
-          data: [(tax1[key] || 0) + (tax2[key] || 0), taxMarried[key] || 0],
-          backgroundColor: colors[index % colors.length],
-          borderRadius: 4,
-        };
-      }),
-  };
+  const chartData = useMemo(
+    () => ({
+      labels: ["Individually (Single)", "Jointly (MFJ)"],
+      datasets: Object.keys(taxMarried)
+        .filter((key) => key !== "Total Tax")
+        .map((key, index) => {
+          const colors = [
+            "rgba(99, 102, 241, 0.8)", // Indigo
+            "rgba(168, 85, 247, 0.8)", // Purple
+            "rgba(236, 72, 153, 0.8)", // Pink
+            "rgba(59, 130, 246, 0.8)", // Blue
+            "rgba(16, 185, 129, 0.8)", // Emerald
+          ];
+          return {
+            label: key,
+            data: [(tax1[key] || 0) + (tax2[key] || 0), taxMarried[key] || 0],
+            backgroundColor: colors[index % colors.length],
+            borderRadius: 4,
+          };
+        }),
+    }),
+    [tax1, tax2, taxMarried],
+  );
 
-  const chartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: "bottom",
-        labels: {
-          color: "#a1a1aa",
-          font: { family: "'Outfit', sans-serif", size: 10 },
-          usePointStyle: true,
-          padding: 15,
+  const chartOptions = useMemo(
+    () => ({
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: "bottom",
+          labels: {
+            color: DARK_CHART_THEME.textColor,
+            font: { family: "'Outfit', sans-serif", size: 10 },
+            usePointStyle: true,
+            padding: 15,
+          },
         },
-      },
-      tooltip: {
-        backgroundColor: "rgba(15, 15, 20, 0.9)",
-        titleFont: { family: "'Outfit', sans-serif", size: 14 },
-        bodyFont: { family: "'Outfit', sans-serif", size: 13 },
-        padding: 12,
-        cornerRadius: 8,
-        callbacks: {
-          label: (context) => {
-            const label = context.dataset.label || "";
-            const value = context.parsed.y || 0;
-            return `${label}: $${value.toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+        tooltip: {
+          backgroundColor: DARK_CHART_THEME.tooltipBg,
+          titleFont: { family: "'Outfit', sans-serif", size: 14 },
+          bodyFont: { family: "'Outfit', sans-serif", size: 13 },
+          padding: 12,
+          cornerRadius: 8,
+          callbacks: {
+            label: (context) => {
+              const label = context.dataset.label || "";
+              const value = context.parsed.y || 0;
+              return `${label}: $${value.toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+            },
           },
         },
       },
-    },
-    scales: {
-      x: {
-        stacked: true,
-        grid: { display: false },
-        ticks: {
-          color: "#a1a1aa",
-          font: { family: "'Outfit', sans-serif", size: 12 },
+      scales: {
+        x: {
+          stacked: true,
+          grid: { display: false },
+          ticks: {
+            color: DARK_CHART_THEME.tickColor,
+            font: { family: "'Outfit', sans-serif", size: 12 },
+          },
+        },
+        y: {
+          stacked: true,
+          beginAtZero: true,
+          grid: { color: DARK_CHART_THEME.gridColor },
+          ticks: {
+            color: DARK_CHART_THEME.tickColor,
+            font: { family: "'Outfit', sans-serif" },
+            callback: (value) => `$${value.toLocaleString()}`,
+          },
         },
       },
-      y: {
-        stacked: true,
-        beginAtZero: true,
-        grid: { color: "rgba(255, 255, 255, 0.05)" },
-        ticks: {
-          color: "#a1a1aa",
-          font: { family: "'Outfit', sans-serif" },
-          callback: (value) => `$${value.toLocaleString()}`,
-        },
-      },
-    },
-  };
+    }),
+    [],
+  );
 
   return (
     <Box component="main" sx={{ flexGrow: 1, padding: 2 }}>
@@ -334,16 +336,7 @@ export function MarriagePenalty({
             </Typography>
           </Grid>
           <Grid>
-            <Button
-              variant="outlined"
-              startIcon={<Share />}
-              onClick={() => {
-                navigator.clipboard.writeText(window.location.href);
-                showSnackbar();
-              }}
-            >
-              Share
-            </Button>
+            <ShareButton onCopy={showSnackbar} />
           </Grid>
         </Grid>
       </Box>

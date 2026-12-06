@@ -1,18 +1,16 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo,
+} from "react";
+import { ChartJS } from "../utils/chartConfig";
 import {
-  Chart,
-  LineController,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  BarController,
-  BarElement,
-  Tooltip,
-  Title,
-  Legend,
-  Filler,
-} from "chart.js";
+  getEnumParam,
+  getNumericParam,
+  updateSearchParams as applySearchParams,
+} from "../utils/urlParams";
 import { CHART_COLORS } from "../constants/colors";
 import { SOCIAL_SECURITY_WAGE_BASE_LIMIT } from "../constants/taxRates";
 import {
@@ -29,7 +27,6 @@ import {
   Box,
   TextField,
   MenuItem,
-  Button,
   Typography,
   Accordion,
   AccordionSummary,
@@ -44,32 +41,18 @@ import {
   Card,
 } from "@mui/material";
 import {
-  Share,
   ExpandMore as ExpandMoreIcon,
   Calculate as CalculateIcon,
 } from "@mui/icons-material";
 
 import { ResultCard } from "./common/ResultCard";
 import { TaxYearBadge } from "./common/TaxYearBadge";
+import { ShareButton } from "./common/ShareButton";
 
-Chart.register(
-  LineController,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  BarController,
-  BarElement,
-  Tooltip,
-  Title,
-  Legend,
-  Filler,
-);
-
-const getNumericParam = (searchParams, paramName, defaultValue) => {
-  const param = searchParams.get(paramName);
-  return param !== null && param !== "" ? Number(param) : defaultValue;
-};
+const FILING_STATUS_VALUES = Object.values(FilingStatusEnum).map((s) => s.name);
+const STATE_VALUES = Object.values(JurisdictionEnum)
+  .filter((j) => j.name !== JurisdictionEnum.FEDERAL.name)
+  .map((j) => j.name);
 
 export const TaxRateExplorer = ({
   searchParams,
@@ -83,27 +66,35 @@ export const TaxRateExplorer = ({
   });
 
   const [filingStatus, setFilingStatus] = useState(
-    searchParams.get("filingStatus") || FilingStatusEnum.SINGLE.name,
+    getEnumParam(
+      searchParams,
+      "filingStatus",
+      FILING_STATUS_VALUES,
+      FilingStatusEnum.SINGLE.name,
+    ),
   );
   const [ordinaryIncome, setOrdinaryIncome] = useState(
-    getNumericParam(searchParams, "ordinaryIncome", 250000),
+    getNumericParam(searchParams, "ordinaryIncome", 250000, { min: 0 }),
   );
   const [shortTermCapitalGains, setShortTermCapitalGains] = useState(
-    getNumericParam(searchParams, "shortTermCapitalGains", 0),
+    getNumericParam(searchParams, "shortTermCapitalGains", 0, { min: 0 }),
   );
   const [longTermCapitalGains, setLongTermCapitalGains] = useState(
-    getNumericParam(searchParams, "longTermCapitalGains", 50000),
+    getNumericParam(searchParams, "longTermCapitalGains", 50000, { min: 0 }),
   );
   const [selectedState, setSelectedState] = useState(
-    searchParams.get("selectedState") || JurisdictionEnum.WASHINGTON.name,
+    getEnumParam(
+      searchParams,
+      "selectedState",
+      STATE_VALUES,
+      JurisdictionEnum.WASHINGTON.name,
+    ),
   );
   const chartRef = useRef(null);
   const chartInstance = useRef(null);
 
   const updateSearchParams = (key, value) => {
-    const newSearchParams = new URLSearchParams(searchParams);
-    newSearchParams.set(key, value);
-    setSearchParams(newSearchParams);
+    applySearchParams(searchParams, setSearchParams, { [key]: value });
   };
 
   const calculateTaxForChart = useCallback(
@@ -150,30 +141,45 @@ export const TaxRateExplorer = ({
     Math.max(0, Number(shortTermCapitalGains)) +
     Math.max(0, Number(longTermCapitalGains));
 
-  const taxBreakdown = calculateTaxForChart(totalIncome);
+  const taxBreakdown = useMemo(
+    () => calculateTaxForChart(totalIncome),
+    [calculateTaxForChart, totalIncome],
+  );
   const effectiveTaxRate =
     totalIncome > 0 ? taxBreakdown["Total Tax"] / totalIncome : 0;
 
   useEffect(() => {
     setFilingStatus(
-      searchParams.get("filingStatus") || FilingStatusEnum.SINGLE.name,
+      getEnumParam(
+        searchParams,
+        "filingStatus",
+        FILING_STATUS_VALUES,
+        FilingStatusEnum.SINGLE.name,
+      ),
     );
-    setOrdinaryIncome(getNumericParam(searchParams, "ordinaryIncome", 250000));
+    setOrdinaryIncome(
+      getNumericParam(searchParams, "ordinaryIncome", 250000, { min: 0 }),
+    );
     setShortTermCapitalGains(
-      getNumericParam(searchParams, "shortTermCapitalGains", 0),
+      getNumericParam(searchParams, "shortTermCapitalGains", 0, { min: 0 }),
     );
     setLongTermCapitalGains(
-      getNumericParam(searchParams, "longTermCapitalGains", 50000),
+      getNumericParam(searchParams, "longTermCapitalGains", 50000, { min: 0 }),
     );
     setSelectedState(
-      searchParams.get("selectedState") || JurisdictionEnum.WASHINGTON.name,
+      getEnumParam(
+        searchParams,
+        "selectedState",
+        STATE_VALUES,
+        JurisdictionEnum.WASHINGTON.name,
+      ),
     );
   }, [searchParams]);
 
   useEffect(() => {
     if (chartRef.current) {
       const myChartRef = chartRef.current.getContext("2d");
-      chartInstance.current = new Chart(myChartRef, {
+      chartInstance.current = new ChartJS(myChartRef, {
         type: "bar",
         data: {
           labels: [],
@@ -404,16 +410,7 @@ export const TaxRateExplorer = ({
           </Typography>
         </Grid>
         <Grid>
-          <Button
-            variant="outlined"
-            startIcon={<Share />}
-            onClick={() => {
-              navigator.clipboard.writeText(window.location.href);
-              showSnackbar();
-            }}
-          >
-            Share Analysis
-          </Button>
+          <ShareButton onCopy={showSnackbar} label="Share Analysis" />
         </Grid>
       </Grid>
 

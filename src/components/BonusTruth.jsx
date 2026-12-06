@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Box,
   Typography,
@@ -7,39 +7,22 @@ import {
   Grid,
   Slider,
   Paper,
-  Button,
 } from "@mui/material";
-import { Share } from "@mui/icons-material";
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-} from "chart.js";
 import { Bar } from "react-chartjs-2";
+import { DARK_CHART_THEME } from "../utils/chartConfig";
+import { formatCurrency } from "../utils/formatters";
+import {
+  getEnumParam,
+  getNumericParam,
+  updateSearchParams as applySearchParams,
+} from "../utils/urlParams";
 import { calculateTax } from "../taxFunctions";
 import { FilingStatusEnum, JurisdictionEnum } from "../constants";
 import { usePageMeta } from "./common/usePageMeta";
 import { TaxYearBadge } from "./common/TaxYearBadge";
+import { ShareButton } from "./common/ShareButton";
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-);
-
-const getNumericParam = (searchParams, paramName, defaultValue) => {
-  const param = searchParams?.get(paramName);
-  return param !== null && param !== undefined && param !== ""
-    ? Number(param)
-    : defaultValue;
-};
+const FILING_STATUS_VALUES = Object.values(FilingStatusEnum).map((s) => s.name);
 
 export function BonusTruth({
   searchParams,
@@ -53,25 +36,25 @@ export function BonusTruth({
   });
 
   const [annualSalary, setAnnualSalary] = useState(
-    getNumericParam(searchParams, "annualSalary", 75000),
+    getNumericParam(searchParams, "annualSalary", 75000, { min: 0 }),
   );
   const [bonusAmount, setBonusAmount] = useState(
-    getNumericParam(searchParams, "bonusAmount", 5000),
+    getNumericParam(searchParams, "bonusAmount", 5000, { min: 0 }),
   );
   const [filingStatus, setFilingStatus] = useState(
-    searchParams?.get("filingStatus") || FilingStatusEnum.SINGLE.name,
+    getEnumParam(
+      searchParams,
+      "filingStatus",
+      FILING_STATUS_VALUES,
+      FilingStatusEnum.SINGLE.name,
+    ),
   );
 
-  const [results, setResults] = useState(null);
-
   const updateSearchParams = (key, value) => {
-    if (!searchParams || !setSearchParams) return;
-    const newSearchParams = new URLSearchParams(searchParams);
-    newSearchParams.set(key, value);
-    setSearchParams(newSearchParams);
+    applySearchParams(searchParams, setSearchParams, { [key]: value });
   };
 
-  useEffect(() => {
+  const results = useMemo(() => {
     const safeSalary = Math.max(0, annualSalary);
     const safeBonus = Math.max(0, bonusAmount);
 
@@ -96,99 +79,101 @@ export function BonusTruth({
     const actualTaxOnBonus = taxOnTotal - taxOnSalary;
 
     // IRS Supplemental Withholding: 22% for first $1M, 37% for anything over
-    let withheldOnBonus = 0;
-    if (safeBonus <= 1000000) {
-      withheldOnBonus = safeBonus * 0.22;
-    } else {
-      withheldOnBonus = 1000000 * 0.22 + (safeBonus - 1000000) * 0.37;
-    }
+    const withheldOnBonus =
+      safeBonus <= 1000000
+        ? safeBonus * 0.22
+        : 1000000 * 0.22 + (safeBonus - 1000000) * 0.37;
 
     const marginalRate =
       safeBonus > 0 ? (actualTaxOnBonus / safeBonus) * 100 : 0;
     const difference = withheldOnBonus - actualTaxOnBonus;
 
-    setResults({
+    return {
       actualTaxOnBonus,
       withheldOnBonus,
       marginalRate,
       difference,
-    });
+    };
   }, [annualSalary, bonusAmount, filingStatus]);
-
-  if (!results) return null;
 
   const isExact = Math.abs(results.difference) < 0.01;
   const isRefund = !isExact && results.difference > 0;
   const absDifference = Math.abs(results.difference);
 
-  const chartData = {
-    labels: ["Bonus Withholding vs Actual Federal Income Tax"],
-    datasets: [
-      {
-        label:
-          bonusAmount > 1000000
-            ? "Withheld (22% / 37% Supplemental)"
-            : "Withheld (22% Flat Rate)",
-        data: [results.withheldOnBonus],
-        backgroundColor: "rgba(255, 99, 132, 0.7)",
-      },
-      {
-        label: "Actual Income Tax Liability (Marginal Rate)",
-        data: [results.actualTaxOnBonus],
-        backgroundColor: "rgba(53, 162, 235, 0.7)",
-      },
-    ],
-  };
+  const chartData = useMemo(
+    () => ({
+      labels: ["Bonus Withholding vs Actual Federal Income Tax"],
+      datasets: [
+        {
+          label:
+            bonusAmount > 1000000
+              ? "Withheld (22% / 37% Supplemental)"
+              : "Withheld (22% Flat Rate)",
+          data: [results.withheldOnBonus],
+          backgroundColor: "rgba(255, 99, 132, 0.7)",
+        },
+        {
+          label: "Actual Income Tax Liability (Marginal Rate)",
+          data: [results.actualTaxOnBonus],
+          backgroundColor: "rgba(53, 162, 235, 0.7)",
+        },
+      ],
+    }),
+    [bonusAmount, results.withheldOnBonus, results.actualTaxOnBonus],
+  );
 
-  const chartOptions = {
-    responsive: true,
-    plugins: {
-      legend: {
-        position: "top",
-        labels: {
-          color: "rgba(255, 255, 255, 0.8)",
+  const chartOptions = useMemo(
+    () => ({
+      responsive: true,
+      plugins: {
+        legend: {
+          position: "top",
+          labels: {
+            color: DARK_CHART_THEME.textColor,
+          },
         },
-      },
-      title: {
-        display: true,
-        text: "Where does the money go?",
-        color: "rgba(255, 255, 255, 0.9)",
-      },
-      tooltip: {
-        callbacks: {
-          label: function (context) {
-            let label = context.dataset.label || "";
-            if (label) {
-              label += ": ";
-            }
-            if (context.parsed.y !== null) {
-              label += new Intl.NumberFormat("en-US", {
-                style: "currency",
-                currency: "USD",
-              }).format(context.parsed.y);
-            }
-            return label;
+        title: {
+          display: true,
+          text: "Where does the money go?",
+          color: DARK_CHART_THEME.titleColor,
+        },
+        tooltip: {
+          callbacks: {
+            label: function (context) {
+              let label = context.dataset.label || "";
+              if (label) {
+                label += ": ";
+              }
+              if (context.parsed.y !== null) {
+                label += formatCurrency(context.parsed.y, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                });
+              }
+              return label;
+            },
           },
         },
       },
-    },
-    scales: {
-      x: {
-        ticks: { color: "rgba(255, 255, 255, 0.6)" },
-        grid: { color: "rgba(255, 255, 255, 0.1)" },
-      },
-      y: {
-        beginAtZero: true,
-        ticks: {
-          color: "rgba(255, 255, 255, 0.6)",
-          callback: function (value) {
-            return "$" + value.toLocaleString();
-          },
+      scales: {
+        x: {
+          ticks: { color: DARK_CHART_THEME.tickColor },
+          grid: { color: DARK_CHART_THEME.gridColor },
         },
-        grid: { color: "rgba(255, 255, 255, 0.1)" },
+        y: {
+          beginAtZero: true,
+          ticks: {
+            color: DARK_CHART_THEME.tickColor,
+            callback: function (value) {
+              return "$" + value.toLocaleString();
+            },
+          },
+          grid: { color: DARK_CHART_THEME.gridColor },
+        },
       },
-    },
-  };
+    }),
+    [],
+  );
 
   return (
     <Box sx={{ flexGrow: 1, padding: 2 }}>
@@ -221,16 +206,7 @@ export function BonusTruth({
               </Box>
             </Grid>
             <Grid>
-              <Button
-                variant="outlined"
-                startIcon={<Share />}
-                onClick={() => {
-                  navigator.clipboard?.writeText(window.location.href);
-                  if (showSnackbar) showSnackbar();
-                }}
-              >
-                Share
-              </Button>
+              <ShareButton onCopy={showSnackbar} />
             </Grid>
           </Grid>
           <Typography variant="body1" color="text.secondary" sx={{ mt: 2 }}>

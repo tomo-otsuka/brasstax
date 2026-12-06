@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import {
   Box,
   Typography,
@@ -19,7 +19,6 @@ import {
   AccordionDetails,
   TextField,
   MenuItem,
-  Button,
 } from "@mui/material";
 import {
   ExpandMore as ExpandMoreIcon,
@@ -33,45 +32,21 @@ import {
   AccountBalance,
   Star,
   Person,
-  Share,
   Calculate,
 } from "@mui/icons-material";
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  LogarithmicScale,
-  BarElement,
-  LineController,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement,
-  Filler,
-} from "chart.js";
 import { Bar, Line } from "react-chartjs-2";
+import { DARK_CHART_THEME } from "../utils/chartConfig";
+import {
+  getEnumParam,
+  getNumericParam,
+  updateSearchParams as applySearchParams,
+} from "../utils/urlParams";
 
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
 import { TaxYearBadge } from "./common/TaxYearBadge";
+import { ShareButton } from "./common/ShareButton";
 import { usePageMeta } from "./common/usePageMeta";
-
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  LogarithmicScale,
-  BarElement,
-  LineController,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement,
-  Filler,
-);
 
 // --- Data ---
 
@@ -497,6 +472,8 @@ const SOCIAL_SECURITY_PERSONAS = {
 
 // --- Components ---
 
+const SOCIAL_SECURITY_PERSONA_KEYS = Object.keys(SOCIAL_SECURITY_PERSONAS);
+
 export function SocialSecurity({
   searchParams,
   setSearchParams,
@@ -508,47 +485,53 @@ export function SocialSecurity({
       "Explore the history, math, and future projections of the US Social Security system.",
   });
 
-  const rawPersona =
-    (searchParams && searchParams.get("persona")) || "averageEarner";
-  const persona = SOCIAL_SECURITY_PERSONAS[rawPersona]
-    ? rawPersona
-    : "averageEarner";
-  const getParam = (key, fallback) => {
-    const val = searchParams && searchParams.get(key);
-    if (val !== null && val !== undefined && val !== "") {
-      return Number(val);
-    }
-    return fallback;
-  };
+  const persona = getEnumParam(
+    searchParams,
+    "persona",
+    SOCIAL_SECURITY_PERSONA_KEYS,
+    "averageEarner",
+  );
 
   const [pia, setPia] = useState(
-    getParam("pia", SOCIAL_SECURITY_PERSONAS[persona].pia),
+    getNumericParam(
+      searchParams,
+      "pia",
+      SOCIAL_SECURITY_PERSONAS[persona].pia,
+      { min: 0, max: 20000 },
+    ),
   );
-  const [fra, setFra] = useState(
-    getParam("fra", SOCIAL_SECURITY_PERSONAS[persona].fra),
-  );
+  const [fra, setFra] = useState(() => {
+    const val = getNumericParam(
+      searchParams,
+      "fra",
+      SOCIAL_SECURITY_PERSONAS[persona].fra,
+    );
+    return val === 66 || val === 67 ? val : 67;
+  });
   const [cola, setCola] = useState(
-    getParam("cola", SOCIAL_SECURITY_PERSONAS[persona].cola),
+    getNumericParam(
+      searchParams,
+      "cola",
+      SOCIAL_SECURITY_PERSONAS[persona].cola,
+      { min: 0, max: 20 },
+    ),
   );
   const [lifeExpectancy, setLifeExpectancy] = useState(
-    getParam(
+    getNumericParam(
+      searchParams,
       "lifeExpectancy",
       SOCIAL_SECURITY_PERSONAS[persona].lifeExpectancy,
+      { min: 62, max: 120 },
     ),
   );
 
-  const chartRef = useRef(null);
-  const chartInstance = useRef(null);
-
   const updateSearchParams = (key, value) => {
-    if (searchParams && setSearchParams) {
-      const newSearchParams = new URLSearchParams(searchParams);
-      newSearchParams.set(key, value);
-      setSearchParams(newSearchParams);
-    }
+    applySearchParams(searchParams, setSearchParams, { [key]: value });
   };
 
-  const [activeTab, setActiveTab] = useState(getParam("tab", 0));
+  const [activeTab, setActiveTab] = useState(
+    Math.floor(getNumericParam(searchParams, "tab", 0, { min: 0, max: 3 })),
+  );
 
   const handleTabChange = (event, newValue) => {
     setActiveTab(newValue);
@@ -556,15 +539,13 @@ export function SocialSecurity({
   };
 
   const handlePersonaChange = (p) => {
-    if (searchParams && setSearchParams) {
-      const newSearchParams = new URLSearchParams(searchParams);
-      newSearchParams.set("persona", p);
-      newSearchParams.delete("pia");
-      newSearchParams.delete("fra");
-      newSearchParams.delete("cola");
-      newSearchParams.delete("lifeExpectancy");
-      setSearchParams(newSearchParams);
-    }
+    applySearchParams(searchParams, setSearchParams, {
+      persona: p,
+      pia: null,
+      fra: null,
+      cola: null,
+      lifeExpectancy: null,
+    });
     const personaData = SOCIAL_SECURITY_PERSONAS[p];
     setPia(personaData.pia);
     setFra(personaData.fra);
@@ -574,12 +555,10 @@ export function SocialSecurity({
 
   const handleInputChange = (key, value, setter) => {
     setter(value);
-    if (searchParams && setSearchParams) {
-      const newSearchParams = new URLSearchParams(searchParams);
-      newSearchParams.set(key, value);
-      newSearchParams.set("persona", "custom");
-      setSearchParams(newSearchParams);
-    }
+    applySearchParams(searchParams, setSearchParams, {
+      [key]: value,
+      persona: "custom",
+    });
   };
 
   const results = useMemo(() => {
@@ -655,98 +634,91 @@ export function SocialSecurity({
     };
   }, [pia, fra, cola, lifeExpectancy]);
 
-  useEffect(() => {
-    if (chartRef.current) {
-      const ctx = chartRef.current.getContext("2d");
-      if (chartInstance.current) {
-        chartInstance.current.destroy();
-      }
-      chartInstance.current = new ChartJS(ctx, {
-        type: "line",
-        data: {
-          labels: results.labels,
-          datasets: [
-            {
-              label: "Claim at 62",
-              data: results.data62,
-              borderColor: "#ec4899",
-              backgroundColor: "rgba(236, 72, 153, 0.1)",
-              borderWidth: 3,
-              fill: true,
-              tension: 0.4,
-            },
-            {
-              label: `Claim at FRA (${fra})`,
-              data: results.dataFra,
-              borderColor: "#a855f7",
-              backgroundColor: "rgba(168, 85, 247, 0.1)",
-              borderWidth: 3,
-              fill: true,
-              tension: 0.4,
-            },
-            {
-              label: "Claim at 70",
-              data: results.data70,
-              borderColor: "#6366f1",
-              backgroundColor: "rgba(99, 102, 241, 0.1)",
-              borderWidth: 3,
-              fill: true,
-              tension: 0.4,
-            },
-          ],
+  const claimingChartData = useMemo(
+    () => ({
+      labels: results.labels,
+      datasets: [
+        {
+          label: "Claim at 62",
+          data: results.data62,
+          borderColor: "#ec4899",
+          backgroundColor: "rgba(236, 72, 153, 0.1)",
+          borderWidth: 3,
+          fill: true,
+          tension: 0.4,
         },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          interaction: {
-            mode: "index",
-            intersect: false,
-          },
-          plugins: {
-            title: {
-              display: true,
-              text: "Cumulative Lifetime Benefits",
-              color: "rgba(255,255,255,0.9)",
-              font: { size: 16 },
-            },
-            legend: { labels: { color: "rgba(255, 255, 255, 0.8)" } },
-            tooltip: {
-              callbacks: {
-                label: (ctx) =>
-                  `${ctx.dataset.label}: $${Math.round(ctx.raw).toLocaleString()}`,
-              },
-            },
-          },
-          scales: {
-            x: {
-              title: {
-                display: true,
-                text: "Age",
-                color: "rgba(255, 255, 255, 0.7)",
-              },
-              ticks: { color: "rgba(255, 255, 255, 0.6)" },
-              grid: { color: "rgba(255, 255, 255, 0.1)" },
-            },
-            y: {
-              title: {
-                display: true,
-                text: "Cumulative Benefits ($)",
-                color: "rgba(255, 255, 255, 0.7)",
-              },
-              ticks: {
-                color: "rgba(255, 255, 255, 0.6)",
-                callback: (val) => "$" + val.toLocaleString(),
-              },
-              grid: { color: "rgba(255, 255, 255, 0.1)" },
-            },
+        {
+          label: `Claim at FRA (${fra})`,
+          data: results.dataFra,
+          borderColor: "#a855f7",
+          backgroundColor: "rgba(168, 85, 247, 0.1)",
+          borderWidth: 3,
+          fill: true,
+          tension: 0.4,
+        },
+        {
+          label: "Claim at 70",
+          data: results.data70,
+          borderColor: "#6366f1",
+          backgroundColor: "rgba(99, 102, 241, 0.1)",
+          borderWidth: 3,
+          fill: true,
+          tension: 0.4,
+        },
+      ],
+    }),
+    [results.labels, results.data62, results.dataFra, results.data70, fra],
+  );
+
+  const claimingChartOptions = useMemo(
+    () => ({
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: {
+        mode: "index",
+        intersect: false,
+      },
+      plugins: {
+        title: {
+          display: true,
+          text: "Cumulative Lifetime Benefits",
+          color: DARK_CHART_THEME.titleColor,
+          font: { size: 16 },
+        },
+        legend: { labels: { color: DARK_CHART_THEME.textColor } },
+        tooltip: {
+          callbacks: {
+            label: (ctx) =>
+              `${ctx.dataset.label}: $${Math.round(ctx.raw).toLocaleString()}`,
           },
         },
-      });
-    }
-    return () => {
-      if (chartInstance.current) chartInstance.current.destroy();
-    };
-  }, [results, fra]);
+      },
+      scales: {
+        x: {
+          title: {
+            display: true,
+            text: "Age",
+            color: DARK_CHART_THEME.textColor,
+          },
+          ticks: { color: DARK_CHART_THEME.tickColor },
+          grid: { color: DARK_CHART_THEME.gridColor },
+        },
+        y: {
+          title: {
+            display: true,
+            text: "Cumulative Benefits ($)",
+            color: DARK_CHART_THEME.textColor,
+          },
+          ticks: {
+            color: DARK_CHART_THEME.tickColor,
+            callback: (val) => "$" + val.toLocaleString(),
+          },
+          grid: { color: DARK_CHART_THEME.gridColor },
+        },
+      },
+    }),
+    [],
+  );
 
   return (
     <Box component="main" sx={{ flexGrow: 1, padding: 2 }}>
@@ -773,16 +745,7 @@ export function SocialSecurity({
             </Box>
           </Grid>
           <Grid>
-            <Button
-              variant="contained"
-              startIcon={<Share />}
-              onClick={() => {
-                navigator.clipboard.writeText(window.location.href);
-                if (showSnackbar) showSnackbar();
-              }}
-            >
-              Share
-            </Button>
+            <ShareButton onCopy={showSnackbar} variant="contained" />
           </Grid>
         </Grid>
       </Box>
@@ -1050,7 +1013,10 @@ export function SocialSecurity({
                     </Grid>
                   </Grid>
                   <Box sx={{ height: 300 }}>
-                    <canvas ref={chartRef} />
+                    <Line
+                      data={claimingChartData}
+                      options={claimingChartOptions}
+                    />
                   </Box>
                 </ResultCard>
               </Box>

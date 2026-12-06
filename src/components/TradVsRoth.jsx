@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import {
   Box,
   Grid,
@@ -8,27 +8,18 @@ import {
   Accordion,
   AccordionSummary,
   AccordionDetails,
-  Button,
   FormControlLabel,
   Switch,
   Divider,
 } from "@mui/material";
+import { ExpandMore as ExpandMoreIcon, Timeline } from "@mui/icons-material";
+import { Line } from "react-chartjs-2";
+import { DARK_CHART_THEME } from "../utils/chartConfig";
 import {
-  Share,
-  ExpandMore as ExpandMoreIcon,
-  Timeline,
-} from "@mui/icons-material";
-import {
-  Chart,
-  LineController,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend,
-  Filler,
-} from "chart.js";
+  getEnumParam,
+  getNumericParam,
+  updateSearchParams as applySearchParams,
+} from "../utils/urlParams";
 import { FilingStatusEnum, JurisdictionEnum } from "../constants";
 import { calculateTax } from "../taxFunctions";
 import { usePageMeta } from "./common/usePageMeta";
@@ -36,22 +27,9 @@ import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
 import { CHART_COLORS } from "../constants/colors";
 import { TaxYearBadge } from "./common/TaxYearBadge";
+import { ShareButton } from "./common/ShareButton";
 
-Chart.register(
-  LineController,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend,
-  Filler,
-);
-
-const getNumericParam = (searchParams, paramName, defaultValue) => {
-  const param = searchParams.get(paramName);
-  return param !== null && param !== "" ? Number(param) : defaultValue;
-};
+const FILING_STATUS_VALUES = Object.values(FilingStatusEnum).map((s) => s.name);
 
 export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
   usePageMeta({
@@ -61,22 +39,27 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
   });
 
   const [currentIncome, setCurrentIncome] = useState(
-    getNumericParam(searchParams, "currentIncome", 100000),
+    getNumericParam(searchParams, "currentIncome", 100000, { min: 0 }),
   );
   const [retirementIncome, setRetirementIncome] = useState(
-    getNumericParam(searchParams, "retirementIncome", 60000),
+    getNumericParam(searchParams, "retirementIncome", 60000, { min: 0 }),
   );
   const [filingStatus, setFilingStatus] = useState(
-    searchParams.get("filingStatus") || FilingStatusEnum.SINGLE.name,
+    getEnumParam(
+      searchParams,
+      "filingStatus",
+      FILING_STATUS_VALUES,
+      FilingStatusEnum.SINGLE.name,
+    ),
   );
   const [yearsToGrow, setYearsToGrow] = useState(
-    getNumericParam(searchParams, "yearsToGrow", 20),
+    getNumericParam(searchParams, "yearsToGrow", 20, { min: 0, max: 100 }),
   );
   const [annualReturn, setAnnualReturn] = useState(
-    getNumericParam(searchParams, "annualReturn", 7),
+    getNumericParam(searchParams, "annualReturn", 7, { min: -50, max: 50 }),
   );
   const [investmentAmount, setInvestmentAmount] = useState(
-    getNumericParam(searchParams, "investmentAmount", 7500),
+    getNumericParam(searchParams, "investmentAmount", 7500, { min: 0 }),
   );
 
   // UX State - Not persisted in URL necessarily, or could be
@@ -86,13 +69,8 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
   const [customFutureRate, setCustomFutureRate] = useState(22);
   const [capitalGainsRate, setCapitalGainsRate] = useState(15);
 
-  const chartRef = useRef(null);
-  const chartInstance = useRef(null);
-
   const updateSearchParams = (key, value) => {
-    const newSearchParams = new URLSearchParams(searchParams);
-    newSearchParams.set(key, value);
-    setSearchParams(newSearchParams);
+    applySearchParams(searchParams, setSearchParams, { [key]: value });
   };
 
   const calculateMarginalRate = (income, status) => {
@@ -193,129 +171,114 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
     customFutureRate,
   ]);
 
-  useEffect(() => {
-    if (chartRef.current) {
-      const ctx = chartRef.current.getContext("2d");
+  const chartData = useMemo(() => {
+    const safeYears = Math.min(100, Math.max(0, Math.floor(yearsToGrow)));
+    const labels = Array.from({ length: safeYears + 1 }, (_, i) => i);
 
-      const labels = Array.from({ length: yearsToGrow + 1 }, (_, i) => i);
+    const tradData = labels.map((year) => {
+      const gross = investmentAmount * Math.pow(1 + annualReturn / 100, year);
+      const net401k = gross * (1 - results.futureRate);
 
-      const tradData = labels.map((year) => {
-        // 401k Part
-        const gross = investmentAmount * Math.pow(1 + annualReturn / 100, year);
-        const net401k = gross * (1 - results.futureRate);
-
-        // Brokerage Part
-        let netBrokerage = 0;
-        if (results.brokeragePrincipal > 0) {
-          const bGross =
-            results.brokeragePrincipal * Math.pow(1 + annualReturn / 100, year);
-          const gains = bGross - results.brokeragePrincipal;
-          netBrokerage = bGross - Math.max(0, gains * (capitalGainsRate / 100));
-        }
-        return net401k + netBrokerage;
-      });
-
-      const rothData = labels.map((year) => {
-        const principal = investmentAmount;
-        return principal * Math.pow(1 + annualReturn / 100, year);
-      });
-
-      if (chartInstance.current) {
-        chartInstance.current.destroy();
+      let netBrokerage = 0;
+      if (results.brokeragePrincipal > 0) {
+        const bGross =
+          results.brokeragePrincipal * Math.pow(1 + annualReturn / 100, year);
+        const gains = bGross - results.brokeragePrincipal;
+        netBrokerage = bGross - Math.max(0, gains * (capitalGainsRate / 100));
       }
+      return net401k + netBrokerage;
+    });
 
-      chartInstance.current = new Chart(ctx, {
-        type: "line",
-        data: {
-          labels,
-          datasets: [
-            {
-              label:
-                results.brokeragePrincipal > 0
-                  ? "Traditional + Invested Savings"
-                  : "Traditional (Net after Tax)",
-              data: tradData,
-              borderColor: `rgb(${CHART_COLORS["Federal Income Tax"]})`, // Using existing redish color
-              backgroundColor: `rgba(${CHART_COLORS["Federal Income Tax"]}, 0.15)`,
-              borderWidth: 3,
-              tension: 0.4,
-              fill: true,
-            },
-            {
-              label: "Roth (Tax Free)",
-              data: rothData,
-              borderColor: `rgb(${CHART_COLORS["Social Security Tax"]})`, // Using existing greenish color
-              backgroundColor: `rgba(${CHART_COLORS["Social Security Tax"]}, 0.15)`,
-              borderWidth: 3,
-              tension: 0.4,
-              fill: true,
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          interaction: {
-            mode: "index",
-            intersect: false,
-          },
-          plugins: {
-            title: {
-              display: true,
-              text: "Investment Growth Comparison (Net Purchasing Power)",
-              color: "rgba(255, 255, 255, 0.9)",
-              font: { size: 16 },
-            },
-            legend: {
-              labels: { color: "rgba(255, 255, 255, 0.8)" },
-            },
-            tooltip: {
-              callbacks: {
-                label: (context) => {
-                  return `${context.dataset.label}: $${Math.round(context.raw).toLocaleString()}`;
-                },
-              },
-            },
-          },
-          scales: {
-            x: {
-              title: {
-                display: true,
-                text: "Years",
-                color: "rgba(255, 255, 255, 0.7)",
-              },
-              ticks: { color: "rgba(255, 255, 255, 0.6)" },
-              grid: { color: "rgba(255, 255, 255, 0.1)" },
-            },
-            y: {
-              title: {
-                display: true,
-                text: "Net Value ($)",
-                color: "rgba(255, 255, 255, 0.7)",
-              },
-              ticks: {
-                color: "rgba(255, 255, 255, 0.6)",
-                callback: (value) => "$" + value.toLocaleString(),
-              },
-              grid: { color: "rgba(255, 255, 255, 0.1)" },
-            },
-          },
-        },
-      });
-    }
+    const rothData = labels.map(
+      (year) => investmentAmount * Math.pow(1 + annualReturn / 100, year),
+    );
 
-    return () => {
-      if (chartInstance.current) {
-        chartInstance.current.destroy();
-      }
+    return {
+      labels,
+      datasets: [
+        {
+          label:
+            results.brokeragePrincipal > 0
+              ? "Traditional + Invested Savings"
+              : "Traditional (Net after Tax)",
+          data: tradData,
+          borderColor: `rgb(${CHART_COLORS["Federal Income Tax"]})`,
+          backgroundColor: `rgba(${CHART_COLORS["Federal Income Tax"]}, 0.15)`,
+          borderWidth: 3,
+          tension: 0.4,
+          fill: true,
+        },
+        {
+          label: "Roth (Tax Free)",
+          data: rothData,
+          borderColor: `rgb(${CHART_COLORS["Social Security Tax"]})`,
+          backgroundColor: `rgba(${CHART_COLORS["Social Security Tax"]}, 0.15)`,
+          borderWidth: 3,
+          tension: 0.4,
+          fill: true,
+        },
+      ],
     };
   }, [
     yearsToGrow,
     annualReturn,
     investmentAmount,
-    results,
-    taxInputMode,
+    results.futureRate,
+    results.brokeragePrincipal,
     capitalGainsRate,
   ]);
+
+  const chartOptions = useMemo(
+    () => ({
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: {
+        mode: "index",
+        intersect: false,
+      },
+      plugins: {
+        title: {
+          display: true,
+          text: "Investment Growth Comparison (Net Purchasing Power)",
+          color: DARK_CHART_THEME.titleColor,
+          font: { size: 16 },
+        },
+        legend: {
+          labels: { color: DARK_CHART_THEME.textColor },
+        },
+        tooltip: {
+          callbacks: {
+            label: (context) =>
+              `${context.dataset.label}: $${Math.round(context.raw).toLocaleString()}`,
+          },
+        },
+      },
+      scales: {
+        x: {
+          title: {
+            display: true,
+            text: "Years",
+            color: DARK_CHART_THEME.textColor,
+          },
+          ticks: { color: DARK_CHART_THEME.tickColor },
+          grid: { color: DARK_CHART_THEME.gridColor },
+        },
+        y: {
+          title: {
+            display: true,
+            text: "Net Value ($)",
+            color: DARK_CHART_THEME.textColor,
+          },
+          ticks: {
+            color: DARK_CHART_THEME.tickColor,
+            callback: (value) => "$" + value.toLocaleString(),
+          },
+          grid: { color: DARK_CHART_THEME.gridColor },
+        },
+      },
+    }),
+    [],
+  );
 
   return (
     <Box component="main" sx={{ flexGrow: 1, padding: 2 }}>
@@ -330,16 +293,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
             </Box>
           </Grid>
           <Grid>
-            <Button
-              variant="contained"
-              startIcon={<Share />}
-              onClick={() => {
-                navigator.clipboard.writeText(window.location.href);
-                showSnackbar();
-              }}
-            >
-              Share
-            </Button>
+            <ShareButton onCopy={showSnackbar} variant="contained" />
           </Grid>
         </Grid>
       </Box>
@@ -575,9 +529,14 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                   type="number"
                   value={yearsToGrow}
                   onChange={(e) => {
-                    setYearsToGrow(Number(e.target.value));
-                    updateSearchParams("yearsToGrow", e.target.value);
+                    const clamped = Math.min(
+                      100,
+                      Math.max(0, Number(e.target.value) || 0),
+                    );
+                    setYearsToGrow(clamped);
+                    updateSearchParams("yearsToGrow", clamped);
                   }}
+                  inputProps={{ min: 0, max: 100 }}
                   fullWidth
                 />
               </Grid>
@@ -664,7 +623,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
               </Grid>
 
               <Box sx={{ height: 300 }}>
-                <canvas ref={chartRef} />
+                <Line data={chartData} options={chartOptions} />
               </Box>
             </ResultCard>
           </Box>

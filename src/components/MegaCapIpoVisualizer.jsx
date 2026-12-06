@@ -12,31 +12,20 @@ import {
   FormControlLabel,
   Chip,
   Alert,
-  Button,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip as MuiTooltip,
 } from "@mui/material";
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler,
-} from "chart.js";
+import "../utils/chartConfig";
 import { Line } from "react-chartjs-2";
 import TrendingDownIcon from "@mui/icons-material/TrendingDown";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
 import ShowChartIcon from "@mui/icons-material/ShowChart";
 import TimelineIcon from "@mui/icons-material/Timeline";
-import ShareIcon from "@mui/icons-material/Share";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import { ShareButton } from "./common/ShareButton";
 import { usePageMeta } from "./common/usePageMeta";
 import {
   getActualClose,
@@ -53,17 +42,6 @@ import {
   getTodayIndex,
   indexFloatPercentForDate,
 } from "./ipoConfigs";
-
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler,
-);
 
 // Shared chart color palette aligned with theme
 const CHART_COLORS = {
@@ -963,18 +941,11 @@ export const MegaCapIpoVisualizer = ({
           </Box>
         </Grid>
         <Grid>
-          <Button
+          <ShareButton
+            getUrl={getShareUrl}
+            onCopy={showSnackbar}
             variant="contained"
-            startIcon={<ShareIcon />}
-            onClick={() => {
-              navigator.clipboard.writeText(getShareUrl());
-              if (showSnackbar) {
-                showSnackbar();
-              }
-            }}
-          >
-            Share
-          </Button>
+          />
         </Grid>
       </Grid>
       <Typography

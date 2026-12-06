@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import {
   Box,
   Grid,
@@ -7,7 +7,6 @@ import {
   Accordion,
   AccordionSummary,
   AccordionDetails,
-  Button,
   MenuItem,
   Switch,
   InputAdornment,
@@ -19,7 +18,6 @@ import {
   CardContent,
 } from "@mui/material";
 import {
-  Share,
   ExpandMore as ExpandMoreIcon,
   Store,
   Home,
@@ -33,38 +31,20 @@ import {
   ArrowDownward,
   ArrowUpward,
 } from "@mui/icons-material";
+import { Line } from "react-chartjs-2";
+import { DARK_CHART_THEME } from "../utils/chartConfig";
+import { formatCompactCurrency, formatCurrency } from "../utils/formatters";
 import {
-  Chart,
-  LineController,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  BarController,
-  BarElement,
-  Tooltip,
-  Legend,
-  Filler,
-  ArcElement,
-} from "chart.js";
+  getBooleanParam,
+  getEnumParam,
+  getNumericParam,
+  updateSearchParams as applySearchParams,
+} from "../utils/urlParams";
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
 import { TaxYearBadge } from "./common/TaxYearBadge";
+import { ShareButton } from "./common/ShareButton";
 import { usePageMeta } from "./common/usePageMeta";
-
-Chart.register(
-  LineController,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  BarController,
-  BarElement,
-  Tooltip,
-  Legend,
-  Filler,
-  ArcElement,
-);
 
 const CA_PROPERTY_TAX_RATE = 0.01;
 const ANNUAL_ASSESSMENT_CAP = 0.02;
@@ -126,22 +106,6 @@ const PERSONAS = {
     currentValue: 500000,
     description: "All fields editable",
   },
-};
-
-const formatCurrency = (value) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(value);
-
-const formatCompactCurrency = (value) => {
-  if (value >= 1e12) return `$${(value / 1e12).toFixed(1)}T`;
-  if (value >= 1e9) return `$${(value / 1e9).toFixed(1)}B`;
-  if (value >= 1e6) return `$${(value / 1e6).toFixed(1)}M`;
-  if (value >= 1e3) return `$${(value / 1e3).toFixed(1)}K`;
-  return formatCurrency(value);
 };
 
 function useProp13Results(
@@ -412,6 +376,8 @@ const LoopholeTab = ({ loopholeClosed, handleLoopholeToggle }) => {
   );
 };
 
+const PERSONA_KEYS = Object.keys(PERSONAS);
+
 export const Prop13Analysis = ({
   searchParams,
   setSearchParams,
@@ -423,32 +389,48 @@ export const Prop13Analysis = ({
       "Understand California's Proposition 13 and its impact on property taxes, revenue, and housing.",
   });
 
-  const mode = searchParams.get("mode") || "my-property";
-  const rawPersona = searchParams.get("persona") || "recentHomePurchaser";
-  const persona = PERSONAS[rawPersona] ? rawPersona : "recentHomePurchaser";
-  const loopholeClosed = searchParams.get("loopholeClosed") === "true";
+  const currentYear = new Date().getFullYear();
+  const mode = getEnumParam(
+    searchParams,
+    "mode",
+    ["my-property", "loophole"],
+    "my-property",
+  );
+  const persona = getEnumParam(
+    searchParams,
+    "persona",
+    PERSONA_KEYS,
+    "recentHomePurchaser",
+  );
+  const loopholeClosed = getBooleanParam(searchParams, "loopholeClosed", false);
 
   const [purchasePrice, setPurchasePrice] = useState(
-    searchParams.get("purchasePrice") ?? PERSONAS[persona].purchasePrice,
+    getNumericParam(
+      searchParams,
+      "purchasePrice",
+      PERSONAS[persona].purchasePrice,
+      { min: 0 },
+    ),
   );
   const [purchaseYear, setPurchaseYear] = useState(
-    searchParams.get("purchaseYear") ?? PERSONAS[persona].purchaseYear,
+    getNumericParam(
+      searchParams,
+      "purchaseYear",
+      PERSONAS[persona].purchaseYear,
+      { min: 1978, max: currentYear },
+    ),
   );
   const [currentValue, setCurrentValue] = useState(
-    searchParams.get("currentValue") ?? PERSONAS[persona].currentValue,
+    getNumericParam(
+      searchParams,
+      "currentValue",
+      PERSONAS[persona].currentValue,
+      { min: 0 },
+    ),
   );
 
-  const chartRef = useRef(null);
-  const chartInstance = useRef(null);
-
   const updateSearchParams = (key, value) => {
-    const newSearchParams = new URLSearchParams(searchParams);
-    if (value === undefined || value === null) {
-      newSearchParams.delete(key);
-    } else {
-      newSearchParams.set(key, String(value));
-    }
-    setSearchParams(newSearchParams);
+    applySearchParams(searchParams, setSearchParams, { [key]: value });
   };
 
   const handleModeChange = (_, newMode) => {
@@ -456,12 +438,12 @@ export const Prop13Analysis = ({
   };
 
   const handlePersonaChange = (p) => {
-    const newSearchParams = new URLSearchParams(searchParams);
-    newSearchParams.set("persona", p);
-    newSearchParams.delete("purchasePrice");
-    newSearchParams.delete("purchaseYear");
-    newSearchParams.delete("currentValue");
-    setSearchParams(newSearchParams);
+    applySearchParams(searchParams, setSearchParams, {
+      persona: p,
+      purchasePrice: null,
+      purchaseYear: null,
+      currentValue: null,
+    });
     const personaData = PERSONAS[p];
     setPurchasePrice(personaData.purchasePrice);
     setPurchaseYear(personaData.purchaseYear);
@@ -472,92 +454,82 @@ export const Prop13Analysis = ({
     updateSearchParams("loopholeClosed", !e.target.checked);
   };
 
+  const safePurchaseYear = Math.min(
+    currentYear,
+    Math.max(1978, Number(purchaseYear) || currentYear),
+  );
+
   const results = useProp13Results(
-    Number(purchasePrice),
-    Number(purchaseYear),
-    Number(currentValue),
+    Number(purchasePrice) || 0,
+    safePurchaseYear,
+    Number(currentValue) || 0,
     loopholeClosed,
   );
 
-  // Chart creation and update
-  useEffect(() => {
-    if (chartInstance.current) {
-      chartInstance.current.destroy();
-    }
-
-    const ctx = chartRef.current?.getContext("2d");
-    if (!ctx) return;
-
-    if (mode === "my-property") {
-      chartInstance.current = new Chart(ctx, {
-        type: "line",
-        data: {
-          labels: results.timeSeriesData.labels,
-          datasets: [
-            {
-              label: "Actual Cumulative Taxes (Prop 13)",
-              data: results.timeSeriesData.actualCumulative,
-              borderColor: "#6366f1",
-              backgroundColor: "rgba(99, 102, 241, 0.1)",
-              fill: true,
-              tension: 0.3,
-              pointRadius: 3,
-              pointHoverRadius: 6,
-            },
-            {
-              label: "Fair Tax (Revenue Neutral Rate)",
-              data: results.timeSeriesData.fairTaxCumulative,
-              borderColor: "#ef4444",
-              backgroundColor: "rgba(239, 68, 68, 0.05)",
-              fill: true,
-              tension: 0.3,
-              pointRadius: 3,
-              pointHoverRadius: 6,
-              borderDash: [5, 5],
-            },
-          ],
+  const chartData = useMemo(
+    () => ({
+      labels: results.timeSeriesData.labels,
+      datasets: [
+        {
+          label: "Actual Cumulative Taxes (Prop 13)",
+          data: results.timeSeriesData.actualCumulative,
+          borderColor: "#6366f1",
+          backgroundColor: "rgba(99, 102, 241, 0.1)",
+          fill: true,
+          tension: 0.3,
+          pointRadius: 3,
+          pointHoverRadius: 6,
         },
-        options: {
-          responsive: true,
-          maintainAspectRatio: true,
-          aspectRatio: 2,
-          plugins: {
-            legend: {
-              display: true,
-              position: "top",
-              labels: { color: "rgba(255, 255, 255, 0.8)" },
-            },
-            tooltip: {
-              callbacks: {
-                label: (ctx) =>
-                  `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}`,
-              },
-            },
-          },
-          scales: {
-            y: {
-              ticks: {
-                color: "rgba(255, 255, 255, 0.6)",
-                callback: (v) => formatCompactCurrency(v),
-              },
-              grid: { color: "rgba(255,255,255,0.05)" },
-            },
-            x: {
-              ticks: { color: "rgba(255, 255, 255, 0.6)" },
-              grid: { color: "rgba(255,255,255,0.05)" },
-            },
+        {
+          label: "Fair Tax (Revenue Neutral Rate)",
+          data: results.timeSeriesData.fairTaxCumulative,
+          borderColor: "#ef4444",
+          backgroundColor: "rgba(239, 68, 68, 0.05)",
+          fill: true,
+          tension: 0.3,
+          pointRadius: 3,
+          pointHoverRadius: 6,
+          borderDash: [5, 5],
+        },
+      ],
+    }),
+    [results.timeSeriesData],
+  );
+
+  const chartOptions = useMemo(
+    () => ({
+      responsive: true,
+      maintainAspectRatio: true,
+      aspectRatio: 2,
+      plugins: {
+        legend: {
+          display: true,
+          position: "top",
+          labels: { color: DARK_CHART_THEME.textColor },
+        },
+        tooltip: {
+          callbacks: {
+            label: (ctx) =>
+              `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}`,
           },
         },
-      });
-    }
-
-    return () => {
-      if (chartInstance.current) {
-        chartInstance.current.destroy();
-        chartInstance.current = null;
-      }
-    };
-  }, [mode, results, loopholeClosed]);
+      },
+      scales: {
+        y: {
+          ticks: {
+            color: DARK_CHART_THEME.tickColor,
+            callback: (v) => formatCompactCurrency(v),
+          },
+          grid: { color: DARK_CHART_THEME.gridColor },
+        },
+        x: {
+          ticks: { color: DARK_CHART_THEME.tickColor },
+          grid: { color: DARK_CHART_THEME.gridColor },
+        },
+      },
+    }),
+    [],
+  );
 
   return (
     <Box
@@ -870,7 +842,7 @@ export const Prop13Analysis = ({
                     under market-based taxation
                   </Typography>
                   <Box sx={{ mt: 3 }}>
-                    <canvas ref={chartRef} />
+                    <Line data={chartData} options={chartOptions} />
                   </Box>
                 </CardContent>
               </Card>
@@ -879,16 +851,7 @@ export const Prop13Analysis = ({
 
           {/* Share Button */}
           <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>
-            <Button
-              variant="outlined"
-              startIcon={<Share />}
-              onClick={() => {
-                navigator.clipboard.writeText(window.location.href);
-                showSnackbar();
-              }}
-            >
-              Share These Numbers
-            </Button>
+            <ShareButton onCopy={showSnackbar} label="Share These Numbers" />
           </Box>
         </Box>
       )}

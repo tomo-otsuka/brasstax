@@ -1,16 +1,13 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { STATE_TAX_DATA } from "../data/stateTaxData.js";
-import { FilingStatusEnum } from "../constants.js";
+import { FilingStatusEnum, JurisdictionNameToEnum } from "../constants.js";
 import { Bar } from "react-chartjs-2";
+import { DARK_CHART_THEME } from "../utils/chartConfig";
 import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-} from "chart.js";
+  getEnumParam,
+  getNumericParam,
+  updateSearchParams as applySearchParams,
+} from "../utils/urlParams";
 import { calculateTax } from "../taxFunctions";
 import { usePageMeta } from "./common/usePageMeta";
 import {
@@ -32,32 +29,25 @@ import {
   Card,
   CardContent,
   TableSortLabel,
-  Button,
   Accordion,
   AccordionSummary,
   AccordionDetails,
 } from "@mui/material";
 import {
-  Share,
   ExpandMore as ExpandMoreIcon,
   Leaderboard as ResultsIcon,
 } from "@mui/icons-material";
-import { JurisdictionNameToEnum } from "../constants.js";
 import { TaxYearBadge } from "./common/TaxYearBadge";
+import { ShareButton } from "./common/ShareButton";
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-);
-
-const getNumericParam = (searchParams, paramName, defaultValue) => {
-  const param = searchParams.get(paramName);
-  return param !== null && param !== "" ? Number(param) : defaultValue;
-};
+const FILING_STATUS_VALUES = Object.values(FilingStatusEnum).map((s) => s.name);
+const SORTABLE_COLUMNS = new Set([
+  "stateName",
+  "incomeTax",
+  "propertyTax",
+  "salesTax",
+  "totalTax",
+]);
 
 export function StateTaxComparison({
   searchParams,
@@ -71,26 +61,31 @@ export function StateTaxComparison({
   });
 
   const [income, setIncome] = useState(
-    getNumericParam(searchParams, "income", 100000),
+    getNumericParam(searchParams, "income", 100000, { min: 0 }),
   );
   const [homeValue, setHomeValue] = useState(
-    getNumericParam(searchParams, "homeValue", 500000),
+    getNumericParam(searchParams, "homeValue", 500000, { min: 0 }),
   );
   const [spending, setSpending] = useState(
-    getNumericParam(searchParams, "spending", 20000),
+    getNumericParam(searchParams, "spending", 20000, { min: 0 }),
   );
   const [filingStatus, setFilingStatus] = useState(
-    searchParams.get("filingStatus") || FilingStatusEnum.SINGLE.name,
+    getEnumParam(
+      searchParams,
+      "filingStatus",
+      FILING_STATUS_VALUES,
+      FilingStatusEnum.SINGLE.name,
+    ),
   );
   const [orderBy, setOrderBy] = useState(
-    searchParams.get("orderBy") || "totalTax",
+    getEnumParam(searchParams, "orderBy", SORTABLE_COLUMNS, "totalTax"),
   );
-  const [order, setOrder] = useState(searchParams.get("order") || "desc");
+  const [order, setOrder] = useState(
+    getEnumParam(searchParams, "order", ["asc", "desc"], "desc"),
+  );
 
   const updateSearchParams = (key, value) => {
-    const newSearchParams = new URLSearchParams(searchParams);
-    newSearchParams.set(key, value);
-    setSearchParams(newSearchParams);
+    applySearchParams(searchParams, setSearchParams, { [key]: value });
   };
 
   const handleRequestSort = (property) => {
@@ -98,37 +93,44 @@ export function StateTaxComparison({
     const newOrder = isAsc ? "desc" : "asc";
     setOrder(newOrder);
     setOrderBy(property);
-    updateSearchParams("order", newOrder);
-    updateSearchParams("orderBy", property);
+    applySearchParams(searchParams, setSearchParams, {
+      order: newOrder,
+      orderBy: property,
+    });
   };
 
-  const results = Object.entries(STATE_TAX_DATA)
-    .map(([stateName, taxData]) => {
-      const incomeTax = calculateTax({
-        jurisdiction: stateName,
-        filingStatus,
-        ordinaryIncome: income,
-      })["Total Tax"];
-      const propertyTax = Math.max(0, homeValue) * taxData.property_tax_rate;
-      const salesTax = Math.max(0, spending) * taxData.sales_tax_rate;
-      const totalTax = incomeTax + propertyTax + salesTax;
+  const results = useMemo(
+    () =>
+      Object.entries(STATE_TAX_DATA)
+        .map(([stateName, taxData]) => {
+          const incomeTax = calculateTax({
+            jurisdiction: stateName,
+            filingStatus,
+            ordinaryIncome: income,
+          })["Total Tax"];
+          const propertyTax =
+            Math.max(0, homeValue) * taxData.property_tax_rate;
+          const salesTax = Math.max(0, spending) * taxData.sales_tax_rate;
+          const totalTax = incomeTax + propertyTax + salesTax;
 
-      return {
-        stateName: JurisdictionNameToEnum[stateName].readable,
-        incomeTax,
-        propertyTax,
-        salesTax,
-        totalTax,
-      };
-    })
-    .sort((a, b) => {
-      if (orderBy === "stateName") {
-        const cmp = a.stateName.localeCompare(b.stateName);
-        return order === "asc" ? cmp : -cmp;
-      }
-      const diff = a[orderBy] - b[orderBy];
-      return order === "asc" ? diff : -diff;
-    });
+          return {
+            stateName: JurisdictionNameToEnum[stateName].readable,
+            incomeTax,
+            propertyTax,
+            salesTax,
+            totalTax,
+          };
+        })
+        .sort((a, b) => {
+          if (orderBy === "stateName") {
+            const cmp = a.stateName.localeCompare(b.stateName);
+            return order === "asc" ? cmp : -cmp;
+          }
+          const diff = a[orderBy] - b[orderBy];
+          return order === "asc" ? diff : -diff;
+        }),
+    [income, homeValue, spending, filingStatus, orderBy, order],
+  );
 
   return (
     <Box sx={{ flexGrow: 1, padding: 2 }}>
@@ -142,16 +144,7 @@ export function StateTaxComparison({
           </Box>
         </Grid>
         <Grid>
-          <Button
-            variant="contained"
-            startIcon={<Share />}
-            onClick={() => {
-              navigator.clipboard.writeText(window.location.href);
-              showSnackbar();
-            }}
-          >
-            Share
-          </Button>
+          <ShareButton onCopy={showSnackbar} variant="contained" />
         </Grid>
       </Grid>
       <Accordion sx={{ mb: 2 }}>
@@ -293,7 +286,7 @@ export function StateTaxComparison({
             plugins: {
               legend: {
                 labels: {
-                  color: "rgba(255, 255, 255, 0.8)",
+                  color: DARK_CHART_THEME.textColor,
                 },
               },
             },
@@ -301,21 +294,21 @@ export function StateTaxComparison({
               x: {
                 stacked: true,
                 ticks: {
-                  color: "rgba(255, 255, 255, 0.6)",
+                  color: DARK_CHART_THEME.tickColor,
                   callback: (value) => `$${value.toLocaleString()}`,
                 },
-                grid: { color: "rgba(255, 255, 255, 0.08)" },
+                grid: { color: DARK_CHART_THEME.gridColor },
               },
               y: {
                 stacked: true,
                 ticks: {
                   autoSkip: false,
-                  color: "rgba(255, 255, 255, 0.7)",
+                  color: DARK_CHART_THEME.textColor,
                   font: {
                     size: 10,
                   },
                 },
-                grid: { color: "rgba(255, 255, 255, 0.05)" },
+                grid: { color: DARK_CHART_THEME.gridColor },
               },
             },
           }}

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { Suspense, lazy, useState } from "react";
 import {
   HashRouter as Router,
   Routes,
@@ -9,17 +9,9 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
-import { EstimatedTaxes } from "./components/EstimatedTaxes.jsx";
-import { TaxRateExplorer } from "./components/TaxRateExplorer.jsx";
-import { MarriagePenalty } from "./components/MarriagePenalty";
-import { StateTaxComparison } from "./components/StateTaxComparison.jsx";
-import { TradVsRoth } from "./components/TradVsRoth.jsx";
 import { LandingPage } from "./components/LandingPage.jsx";
-import { BonusTruth } from "./components/BonusTruth.jsx";
-import { Prop13Analysis } from "./components/Prop13Analysis.jsx";
-import { SocialSecurity } from "./components/SocialSecurity.jsx";
-import { MegaCapIpoVisualizer } from "./components/MegaCapIpoVisualizer.jsx";
 import { Disclaimer } from "./components/common/Disclaimer.jsx";
+import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { ReactComponent as Logo } from "./brasstax-logo.svg";
 import {
   AppBar,
@@ -29,6 +21,7 @@ import {
   Box,
   Snackbar,
   Alert,
+  CircularProgress,
   useMediaQuery,
   useTheme,
   IconButton,
@@ -47,6 +40,52 @@ import {
   RocketLaunch,
   FactCheck,
 } from "@mui/icons-material";
+
+const EstimatedTaxes = lazy(() =>
+  import("./components/EstimatedTaxes.jsx").then((m) => ({
+    default: m.EstimatedTaxes,
+  })),
+);
+const TaxRateExplorer = lazy(() =>
+  import("./components/TaxRateExplorer.jsx").then((m) => ({
+    default: m.TaxRateExplorer,
+  })),
+);
+const MarriagePenalty = lazy(() =>
+  import("./components/MarriagePenalty").then((m) => ({
+    default: m.MarriagePenalty,
+  })),
+);
+const StateTaxComparison = lazy(() =>
+  import("./components/StateTaxComparison.jsx").then((m) => ({
+    default: m.StateTaxComparison,
+  })),
+);
+const TradVsRoth = lazy(() =>
+  import("./components/TradVsRoth.jsx").then((m) => ({
+    default: m.TradVsRoth,
+  })),
+);
+const BonusTruth = lazy(() =>
+  import("./components/BonusTruth.jsx").then((m) => ({
+    default: m.BonusTruth,
+  })),
+);
+const Prop13Analysis = lazy(() =>
+  import("./components/Prop13Analysis.jsx").then((m) => ({
+    default: m.Prop13Analysis,
+  })),
+);
+const SocialSecurity = lazy(() =>
+  import("./components/SocialSecurity.jsx").then((m) => ({
+    default: m.SocialSecurity,
+  })),
+);
+const MegaCapIpoVisualizer = lazy(() =>
+  import("./components/MegaCapIpoVisualizer.jsx").then((m) => ({
+    default: m.MegaCapIpoVisualizer,
+  })),
+);
 
 const navItems = [
   {
@@ -231,104 +270,117 @@ function App() {
                 : undefined,
           }}
         >
-          <Routes>
-            <Route path="/" element={<LandingPage />} />
-            <Route
-              path="/estimated-taxes"
-              element={
-                <EstimatedTaxes
-                  searchParams={searchParams}
-                  setSearchParams={setSearchParams}
-                  showSnackbar={showSnackbar}
-                />
+          <ErrorBoundary
+            resetKey={location.pathname}
+            onGoHome={() => navigate("/")}
+          >
+            <Suspense
+              fallback={
+                <Box sx={{ display: "flex", justifyContent: "center", py: 10 }}>
+                  <CircularProgress />
+                </Box>
               }
-            />
-            <Route
-              path="/tax-rate-explorer"
-              element={
-                <TaxRateExplorer
-                  searchParams={searchParams}
-                  setSearchParams={setSearchParams}
-                  showSnackbar={showSnackbar}
+            >
+              <Routes>
+                <Route path="/" element={<LandingPage />} />
+                <Route
+                  path="/estimated-taxes"
+                  element={
+                    <EstimatedTaxes
+                      searchParams={searchParams}
+                      setSearchParams={setSearchParams}
+                      showSnackbar={showSnackbar}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path="/marriage-penalty"
-              element={
-                <MarriagePenalty
-                  searchParams={searchParams}
-                  setSearchParams={setSearchParams}
-                  showSnackbar={showSnackbar}
+                <Route
+                  path="/tax-rate-explorer"
+                  element={
+                    <TaxRateExplorer
+                      searchParams={searchParams}
+                      setSearchParams={setSearchParams}
+                      showSnackbar={showSnackbar}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path="/state-tax-comparison"
-              element={
-                <StateTaxComparison
-                  searchParams={searchParams}
-                  setSearchParams={setSearchParams}
-                  showSnackbar={showSnackbar}
+                <Route
+                  path="/marriage-penalty"
+                  element={
+                    <MarriagePenalty
+                      searchParams={searchParams}
+                      setSearchParams={setSearchParams}
+                      showSnackbar={showSnackbar}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path="/trad-vs-roth"
-              element={
-                <TradVsRoth
-                  searchParams={searchParams}
-                  setSearchParams={setSearchParams}
-                  showSnackbar={showSnackbar}
+                <Route
+                  path="/state-tax-comparison"
+                  element={
+                    <StateTaxComparison
+                      searchParams={searchParams}
+                      setSearchParams={setSearchParams}
+                      showSnackbar={showSnackbar}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path="/bonus-truth"
-              element={
-                <BonusTruth
-                  searchParams={searchParams}
-                  setSearchParams={setSearchParams}
-                  showSnackbar={showSnackbar}
+                <Route
+                  path="/trad-vs-roth"
+                  element={
+                    <TradVsRoth
+                      searchParams={searchParams}
+                      setSearchParams={setSearchParams}
+                      showSnackbar={showSnackbar}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path="/prop-13"
-              element={
-                <Prop13Analysis
-                  searchParams={searchParams}
-                  setSearchParams={setSearchParams}
-                  showSnackbar={showSnackbar}
+                <Route
+                  path="/bonus-truth"
+                  element={
+                    <BonusTruth
+                      searchParams={searchParams}
+                      setSearchParams={setSearchParams}
+                      showSnackbar={showSnackbar}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path="/social-security"
-              element={
-                <SocialSecurity
-                  searchParams={searchParams}
-                  setSearchParams={setSearchParams}
-                  showSnackbar={showSnackbar}
+                <Route
+                  path="/prop-13"
+                  element={
+                    <Prop13Analysis
+                      searchParams={searchParams}
+                      setSearchParams={setSearchParams}
+                      showSnackbar={showSnackbar}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path="/ipo-inclusion"
-              element={
-                <MegaCapIpoVisualizer
-                  searchParams={searchParams}
-                  setSearchParams={setSearchParams}
-                  showSnackbar={showSnackbar}
+                <Route
+                  path="/social-security"
+                  element={
+                    <SocialSecurity
+                      searchParams={searchParams}
+                      setSearchParams={setSearchParams}
+                      showSnackbar={showSnackbar}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path="/spcx-ipo"
-              element={<Navigate to="/ipo-inclusion?ticker=spcx" replace />}
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+                <Route
+                  path="/ipo-inclusion"
+                  element={
+                    <MegaCapIpoVisualizer
+                      searchParams={searchParams}
+                      setSearchParams={setSearchParams}
+                      showSnackbar={showSnackbar}
+                    />
+                  }
+                />
+                <Route
+                  path="/spcx-ipo"
+                  element={<Navigate to="/ipo-inclusion?ticker=spcx" replace />}
+                />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </ErrorBoundary>
           <Disclaimer />
         </Container>
       </Box>

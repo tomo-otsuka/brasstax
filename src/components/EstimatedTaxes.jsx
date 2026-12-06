@@ -16,14 +16,12 @@ import {
   FormControlLabel,
   Typography,
   Divider,
-  Button,
   Accordion,
   AccordionSummary,
   AccordionDetails,
   Paper,
 } from "@mui/material";
 import {
-  Share,
   ExpandMore as ExpandMoreIcon,
   Settings as SettingsIcon,
   AccountBalance as IncomeIcon,
@@ -34,6 +32,19 @@ import {
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
 import { TaxYearBadge } from "./common/TaxYearBadge";
+import { ShareButton } from "./common/ShareButton";
+import {
+  getBooleanParam,
+  getEnumParam,
+  getNumericParam,
+  updateSearchParams as applySearchParams,
+} from "../utils/urlParams";
+
+const JURISDICTION_VALUES = Object.values(JurisdictionEnum).map((j) => j.name);
+const FILING_STATUS_VALUES = Object.values(FilingStatusEnum).map((s) => s.name);
+const DEDUCTION_TYPE_VALUES = Object.values(DeductionTypeEnum).map(
+  (d) => d.name,
+);
 const SectionHeader = ({ icon, title }) => (
   <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1, px: 0.5 }}>
     {React.cloneElement(icon, { sx: { fontSize: 18, color: "primary.main" } })}
@@ -100,11 +111,6 @@ const ResultRow = ({
   </Box>
 );
 
-const getNumericParam = (searchParams, paramName, defaultValue) => {
-  const param = searchParams.get(paramName);
-  return param !== null && param !== "" ? Number(param) : defaultValue;
-};
-
 export const EstimatedTaxes = ({
   searchParams,
   setSearchParams,
@@ -117,16 +123,31 @@ export const EstimatedTaxes = ({
   });
 
   const [jurisdiction, setJurisdiction] = useState(
-    searchParams.get("jurisdiction") || JurisdictionEnum.FEDERAL.name,
+    getEnumParam(
+      searchParams,
+      "jurisdiction",
+      JURISDICTION_VALUES,
+      JurisdictionEnum.FEDERAL.name,
+    ),
   );
   const [filingStatus, setFilingStatus] = useState(
-    searchParams.get("filingStatus") || FilingStatusEnum.SINGLE.name,
+    getEnumParam(
+      searchParams,
+      "filingStatus",
+      FILING_STATUS_VALUES,
+      FilingStatusEnum.SINGLE.name,
+    ),
   );
   const [timePeriod, setTimePeriod] = useState(
-    getNumericParam(searchParams, "timePeriod", TimePeriodEnum.FIRST.name),
+    Math.floor(
+      getNumericParam(searchParams, "timePeriod", TimePeriodEnum.FIRST.name, {
+        min: 0,
+        max: 3,
+      }),
+    ),
   );
   const [ordinaryIncome, setOrdinaryIncome] = useState(
-    getNumericParam(searchParams, "ordinaryIncome", 0),
+    getNumericParam(searchParams, "ordinaryIncome", 0, { min: 0 }),
   );
   const [shortTermCapitalGains, setShortTermCapitalGains] = useState(
     getNumericParam(searchParams, "shortTermCapitalGains", 0),
@@ -135,32 +156,35 @@ export const EstimatedTaxes = ({
     getNumericParam(searchParams, "longTermCapitalGains", 0),
   );
   const [deductionType, setDeductionType] = useState(
-    searchParams.get("deductionType") || DeductionTypeEnum.STANDARD.name,
+    getEnumParam(
+      searchParams,
+      "deductionType",
+      DEDUCTION_TYPE_VALUES,
+      DeductionTypeEnum.STANDARD.name,
+    ),
   );
   const [itemizedDeductions, setItemizedDeductions] = useState(
-    getNumericParam(searchParams, "itemizedDeductions", 0),
+    getNumericParam(searchParams, "itemizedDeductions", 0, { min: 0 }),
   );
   const [taxCreditsAnnual, setTaxCreditsAnnual] = useState(
-    getNumericParam(searchParams, "taxCreditsAnnual", 0),
+    getNumericParam(searchParams, "taxCreditsAnnual", 0, { min: 0 }),
   );
   const [includePriorYearCalculation, setIncludePriorYearCalculation] =
     useState(
-      searchParams.get("includePriorYearCalculation") === "true" || false,
+      getBooleanParam(searchParams, "includePriorYearCalculation", false),
     );
   const [priorYearAgi, setPriorYearAgi] = useState(
-    getNumericParam(searchParams, "priorYearAgi", 0),
+    getNumericParam(searchParams, "priorYearAgi", 0, { min: 0 }),
   );
   const [priorYearTax, setPriorYearTax] = useState(
-    getNumericParam(searchParams, "priorYearTax", 0),
+    getNumericParam(searchParams, "priorYearTax", 0, { min: 0 }),
   );
   const [withholding, setWithholding] = useState(
-    getNumericParam(searchParams, "withholding", 0),
+    getNumericParam(searchParams, "withholding", 0, { min: 0 }),
   );
 
   const updateSearchParams = (key, value) => {
-    const newSearchParams = new URLSearchParams(searchParams);
-    newSearchParams.set(key, value);
-    setSearchParams(newSearchParams);
+    applySearchParams(searchParams, setSearchParams, { [key]: value });
   };
 
   const obligationBasedOnPriorYear = useMemo(() => {
@@ -289,16 +313,7 @@ export const EstimatedTaxes = ({
           </Box>
         </Grid>
         <Grid>
-          <Button
-            variant="contained"
-            startIcon={<Share />}
-            onClick={() => {
-              navigator.clipboard.writeText(window.location.href);
-              showSnackbar();
-            }}
-          >
-            Share
-          </Button>
+          <ShareButton onCopy={showSnackbar} variant="contained" />
         </Grid>
       </Grid>
       <Accordion sx={{ mb: 2 }}>
