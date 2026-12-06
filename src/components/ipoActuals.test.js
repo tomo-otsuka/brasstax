@@ -1,52 +1,70 @@
 import {
-  SPCX_ACTUALS,
   getActualClose,
   getLatestActual,
   computeLedgerEntry,
   buildLots,
   aggregateLots,
-} from "./spcxActuals";
+} from "./ipoActuals";
+import {
+  IPO_CONFIGS,
+  INDEX_BENCHMARKS,
+  generateTradingDates,
+  indexFloatPercentForDate,
+} from "./ipoConfigs";
 
-describe("spcxActuals data module", () => {
-  test("SPCX_ACTUALS has a non-empty closes map with the expected shape", () => {
-    expect(SPCX_ACTUALS.ipoPrice).toBe(135);
-    expect(typeof SPCX_ACTUALS.asOf).toBe("string");
-    expect(Object.keys(SPCX_ACTUALS.closes).length).toBeGreaterThan(0);
+describe("IPO_CONFIGS actuals datasets", () => {
+  test("SPCX has 122 closes through Dec 4, 2026 and ipoPrice 135", () => {
+    const { actuals } = IPO_CONFIGS.spcx;
+    expect(actuals.ipoPrice).toBe(135);
+    expect(actuals.asOf).toBe("2026-12-04");
+    expect(Object.keys(actuals.closes)).toHaveLength(122);
+    expect(getLatestActual(actuals.closes)).toEqual({
+      date: "2026-12-04",
+      close: 132.01,
+    });
+  });
+
+  test("ANT has 11 closes through Dec 4, 2026, skips Thanksgiving, and ipoPrice 83", () => {
+    const { actuals } = IPO_CONFIGS.ant;
+    expect(actuals.ipoPrice).toBe(83);
+    expect(actuals.asOf).toBe("2026-12-04");
+    expect(Object.keys(actuals.closes)).toHaveLength(11);
+    expect(getActualClose("2026-11-26", actuals.closes)).toBeNull();
+    expect(getLatestActual(actuals.closes)).toEqual({
+      date: "2026-12-04",
+      close: 126.0,
+    });
   });
 });
 
 describe("getActualClose", () => {
+  const spcxCloses = IPO_CONFIGS.spcx.actuals.closes;
+
   test("returns the recorded close for a known date", () => {
-    expect(getActualClose("2026-06-18")).toBe(185.0);
-    expect(getActualClose("2026-07-06")).toBe(160.42);
+    expect(getActualClose("2026-06-18", spcxCloses)).toBe(185.0);
+    expect(getActualClose("2026-07-06", spcxCloses)).toBe(160.42);
   });
 
   test("returns null for a date with no recorded close", () => {
-    expect(getActualClose("2026-06-19")).toBeNull(); // Juneteenth holiday
-    expect(getActualClose("2099-01-01")).toBeNull();
+    expect(getActualClose("2026-06-19", spcxCloses)).toBeNull(); // Juneteenth holiday
+    expect(getActualClose("2099-01-01", spcxCloses)).toBeNull();
   });
 
   test("returns null for a falsy date string", () => {
-    expect(getActualClose(null)).toBeNull();
-    expect(getActualClose(undefined)).toBeNull();
-    expect(getActualClose("")).toBeNull();
+    expect(getActualClose(null, spcxCloses)).toBeNull();
+    expect(getActualClose(undefined, spcxCloses)).toBeNull();
+    expect(getActualClose("", spcxCloses)).toBeNull();
   });
 
-  // Acceptance criterion 4: with `closes` emptied, helpers must degrade
-  // gracefully rather than crash.
   test("falls back to null when a closes map is explicitly empty", () => {
     expect(getActualClose("2026-06-18", {})).toBeNull();
   });
 });
 
 describe("getLatestActual", () => {
-  test("returns the chronologically latest recorded close", () => {
-    const latest = getLatestActual();
-    expect(latest).toEqual({ date: "2026-12-03", close: 138.74 });
-  });
-
   test("returns null when the closes map is empty (no-actuals fallback)", () => {
     expect(getLatestActual({})).toBeNull();
+    expect(getLatestActual(null)).toBeNull();
   });
 
   test("picks the max date string out of an arbitrary map", () => {
@@ -63,21 +81,19 @@ describe("computeLedgerEntry", () => {
   test("computes implied shares, mark-to-market, and percent change for a gain", () => {
     const entry = computeLedgerEntry({
       buyPrice: 100,
-      capitalDeployedB: 10, // $10B deployed
+      capitalDeployedB: 10,
       latestClose: 120,
     });
     expect(entry).not.toBeNull();
-    expect(entry.impliedSharesB).toBeCloseTo(0.1); // 10 / 100
-    expect(entry.markToMarketB).toBeCloseTo(2); // 0.1 * (120 - 100)
-    expect(entry.percentChange).toBeCloseTo(20); // (120-100)/100 * 100
-    expect(entry.markToMarketB).toBeGreaterThan(0);
+    expect(entry.impliedSharesB).toBeCloseTo(0.1);
+    expect(entry.markToMarketB).toBeCloseTo(2);
+    expect(entry.percentChange).toBeCloseTo(20);
   });
 
-  test("computes a negative mark-to-market for a loss (matches real SPCX ledger direction)", () => {
-    // Mirrors the Nasdaq-100 execution: bought at the 2026-07-06 close,
-    // marked against the latest recorded close, both well below the buy price.
-    const buyPrice = getActualClose("2026-07-06");
-    const latestClose = getLatestActual().close;
+  test("computes a negative mark-to-market for a loss (SPCX QQQ lot)", () => {
+    const spcxCloses = IPO_CONFIGS.spcx.actuals.closes;
+    const buyPrice = getActualClose("2026-07-06", spcxCloses);
+    const latestClose = getLatestActual(spcxCloses).close;
     const entry = computeLedgerEntry({
       buyPrice,
       capitalDeployedB: 5,
@@ -89,7 +105,7 @@ describe("computeLedgerEntry", () => {
     expect(entry.percentChange).toBeLessThan(0);
   });
 
-  test("returns null (no-actuals fallback) when any required input is missing or invalid", () => {
+  test("returns null when any required input is missing or invalid", () => {
     expect(
       computeLedgerEntry({
         buyPrice: null,
@@ -130,8 +146,6 @@ describe("computeLedgerEntry", () => {
 });
 
 describe("buildLots", () => {
-  // Simple linear weight formula so expected capital is easy to derive:
-  // weight% = floatPct / 10 (independent of price).
   const linearWeightPct = (price, floatPct) => floatPct / 10;
   const closes = {
     "2026-06-18": 200,
@@ -149,19 +163,17 @@ describe("buildLots", () => {
       closes,
     });
     expect(lots).toHaveLength(2);
-    // Inclusion: 0 -> 0.5% of $1000B = $5B at $200
     expect(lots[0]).toEqual({
       date: "2026-06-18",
       buyPrice: 200,
       capitalDeployedB: 5,
     });
-    // Float increase: 0.5% -> 1.2%, incremental 0.7% of $1000B = $7B at $100
     expect(lots[1].date).toBe("2026-08-21");
     expect(lots[1].buyPrice).toBe(100);
     expect(lots[1].capitalDeployedB).toBeCloseTo(7);
   });
 
-  test("skips events whose date has no recorded close (future events appear later)", () => {
+  test("skips events whose date has no recorded close", () => {
     const lots = buildLots({
       events: [
         { date: "2026-06-18", floatBeforePct: null, floatAfterPct: 5 },
@@ -175,7 +187,7 @@ describe("buildLots", () => {
     expect(lots[0].date).toBe("2026-06-18");
   });
 
-  test("uses a disclosedLot override for the matching inclusion event instead of the formula", () => {
+  test("uses a disclosedLot override for the matching inclusion event", () => {
     const lots = buildLots({
       events: [
         { date: "2026-06-18", floatBeforePct: null, floatAfterPct: 5 },
@@ -187,14 +199,12 @@ describe("buildLots", () => {
       disclosedLot: { date: "2026-06-18", buyPrice: 185, sharesB: 0.02 },
     });
     expect(lots).toHaveLength(2);
-    // Disclosed lot: 0.02B shares @ $185, not the formula's $5B @ $200.
     expect(lots[0]).toEqual({
       date: "2026-06-18",
       buyPrice: 185,
       capitalDeployedB: 0.02 * 185,
       source: "disclosed",
     });
-    // Later float-change lot is untouched — still formula-derived.
     expect(lots[1].date).toBe("2026-08-21");
     expect(lots[1].source).toBeUndefined();
   });
@@ -235,8 +245,8 @@ describe("buildLots", () => {
 
 describe("aggregateLots", () => {
   const lots = [
-    { date: "2026-06-18", buyPrice: 200, capitalDeployedB: 4 }, // 0.02B shares
-    { date: "2026-08-21", buyPrice: 100, capitalDeployedB: 6 }, // 0.06B shares
+    { date: "2026-06-18", buyPrice: 200, capitalDeployedB: 4 },
+    { date: "2026-08-21", buyPrice: 100, capitalDeployedB: 6 },
   ];
 
   test("aggregates totals and share-weighted average buy price across lots", () => {
@@ -244,11 +254,9 @@ describe("aggregateLots", () => {
     expect(agg).not.toBeNull();
     expect(agg.lots).toHaveLength(2);
     expect(agg.totalDeployedB).toBeCloseTo(10);
-    // 0.08B shares for $10B -> $125 average, not the naive (200+100)/2
     expect(agg.avgBuyPrice).toBeCloseTo(125);
-    // MTM: 0.02*(150-200) + 0.06*(150-100) = -1 + 3 = +2
     expect(agg.totalMarkToMarketB).toBeCloseTo(2);
-    expect(agg.percentChange).toBeCloseTo(20); // (150-125)/125
+    expect(agg.percentChange).toBeCloseTo(20);
   });
 
   test("single-lot aggregate matches the lot's own ledger entry", () => {
@@ -258,9 +266,103 @@ describe("aggregateLots", () => {
     expect(agg.totalMarkToMarketB).toBeCloseTo(0.02 * (150 - 200));
   });
 
-  test("returns null with no lots or no latest close (no-actuals fallback)", () => {
+  test("returns null with no lots or no latest close", () => {
     expect(aggregateLots([], 150)).toBeNull();
     expect(aggregateLots(null, 150)).toBeNull();
     expect(aggregateLots(lots, null)).toBeNull();
+  });
+});
+
+describe("ipoConfigs date & float lag mechanics", () => {
+  test("generateTradingDates skips weekends and US market holidays", () => {
+    const spcxDates = generateTradingDates("2026-06-12", "2026-06-22");
+    expect(spcxDates).not.toContain("2026-06-13"); // Saturday
+    expect(spcxDates).not.toContain("2026-06-14"); // Sunday
+    expect(spcxDates).not.toContain("2026-06-19"); // Juneteenth
+    expect(spcxDates[4]).toBe("2026-06-18"); // 5th trading day
+
+    const antDates = generateTradingDates("2026-11-19", "2026-11-30");
+    expect(antDates).not.toContain("2026-11-26"); // Thanksgiving
+    expect(antDates[4]).toBe("2026-11-25"); // 5th trading day
+  });
+
+  test("indexFloatPercentForDate lags lockup unlocks until the next quarterly review", () => {
+    const spcx = IPO_CONFIGS.spcx;
+    // Aug 6 unlock does not affect index float until Sep 18 review
+    expect(indexFloatPercentForDate(spcx, "2026-08-06", false)).toBe(5.0);
+    expect(indexFloatPercentForDate(spcx, "2026-09-17", false)).toBe(5.0);
+    expect(indexFloatPercentForDate(spcx, "2026-09-18", false)).toBe(25.8);
+
+    const ant = IPO_CONFIGS.ant;
+    // Dec 15 staggered unlock misses the Dec 18 reconstitution and lands on Mar 19, 2027
+    expect(indexFloatPercentForDate(ant, "2026-12-15", false)).toBe(14.6);
+    expect(indexFloatPercentForDate(ant, "2027-03-18", false)).toBe(14.6);
+    expect(indexFloatPercentForDate(ant, "2027-03-19", false)).toBe(31.3);
+  });
+
+  test("ANT VTI lot books on 2026-11-25 at $82.79 with positive MTM while VT/QQQ wait for Dec 18", () => {
+    const ant = IPO_CONFIGS.ant;
+    const vtiBench = INDEX_BENCHMARKS.find((b) => b.id === "vti");
+    const vtBench = INDEX_BENCHMARKS.find((b) => b.id === "vt");
+    const qqqBench = INDEX_BENCHMARKS.find((b) => b.id === "qqq");
+    const latest = getLatestActual(ant.actuals.closes);
+
+    const vtiWeightPct = (p, floatPct) => {
+      const floatCapB = p * ant.listedSharesB * (floatPct / 100);
+      return (floatCapB / (vtiBench.marketCapB + floatCapB)) * 100;
+    };
+
+    const vtiAgg = aggregateLots(
+      buildLots({
+        events: [
+          {
+            date: ant.inclusions.vti.executionDate,
+            floatBeforePct: null,
+            floatAfterPct: indexFloatPercentForDate(
+              ant,
+              ant.inclusions.vti.executionDate,
+              false,
+            ),
+          },
+        ],
+        aumB: vtiBench.aumB,
+        weightPct: vtiWeightPct,
+        closes: ant.actuals.closes,
+      }),
+      latest.close,
+    );
+
+    expect(vtiAgg).not.toBeNull();
+    expect(vtiAgg.lots).toHaveLength(1);
+    expect(vtiAgg.lots[0].buyPrice).toBe(82.79);
+    expect(vtiAgg.totalMarkToMarketB).toBeGreaterThan(0);
+
+    // VT and QQQ execute at Dec 18 close (future), so no lots exist yet
+    const vtLots = buildLots({
+      events: [
+        {
+          date: ant.inclusions.vt.executionDate,
+          floatBeforePct: null,
+          floatAfterPct: 14.6,
+        },
+      ],
+      aumB: vtBench.aumB,
+      weightPct: vtiWeightPct,
+      closes: ant.actuals.closes,
+    });
+    const qqqLots = buildLots({
+      events: [
+        {
+          date: ant.inclusions.qqq.executionDate,
+          floatBeforePct: null,
+          floatAfterPct: 14.6,
+        },
+      ],
+      aumB: qqqBench.aumB,
+      weightPct: vtiWeightPct,
+      closes: ant.actuals.closes,
+    });
+    expect(vtLots).toHaveLength(0);
+    expect(qqqLots).toHaveLength(0);
   });
 });

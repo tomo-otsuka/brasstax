@@ -118,14 +118,14 @@ const tools = [
     color: "#14b8a6", // Teal
   },
   {
-    title: "SPCX IPO",
+    title: "Mega-Cap IPOs",
     description:
-      "Model index inclusion timelines, float dynamics, and forced buying pressure for extremely high market cap IPOs.",
-    path: "/spcx-ipo",
-    buttonText: "Model SPCX",
+      "Model index inclusion timelines, float dynamics, and forced buying pressure for trillion-dollar IPOs like SpaceX (SPCX) and Anthropic (ANT).",
+    path: "/ipo-inclusion",
+    buttonText: "Model IPOs",
     delay: "0.9s",
     icon: <RocketLaunch />,
-    color: "#2dd4bf", // Teal to match SPCX theme
+    color: "#2dd4bf", // Teal to match Mega-Cap IPOs theme
   },
 ];
 
@@ -133,7 +133,7 @@ export const LandingPage = () => {
   usePageMeta({
     title: "Personal Finance & Tax Tools",
     description:
-      "Brass Tax provides free tools to calculate estimated taxes, explore marginal rates, analyze Prop 13, and model SPCX IPO index inclusions.",
+      "Brass Tax provides free tools to calculate estimated taxes, explore marginal rates, analyze Prop 13, and model mega-cap IPO index inclusions.",
   });
 
   return (

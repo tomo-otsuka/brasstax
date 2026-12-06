@@ -5,6 +5,7 @@ import {
   Routes,
   Route,
   Link,
+  Navigate,
   useLocation,
   useNavigate,
   useSearchParams,
@@ -18,7 +19,7 @@ import { LandingPage } from "./components/LandingPage.jsx";
 import { BonusTruth } from "./components/BonusTruth.jsx";
 import { Prop13Analysis } from "./components/Prop13Analysis.jsx";
 import { SocialSecurity } from "./components/SocialSecurity.jsx";
-import { SpcxIpoVisualizer } from "./components/SpcxIpoVisualizer.jsx";
+import { MegaCapIpoVisualizer } from "./components/MegaCapIpoVisualizer.jsx";
 import { Disclaimer } from "./components/common/Disclaimer.jsx";
 import { ReactComponent as Logo } from "./brasstax-logo.svg";
 import {
@@ -84,8 +85,8 @@ const navItems = [
     icon: <Security />,
   },
   {
-    label: "SPCX IPO",
-    path: "/spcx-ipo",
+    label: "Mega-Cap IPOs",
+    path: "/ipo-inclusion",
     icon: <RocketLaunch />,
   },
 ];
@@ -218,10 +219,10 @@ function App() {
       </AppBar>
       <Box sx={{ pt: 2, pb: 8, minHeight: "100vh" }}>
         <Container
-          maxWidth={location.pathname === "/spcx-ipo" ? "xl" : "lg"}
+          maxWidth={location.pathname === "/ipo-inclusion" ? "xl" : "lg"}
           sx={{
             px:
-              location.pathname === "/spcx-ipo"
+              location.pathname === "/ipo-inclusion"
                 ? { xs: 2, md: 4, lg: 6 }
                 : undefined,
           }}
@@ -308,7 +309,20 @@ function App() {
                 />
               }
             />
-            <Route path="/spcx-ipo" element={<SpcxIpoVisualizer />} />
+            <Route
+              path="/ipo-inclusion"
+              element={
+                <MegaCapIpoVisualizer
+                  searchParams={searchParams}
+                  setSearchParams={setSearchParams}
+                  showSnackbar={showSnackbar}
+                />
+              }
+            />
+            <Route
+              path="/spcx-ipo"
+              element={<Navigate to="/ipo-inclusion?ticker=spcx" replace />}
+            />
           </Routes>
           <Disclaimer />
         </Container>
