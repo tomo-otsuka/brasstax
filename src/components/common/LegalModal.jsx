@@ -23,9 +23,10 @@ export const LegalModal = ({ open, onClose, type }) => {
       slotProps={{
         paper: {
           sx: {
-            bgcolor: "#1e1e1e", // Force solid dark background
+            bgcolor: "#181b21",
             backgroundImage: "none",
             border: "1px solid rgba(255, 255, 255, 0.1)",
+            borderRadius: 3,
           },
         },
       }}

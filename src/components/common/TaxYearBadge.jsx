@@ -13,12 +13,15 @@ export const TaxYearBadge = ({ year = String(TAX_YEAR) }) => {
         size="small"
         variant="outlined"
         color="primary"
-        icon={<InfoOutlined sx={{ fontSize: "16px !important" }} />}
+        icon={<InfoOutlined sx={{ fontSize: "15px !important" }} />}
         sx={{
-          fontWeight: 700,
+          fontFamily: "'JetBrains Mono', monospace",
+          fontWeight: 600,
           borderRadius: 1,
           height: 24,
-          "& .MuiChip-label": { px: 1, fontSize: "0.75rem" },
+          bgcolor: "rgba(212, 175, 87, 0.1)",
+          borderColor: "rgba(212, 175, 87, 0.35)",
+          "& .MuiChip-label": { px: 1, fontSize: "0.72rem" },
         }}
       />
     </Tooltip>

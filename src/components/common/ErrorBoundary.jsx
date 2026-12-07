@@ -44,7 +44,14 @@ export class ErrorBoundary extends React.Component {
     if (this.state.hasError) {
       return (
         <Box sx={{ py: 6, px: 2, maxWidth: 560, mx: "auto" }}>
-          <Card variant="outlined">
+          <Card
+            variant="outlined"
+            sx={{
+              borderColor: "rgba(248, 113, 113, 0.3)",
+              background:
+                "radial-gradient(ellipse 80% 40% at 50% 0%, rgba(248, 113, 113, 0.08), transparent 70%), #121418",
+            }}
+          >
             <CardContent sx={{ textAlign: "center", p: 4 }}>
               <ErrorOutline sx={{ fontSize: 48, color: "error.main", mb: 2 }} />
               <Typography variant="h5" gutterBottom sx={{ fontWeight: 700 }}>

@@ -173,14 +173,17 @@ function App() {
 
   return (
     <>
-      <AppBar position="static">
+      <AppBar position="sticky">
         <Box
           sx={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
+            width: "100%",
+            maxWidth: "xl",
+            mx: "auto",
             minHeight: 64,
-            px: 2,
+            px: { xs: 2, md: 3 },
             gap: 2,
           }}
         >
@@ -203,6 +206,14 @@ function App() {
                 aria-expanded={Boolean(anchorEl)}
                 edge="end"
                 onClick={handleMenuOpen}
+                sx={{
+                  borderRadius: 2,
+                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  "&:hover": {
+                    borderColor: "rgba(212, 175, 87, 0.45)",
+                    bgcolor: "rgba(212, 175, 87, 0.08)",
+                  },
+                }}
               >
                 <MenuIcon />
               </IconButton>
@@ -216,9 +227,32 @@ function App() {
                     key={item.path}
                     onClick={() => handleMenuItemClick(item.path)}
                     selected={location.pathname === item.path}
+                    sx={{
+                      gap: 1.5,
+                      py: 1.1,
+                      px: 2,
+                      mx: 0.75,
+                      borderRadius: 1.5,
+                      fontSize: "0.9rem",
+                      "& .MuiSvgIcon-root": {
+                        fontSize: 18,
+                        color:
+                          location.pathname === item.path
+                            ? "primary.main"
+                            : "text.secondary",
+                      },
+                      "&.Mui-selected": {
+                        bgcolor: "rgba(212, 175, 87, 0.12)",
+                        color: "text.primary",
+                        fontWeight: 600,
+                        "&:hover": {
+                          bgcolor: "rgba(212, 175, 87, 0.18)",
+                        },
+                      },
+                    }}
                   >
                     {item.icon}
-                    <span style={{ marginLeft: "8px" }}>{item.label}</span>
+                    <span>{item.label}</span>
                   </MenuItem>
                 ))}
               </Menu>
@@ -237,16 +271,27 @@ function App() {
                 minWidth: 0,
                 mx: "auto",
                 "& .MuiTab-root": {
-                  fontSize: "0.875rem",
+                  fontSize: "0.84rem",
                   textTransform: "none",
-                  minWidth: 110,
+                  minWidth: "auto",
+                  minHeight: 64,
+                  px: 1.75,
                   fontWeight: 500,
-                  opacity: 0.7,
+                  color: "text.secondary",
+                  "& .MuiSvgIcon-root": {
+                    fontSize: 18,
+                  },
+                  "&:hover": {
+                    color: "text.primary",
+                    bgcolor: "rgba(255, 255, 255, 0.04)",
+                  },
                 },
                 "& .Mui-selected": {
-                  color: "#fff !important",
-                  fontWeight: 700,
-                  opacity: 1,
+                  color: "#f4f4f5 !important",
+                  fontWeight: 600,
+                  "& .MuiSvgIcon-root": {
+                    color: "primary.main",
+                  },
                 },
               }}
             >
@@ -259,14 +304,15 @@ function App() {
                   to={item.path}
                   icon={item.icon}
                   iconPosition="start"
-                  sx={{ minHeight: 64 }}
                 />
               ))}
             </Tabs>
           )}
         </Box>
       </AppBar>
-      <Box sx={{ pt: 2, pb: 8, minHeight: "100vh" }}>
+      <Box
+        sx={{ pt: { xs: 3, md: 4 }, pb: 8, minHeight: "calc(100vh - 64px)" }}
+      >
         <Container
           maxWidth={location.pathname === "/ipo-inclusion" ? "xl" : "lg"}
           sx={{

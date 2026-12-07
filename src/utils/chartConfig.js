@@ -32,12 +32,12 @@ ChartJS.register(
 );
 
 export const DARK_CHART_THEME = {
-  textColor: "rgba(255, 255, 255, 0.8)",
-  tickColor: "rgba(255, 255, 255, 0.6)",
-  titleColor: "rgba(255, 255, 255, 0.9)",
-  gridColor: "rgba(255, 255, 255, 0.08)",
-  tooltipBg: "rgba(15, 15, 20, 0.92)",
-  tooltipBorder: "rgba(255, 255, 255, 0.1)",
+  textColor: "rgba(244, 244, 245, 0.85)",
+  tickColor: "rgba(161, 161, 170, 0.8)",
+  titleColor: "rgba(244, 244, 245, 0.92)",
+  gridColor: "rgba(255, 255, 255, 0.06)",
+  tooltipBg: "rgba(18, 20, 24, 0.96)",
+  tooltipBorder: "rgba(212, 175, 87, 0.25)",
 };
 
 export { ChartJS };

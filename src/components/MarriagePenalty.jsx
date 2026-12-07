@@ -249,11 +249,11 @@ export function MarriagePenalty({
         .filter((key) => key !== "Total Tax")
         .map((key, index) => {
           const colors = [
-            "rgba(99, 102, 241, 0.8)", // Indigo
-            "rgba(168, 85, 247, 0.8)", // Purple
-            "rgba(236, 72, 153, 0.8)", // Pink
-            "rgba(59, 130, 246, 0.8)", // Blue
-            "rgba(16, 185, 129, 0.8)", // Emerald
+            "rgba(96, 165, 250, 0.85)", // Steel Blue
+            "rgba(212, 175, 87, 0.85)", // Brushed Brass
+            "rgba(251, 113, 133, 0.8)", // Soft Coral
+            "rgba(79, 209, 197, 0.8)", // Slate Teal
+            "rgba(52, 211, 153, 0.8)", // Emerald
           ];
           return {
             label: key,

@@ -120,9 +120,9 @@ export const INDEX_BENCHMARKS = [
     marketCapB: 55000, // $55 Trillion
     exampleFunds: "VTI, ITOT, VTSAX, FSKAX",
     colorKey: "indigo",
-    cardBorderColor: "rgba(129, 140, 248, 0.35)",
+    cardBorderColor: "rgba(96, 165, 250, 0.35)",
     cardGradient:
-      "linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(99, 102, 241, 0.02) 100%)",
+      "linear-gradient(135deg, rgba(96, 165, 250, 0.08) 0%, rgba(96, 165, 250, 0.02) 100%)",
     weightingType: "freeFloat",
     weightingRule:
       "Free-float market cap weighted. The index weight scales dynamically with the public float percentage.",
@@ -152,9 +152,9 @@ export const INDEX_BENCHMARKS = [
     marketCapB: 25000, // $25 Trillion
     exampleFunds: "QQQ, QQQM",
     colorKey: "purple",
-    cardBorderColor: "rgba(192, 132, 252, 0.35)",
+    cardBorderColor: "rgba(212, 175, 87, 0.35)",
     cardGradient:
-      "linear-gradient(135deg, rgba(168, 85, 247, 0.08) 0%, rgba(168, 85, 247, 0.02) 100%)",
+      "linear-gradient(135deg, rgba(212, 175, 87, 0.08) 0%, rgba(212, 175, 87, 0.02) 100%)",
     weightingType: "qqq3x",
     weightingRule:
       "Subject to Nasdaq-100 float-constrained rules. The index weight is capped based on a maximum of 3x the public float market cap if the float is under 33.33%, transitioning to full market cap weighting thereafter.",

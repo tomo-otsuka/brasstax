@@ -163,14 +163,14 @@ const roiChartData = {
         const value = ctx.raw;
         if (value > 100) return "rgba(251, 191, 36, 0.8)"; // Gold
         if (value > 1.5) return "rgba(16, 185, 129, 0.8)"; // Green
-        if (value >= 1.0) return "rgba(99, 102, 241, 0.8)"; // Blue
+        if (value >= 1.0) return "rgba(212, 175, 87, 0.85)"; // Brass
         return "rgba(239, 68, 68, 0.8)"; // Red
       },
       borderColor: (ctx) => {
         const value = ctx.raw;
         if (value > 100) return "#f59e0b";
         if (value > 1.5) return "#059669";
-        if (value >= 1.0) return "#4f46e5";
+        if (value >= 1.0) return "#d4af57";
         return "#dc2626";
       },
       borderWidth: 1,
@@ -348,20 +348,20 @@ const historicalProjectionData = {
         x: parseInt(h.year.split(" ")[0]),
         y: parseInt(h.depletion.split(" ")[0]),
       })),
-      backgroundColor: "rgba(168, 85, 247, 0.2)",
-      borderColor: "rgba(168, 85, 247, 0.8)",
+      backgroundColor: "rgba(212, 175, 87, 0.16)",
+      borderColor: "rgba(212, 175, 87, 0.85)",
       borderWidth: 2,
       pointBackgroundColor: (ctx) => {
         const idx = ctx.dataIndex;
         return idx === historicalProjections.length - 1
-          ? "#6366f1"
-          : "rgba(168, 85, 247, 0.8)";
+          ? "#60a5fa"
+          : "rgba(212, 175, 87, 0.85)";
       },
       pointBorderColor: (ctx) => {
         const idx = ctx.dataIndex;
         return idx === historicalProjections.length - 1
-          ? "#6366f1"
-          : "rgba(168, 85, 247, 0.8)";
+          ? "#60a5fa"
+          : "rgba(212, 175, 87, 0.85)";
       },
       pointRadius: 4,
       pointHoverRadius: 6,
@@ -650,8 +650,8 @@ export function SocialSecurity({
         {
           label: `Claim at FRA (${fra})`,
           data: results.dataFra,
-          borderColor: "#a855f7",
-          backgroundColor: "rgba(168, 85, 247, 0.1)",
+          borderColor: "#d4af57",
+          backgroundColor: "rgba(212, 175, 87, 0.12)",
           borderWidth: 3,
           fill: true,
           tension: 0.4,
@@ -659,8 +659,8 @@ export function SocialSecurity({
         {
           label: "Claim at 70",
           data: results.data70,
-          borderColor: "#6366f1",
-          backgroundColor: "rgba(99, 102, 241, 0.1)",
+          borderColor: "#60a5fa",
+          backgroundColor: "rgba(96, 165, 250, 0.12)",
           borderWidth: 3,
           fill: true,
           tension: 0.4,
@@ -975,8 +975,8 @@ export function SocialSecurity({
                         sx={{
                           p: 1,
                           borderRadius: 1,
-                          bgcolor: "rgba(168, 85, 247, 0.1)",
-                          border: "1px solid rgba(168, 85, 247, 0.3)",
+                          bgcolor: "rgba(212, 175, 87, 0.1)",
+                          border: "1px solid rgba(212, 175, 87, 0.3)",
                         }}
                       >
                         <Typography variant="subtitle2" color="textSecondary">
@@ -996,8 +996,8 @@ export function SocialSecurity({
                         sx={{
                           p: 1,
                           borderRadius: 1,
-                          bgcolor: "rgba(99, 102, 241, 0.1)",
-                          border: "1px solid rgba(99, 102, 241, 0.3)",
+                          bgcolor: "rgba(96, 165, 250, 0.1)",
+                          border: "1px solid rgba(96, 165, 250, 0.3)",
                         }}
                       >
                         <Typography variant="subtitle2" color="textSecondary">

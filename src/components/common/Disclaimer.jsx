@@ -11,19 +11,24 @@ export const Disclaimer = () => {
     <Box
       component="footer"
       sx={{
-        mt: 8,
+        mt: 10,
         pt: 4,
-        pb: 4,
+        pb: 5,
         borderTop: "1px solid",
         borderColor: "divider",
         textAlign: "center",
       }}
     >
-      <Box sx={{ display: "flex", justifyContent: "center", gap: 3, mb: 2 }}>
+      <Box sx={{ display: "flex", justifyContent: "center", gap: 2, mb: 2 }}>
         <Button
           size="small"
           color="inherit"
-          sx={{ textTransform: "none", fontSize: "0.75rem", opacity: 0.7 }}
+          sx={{
+            textTransform: "none",
+            fontSize: "0.78rem",
+            color: "text.secondary",
+            "&:hover": { color: "primary.light" },
+          }}
           onClick={() => setModalType("terms")}
         >
           Terms of Use
@@ -31,7 +36,12 @@ export const Disclaimer = () => {
         <Button
           size="small"
           color="inherit"
-          sx={{ textTransform: "none", fontSize: "0.75rem", opacity: 0.7 }}
+          sx={{
+            textTransform: "none",
+            fontSize: "0.78rem",
+            color: "text.secondary",
+            "&:hover": { color: "primary.light" },
+          }}
           onClick={() => setModalType("privacy")}
         >
           Privacy Policy
@@ -41,7 +51,14 @@ export const Disclaimer = () => {
       <Typography
         variant="caption"
         color="text.secondary"
-        sx={{ display: "block", mb: 2, maxWidth: 600, mx: "auto", px: 2 }}
+        sx={{
+          display: "block",
+          mb: 2,
+          maxWidth: 640,
+          mx: "auto",
+          px: 2,
+          lineHeight: 1.6,
+        }}
       >
         <strong>Disclaimer:</strong> This application is for mathematical
         illustration and educational purposes only. It does not constitute
@@ -58,14 +75,16 @@ export const Disclaimer = () => {
           gap: 1,
         }}
       >
-        <ShieldOutlined sx={{ fontSize: 16, color: "text.disabled" }} />
-        <Typography variant="caption" color="text.disabled">
+        <ShieldOutlined sx={{ fontSize: 16, color: "primary.main" }} />
+        <Typography variant="caption" color="text.secondary">
           Local Processing • Zero-Knowledge Architecture •{" "}
           <Link
             href="https://github.com/tomo-otsuka/brasstax"
             color="inherit"
+            underline="hover"
             target="_blank"
             rel="noopener noreferrer"
+            sx={{ "&:hover": { color: "primary.light" } }}
           >
             View Source
           </Link>

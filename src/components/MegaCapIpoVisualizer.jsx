@@ -50,12 +50,12 @@ const CHART_COLORS = {
     bg: "rgba(45, 212, 191, 0.15)",
   },
   indigo: {
-    border: "#818cf8",
-    bg: "rgba(129, 140, 248, 0.15)",
+    border: "#60a5fa",
+    bg: "rgba(96, 165, 250, 0.15)",
   },
   purple: {
-    border: "#c084fc",
-    bg: "rgba(192, 132, 252, 0.15)",
+    border: "#d4af57",
+    bg: "rgba(212, 175, 87, 0.15)",
   },
   emerald: {
     border: "#10b981",
@@ -979,10 +979,10 @@ export const MegaCapIpoVisualizer = ({
               textAlign: "left",
               bgcolor: "rgba(255, 255, 255, 0.02)",
               "&.Mui-selected": {
-                bgcolor: "rgba(99, 102, 241, 0.16)",
-                borderColor: "rgba(129, 140, 248, 0.6) !important",
+                bgcolor: "rgba(212, 175, 87, 0.14)",
+                borderColor: "rgba(212, 175, 87, 0.55) !important",
                 "&:hover": {
-                  bgcolor: "rgba(99, 102, 241, 0.22)",
+                  bgcolor: "rgba(212, 175, 87, 0.2)",
                 },
               },
             },
@@ -1325,8 +1325,8 @@ export const MegaCapIpoVisualizer = ({
                 p: 3,
                 borderRadius: 3,
                 background:
-                  "linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(168, 85, 247, 0.1) 100%)",
-                border: "1px solid rgba(99, 102, 241, 0.25)",
+                  "linear-gradient(135deg, rgba(212, 175, 87, 0.12) 0%, rgba(79, 209, 197, 0.08) 100%)",
+                border: "1px solid rgba(212, 175, 87, 0.28)",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",

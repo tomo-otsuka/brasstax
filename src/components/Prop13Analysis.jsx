@@ -483,8 +483,8 @@ export const Prop13Analysis = ({
         {
           label: "Actual Cumulative Taxes (Prop 13)",
           data: results.timeSeriesData.actualCumulative,
-          borderColor: "#6366f1",
-          backgroundColor: "rgba(99, 102, 241, 0.1)",
+          borderColor: "#d4af57",
+          backgroundColor: "rgba(212, 175, 87, 0.12)",
           fill: true,
           tension: 0.3,
           pointRadius: 3,
@@ -896,7 +896,7 @@ export const Prop13Analysis = ({
               valueSuffix="%"
               icon={<Home />}
               label="Capped by Prop 13 (1% of assessed value)"
-              resultColor="#6366f1"
+              resultColor="#d4af57"
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6, md: 3 }}>

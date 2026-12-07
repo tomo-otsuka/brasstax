@@ -25,12 +25,24 @@ export function ResultCard({
     <Card
       component="article"
       sx={{
+        position: "relative",
+        overflow: "hidden",
         background:
-          "linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(168, 85, 247, 0.1) 100%)",
-        border: "1px solid rgba(99, 102, 241, 0.3)",
+          "radial-gradient(ellipse 80% 40% at 50% 0%, rgba(212, 175, 87, 0.08), transparent 70%), #121418",
+        border: "1px solid rgba(212, 175, 87, 0.24)",
+        "&::before": {
+          content: '""',
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          height: "2px",
+          background:
+            "linear-gradient(90deg, transparent, rgba(212, 175, 87, 0.75), transparent)",
+        },
       }}
     >
-      <CardContent>
+      <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
         <Box
           sx={{
             display: "flex",
@@ -73,7 +85,14 @@ export function ResultCard({
           variant="h3"
           component="p"
           textAlign="center"
-          sx={{ color: resultColor, fontWeight: 700, mb: 1 }}
+          sx={{
+            color: resultColor,
+            fontFamily: "'JetBrains Mono', 'Outfit', monospace",
+            fontVariantNumeric: "tabular-nums",
+            fontWeight: 700,
+            letterSpacing: "-0.02em",
+            mb: 1,
+          }}
         >
           {valuePrefix}
           {typeof value === "number"
