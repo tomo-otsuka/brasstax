@@ -62,9 +62,11 @@ export const Disclaimer = () => {
       >
         <strong>Disclaimer:</strong> This application is for mathematical
         illustration and educational purposes only. It does not constitute
-        financial, tax, or legal advice. Calculations are estimates based on
-        simplified {TAX_YEAR} tax models. Always consult with a qualified
-        professional before making financial decisions. Use at your own risk.
+        financial, tax, investment, securities, retirement, or legal advice.
+        Calculations and models (including {TAX_YEAR} tax, Social Security, Prop
+        13, and hypothetical IPO scenarios) are simplified educational
+        estimates. Always consult a qualified professional before making
+        financial decisions. Use at your own risk.
       </Typography>
 
       <Box
