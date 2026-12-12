@@ -1,4 +1,8 @@
-import { calculateTax, calculateDeduction } from "../taxFunctions";
+import {
+  calculateTax,
+  calculateDeduction,
+  getMaxCapitalLossDeduction,
+} from "../taxFunctions";
 import { FilingStatusEnum, JurisdictionEnum } from "../constants";
 
 // Annualization factors for the four estimated-tax periods (Form 2210 Sch. AI):
@@ -9,7 +13,6 @@ export const ANNUALIZATION_MULTIPLIERS = [4, 2.4, 1.5, 1];
 export const FEDERAL_CUMULATIVE_DUE = [0.25, 0.5, 0.75, 1];
 export const CALIFORNIA_CUMULATIVE_DUE = [0.3, 0.7, 0.7, 1];
 
-const MAX_CAPITAL_LOSS_DEDUCTION = 3000;
 const CURRENT_YEAR_SAFE_HARBOR = 0.9;
 
 const isMfs = (filingStatus) =>
@@ -62,7 +65,7 @@ export function calculateEstimatedTaxes({
     annualizedOrdinaryIncome +
     Math.max(
       annualizedShortTermCapitalGains + annualizedLongTermCapitalGains,
-      -MAX_CAPITAL_LOSS_DEDUCTION,
+      getMaxCapitalLossDeduction(filingStatus),
     );
 
   const taxBreakdown = calculateTax({

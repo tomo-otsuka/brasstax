@@ -31,7 +31,7 @@ const MAX_CAPITAL_LOSS_DEDUCTION_SEPARATE = 1500;
 /**
  * Maximum net capital loss deductible against ordinary income, as a negative number.
  */
-function getMaxCapitalLossDeduction(filingStatus) {
+export function getMaxCapitalLossDeduction(filingStatus) {
   return filingStatus === FilingStatusEnum.MARRIED_FILING_SEPARATELY.name
     ? -MAX_CAPITAL_LOSS_DEDUCTION_SEPARATE
     : -MAX_CAPITAL_LOSS_DEDUCTION;
