@@ -91,6 +91,15 @@ describe("calculateEstimatedTaxes", () => {
     expect(r.annualizedIncome).toBe(197000);
   });
 
+  test("caps net capital losses at $1,500 for married filing separately", () => {
+    const r = calculateEstimatedTaxes({
+      ...base,
+      filingStatus: "married-filing-separately",
+      shortTermCapitalGains: -20000,
+    });
+    expect(r.annualizedIncome).toBe(198500);
+  });
+
   test("prior-year safe harbor applies when it is lower", () => {
     const r = calculateEstimatedTaxes({
       ...base,
