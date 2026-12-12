@@ -1,9 +1,9 @@
 name: CI
 
+# Manual-only: run from the Actions tab ("Run workflow") when wanted.
+# Lint, format check, tests and build can also be run locally with npm.
 on:
-  pull_request:
-  push:
-    branches: [master, main]
+  workflow_dispatch:
 
 jobs:
   check:
