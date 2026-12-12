@@ -37,11 +37,10 @@ import {
 } from "./megaCapIpo/helpers";
 import { CHART_PLUGINS } from "./megaCapIpo/chartPlugins";
 import {
-  getActualClose,
-  getLatestActual,
-  buildLots,
-  aggregateLots,
-} from "../data/ipoActuals";
+  buildInclusionLedgers,
+  simulateIndexWeights,
+} from "./megaCapIpo/simulation";
+import { getActualClose, getLatestActual } from "../data/ipoActuals";
 import {
   IPO_CONFIGS,
   IPO_ORDER,
@@ -49,7 +48,6 @@ import {
   generateTradingDates,
   calendarDaysBetween,
   getTodayIndex,
-  indexFloatPercentForDate,
 } from "../data/ipoConfigs";
 
 // Shared chart color palette aligned with theme
@@ -317,70 +315,17 @@ export const MegaCapIpoVisualizer = ({
     return `${window.location.origin}${window.location.pathname}#/ipo-inclusion?${params.toString()}`;
   };
 
-  const chartData = useMemo(() => {
-    const floatValues = [];
-    const actualPrices = [];
-    const weightsByBenchmark = Object.fromEntries(
-      INDEX_BENCHMARKS.map((b) => [b.id, []]),
-    );
-
-    simulatedDates.forEach((dateStr, index) => {
-      const tradingDaysSinceIpo = index + 1;
-      const calendarDays = calendarDaysBetween(config.ipoDate, dateStr);
-
-      const actualClose = getActualClose(dateStr, config.actuals.closes);
-      actualPrices.push(actualClose);
-      const priceForDate = actualClose !== null ? actualClose : price;
-      const currentListedMarketCapB = priceForDate * config.listedSharesB;
-
-      const currentFloat = config.floatPercentForDay(
-        calendarDays,
-        floatToggleEnabled,
-      );
-      floatValues.push(currentFloat);
-
-      const indexFloat = indexFloatPercentForDate(
+  const chartData = useMemo(
+    () =>
+      simulateIndexWeights({
         config,
-        dateStr,
+        dates: simulatedDates,
+        price,
         floatToggleEnabled,
-      );
-      const floatCapB = currentListedMarketCapB * (indexFloat / 100);
-
-      INDEX_BENCHMARKS.forEach((benchmark) => {
-        const inclusion = config.inclusions[benchmark.id];
-        const included = inclusion.isIncluded(
-          dateStr,
-          tradingDaysSinceIpo,
-          calendarDays,
-          sp500ProfitabilityMet,
-        );
-        if (!included) {
-          weightsByBenchmark[benchmark.id].push(0);
-          return;
-        }
-        const effectiveCapB =
-          benchmark.weightingType === "qqq3x"
-            ? Math.min(currentListedMarketCapB, 3 * floatCapB)
-            : floatCapB;
-        const weight =
-          (effectiveCapB / (benchmark.marketCapB + effectiveCapB)) * 100;
-        weightsByBenchmark[benchmark.id].push(weight);
-      });
-    });
-
-    return {
-      dates: simulatedDates,
-      floatValues,
-      weightsByBenchmark,
-      actualPrices,
-    };
-  }, [
-    simulatedDates,
-    config,
-    floatToggleEnabled,
-    price,
-    sp500ProfitabilityMet,
-  ]);
+        sp500ProfitabilityMet,
+      }),
+    [simulatedDates, config, floatToggleEnabled, price, sp500ProfitabilityMet],
+  );
 
   const safeDayIndex = Math.min(
     Math.max(0, daysSinceIpo),
@@ -427,67 +372,28 @@ export const MegaCapIpoVisualizer = ({
 
   const latestActual = getLatestActual(config.actuals.closes);
   const hasActuals = latestActual !== null;
+  const latestClose = latestActual ? latestActual.close : null;
 
   // ──────── Inclusion ledger (actual-price reality check) ────────
-  const ledgersById = useMemo(() => {
-    const floatOn = (dateStr) =>
-      indexFloatPercentForDate(config, dateStr, floatToggleEnabled);
-
-    const floatChangeEvents = [];
-    for (let i = 1; i < simulatedDates.length; i++) {
-      const floatBeforePct = floatOn(simulatedDates[i - 1]);
-      const floatAfterPct = floatOn(simulatedDates[i]);
-      if (floatAfterPct !== floatBeforePct) {
-        floatChangeEvents.push({
-          date: simulatedDates[i],
-          floatBeforePct,
-          floatAfterPct,
-        });
-      }
-    }
-
-    const weightFormulaFor = (benchmark) => (p, floatPct) => {
-      const floatCapB = p * config.listedSharesB * (floatPct / 100);
-      const effectiveCapB =
-        benchmark.weightingType === "qqq3x"
-          ? Math.min(p * config.listedSharesB, 3 * floatCapB)
-          : floatCapB;
-      return (effectiveCapB / (benchmark.marketCapB + effectiveCapB)) * 100;
-    };
-
-    const result = {};
-    INDEX_BENCHMARKS.forEach((benchmark) => {
-      if (benchmark.id === "sp500" && !sp500ProfitabilityMet) {
-        result[benchmark.id] = null;
-        return;
-      }
-      const inc = config.inclusions[benchmark.id];
-      result[benchmark.id] = aggregateLots(
-        buildLots({
-          events: [
-            {
-              date: inc.executionDate,
-              floatBeforePct: null,
-              floatAfterPct: floatOn(inc.executionDate),
-            },
-            ...floatChangeEvents.filter((ev) => ev.date > inc.effectiveDate),
-          ],
-          aumB: benchmark.aumB,
-          weightPct: weightFormulaFor(benchmark),
-          closes: config.actuals.closes,
-          disclosedLot: config.disclosedLots[benchmark.id] || null,
-        }),
-        latestActual ? latestActual.close : null,
-      );
-    });
-    return result;
-  }, [
-    config,
-    floatToggleEnabled,
-    simulatedDates,
-    sp500ProfitabilityMet,
-    latestActual,
-  ]);
+  const ledgersById = useMemo(
+    () =>
+      buildInclusionLedgers({
+        config,
+        dates: simulatedDates,
+        floatToggleEnabled,
+        sp500ProfitabilityMet,
+        latestClose,
+      }),
+    // latestClose is a primitive: getLatestActual returns a new object on
+    // every render, which would otherwise rebuild the ledgers each time.
+    [
+      config,
+      floatToggleEnabled,
+      simulatedDates,
+      sp500ProfitabilityMet,
+      latestClose,
+    ],
+  );
 
   const fundLedgers = INDEX_BENCHMARKS.map((b) => ledgersById[b.id]);
   const totalMarkToMarketB = fundLedgers.reduce(
