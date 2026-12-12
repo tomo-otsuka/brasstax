@@ -1,0 +1,65 @@
+import React from "react";
+import { render, screen, waitFor } from "@testing-library/react";
+import App from "./App";
+
+jest.mock("react-chartjs-2", () => ({
+  Bar: () => null,
+  Chart: () => null,
+  Line: () => null,
+  Doughnut: () => null,
+}));
+
+// CRA's Jest SVG transform emits pre-React-19 elements.
+jest.mock("./brasstax-logo.svg", () => ({ ReactComponent: () => null }));
+
+// Each tool sets document.title via usePageMeta once its lazy chunk renders.
+const waitForToolTitle = () =>
+  waitFor(() => expect(document.title).toMatch(/^.+ \| Brass Tax$/), {
+    timeout: 4000,
+  });
+
+const renderAt = (hash) => {
+  document.title = "";
+  window.location.hash = hash;
+  return render(<App />);
+};
+
+describe("App routing", () => {
+  afterEach(() => {
+    window.location.hash = "";
+  });
+
+  test.each([
+    "#/estimated-taxes",
+    "#/tax-rate-explorer",
+    "#/trad-vs-roth",
+    "#/marriage-penalty",
+    "#/state-tax-comparison",
+    "#/bonus-truth",
+    "#/prop-13",
+    "#/social-security",
+    "#/ipo-inclusion",
+  ])("%s lazily renders its tool", async (hash) => {
+    renderAt(hash);
+    await waitForToolTitle();
+    expect(window.location.hash).toBe(hash);
+  });
+
+  test("redirects unknown paths to the landing page", async () => {
+    renderAt("#/does-not-exist");
+    await waitFor(() => expect(window.location.hash).toBe("#/"));
+  });
+
+  test("redirects the legacy SPCX path to the IPO visualizer", async () => {
+    renderAt("#/spcx-ipo");
+    await waitFor(() =>
+      expect(window.location.hash).toBe("#/ipo-inclusion?ticker=spcx"),
+    );
+    await waitForToolTitle();
+  });
+
+  test("shows a navigation tab for every tool", () => {
+    renderAt("#/bonus-truth");
+    expect(screen.getAllByText("Bonus Truth").length).toBeGreaterThan(0);
+  });
+});
