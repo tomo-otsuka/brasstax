@@ -12,6 +12,9 @@ import {
   DeductionTypeEnum,
   FilingStatusEnum,
   JurisdictionEnum,
+  FILING_STATUS_VALUES,
+  STATE_VALUES,
+  STATE_JURISDICTIONS,
 } from "../constants";
 import { calculateTax } from "../taxFunctions";
 import { usePageMeta } from "./common/usePageMeta";
@@ -43,11 +46,6 @@ import {
 import { ResultCard } from "./common/ResultCard";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
-
-const FILING_STATUS_VALUES = Object.values(FilingStatusEnum).map((s) => s.name);
-const STATE_VALUES = Object.values(JurisdictionEnum)
-  .filter((j) => j.name !== JurisdictionEnum.FEDERAL.name)
-  .map((j) => j.name);
 
 export const TaxRateExplorer = ({
   searchParams,
@@ -449,13 +447,11 @@ export const TaxRateExplorer = ({
               variant="filled"
               size="small"
             >
-              {Object.values(JurisdictionEnum)
-                .filter((j) => j.name !== JurisdictionEnum.FEDERAL.name)
-                .map((state) => (
-                  <MenuItem key={state.name} value={state.name}>
-                    {state.readable}
-                  </MenuItem>
-                ))}
+              {STATE_JURISDICTIONS.map((state) => (
+                <MenuItem key={state.name} value={state.name}>
+                  {state.readable}
+                </MenuItem>
+              ))}
             </TextField>
           </Grid>
           <Grid size={{ xs: 12, sm: 4, md: 2.3 }}>

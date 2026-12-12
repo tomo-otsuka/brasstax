@@ -10,6 +10,8 @@ import {
   DeductionTypeEnum,
   FilingStatusEnum,
   JurisdictionEnum,
+  STATE_VALUES,
+  STATE_JURISDICTIONS,
 } from "../constants";
 import { calculateTax } from "../taxFunctions";
 import { usePageMeta } from "./common/usePageMeta";
@@ -60,10 +62,6 @@ function TabPanel(props) {
     </div>
   );
 }
-
-const STATE_VALUES = Object.values(JurisdictionEnum)
-  .filter((j) => j.name !== JurisdictionEnum.FEDERAL.name)
-  .map((j) => j.name);
 
 export function MarriagePenalty({
   searchParams,
@@ -374,13 +372,11 @@ export function MarriagePenalty({
                   hiddenLabel
                   inputProps={{ "aria-label": "State Jurisdiction" }}
                 >
-                  {Object.values(JurisdictionEnum)
-                    .filter((j) => j.name !== JurisdictionEnum.FEDERAL.name)
-                    .map((state) => (
-                      <MenuItem key={state.name} value={state.name}>
-                        {state.readable}
-                      </MenuItem>
-                    ))}
+                  {STATE_JURISDICTIONS.map((state) => (
+                    <MenuItem key={state.name} value={state.name}>
+                      {state.readable}
+                    </MenuItem>
+                  ))}
                 </TextField>
               </Grid>
 

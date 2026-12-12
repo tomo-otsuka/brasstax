@@ -28,11 +28,20 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import { ShareButton } from "./common/ShareButton";
 import { usePageMeta } from "./common/usePageMeta";
 import {
+  formatMoneyShort,
+  formatMoneyLong,
+  formatDate,
+  getDefaultPriceForConfig,
+  resolveTickerId,
+  hydrateStateFromParams,
+} from "./megaCapIpo/helpers";
+import { CHART_PLUGINS } from "./megaCapIpo/chartPlugins";
+import {
   getActualClose,
   getLatestActual,
   buildLots,
   aggregateLots,
-} from "./ipoActuals";
+} from "../data/ipoActuals";
 import {
   IPO_CONFIGS,
   IPO_ORDER,
@@ -41,7 +50,7 @@ import {
   calendarDaysBetween,
   getTodayIndex,
   indexFloatPercentForDate,
-} from "./ipoConfigs";
+} from "../data/ipoConfigs";
 
 // Shared chart color palette aligned with theme
 const CHART_COLORS = {
@@ -86,180 +95,6 @@ const tooltipSlotProps = {
     },
   },
 };
-
-const formatMoneyShort = (valInB) => {
-  if (valInB === 0) return "$0M";
-  if (valInB >= 1000) return `$${(valInB / 1000).toFixed(1)}T`;
-  if (valInB >= 1) return `$${valInB.toFixed(2)}B`;
-  return `$${(valInB * 1000).toFixed(0)}M`;
-};
-
-const formatMoneyLong = (valInB) => {
-  if (valInB === 0) return "$0 Million";
-  if (valInB >= 1000) return `$${(valInB / 1000).toFixed(1)} Trillion`;
-  if (valInB >= 1) return `$${valInB.toFixed(2)} Billion`;
-  return `$${(valInB * 1000).toFixed(0)} Million`;
-};
-
-const formatDate = (dateStr) => {
-  if (!dateStr) return "";
-  const [year, month, day] = dateStr.split("-");
-  const date = new Date(year, month - 1, day);
-  return date.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-};
-
-const clampPrice = (value, { min, max }) => Math.min(max, Math.max(min, value));
-
-const getDefaultPriceForConfig = (config) => {
-  const latestActual = getLatestActual(config.actuals.closes);
-  if (latestActual) {
-    const { step } = config.priceSlider;
-    return clampPrice(
-      Math.round(latestActual.close / step) * step,
-      config.priceSlider,
-    );
-  }
-  return config.defaultPrice;
-};
-
-const resolveTickerId = (rawTicker) => {
-  const normalized = rawTicker ? rawTicker.toLowerCase() : "";
-  return IPO_CONFIGS[normalized] ? normalized : "spcx";
-};
-
-const readParamForTicker = (key, tickerId, routerParams) => {
-  const fromRouter = routerParams?.get(key);
-  if (fromRouter !== null && fromRouter !== undefined) return fromRouter;
-  if (tickerId === "spcx") {
-    return new URLSearchParams(window.location.search).get(key);
-  }
-  return null;
-};
-
-const hydrateStateFromParams = (tickerId, routerParams) => {
-  const cfg = IPO_CONFIGS[tickerId];
-  const dates = generateTradingDates(cfg.ipoDate, cfg.endDate);
-
-  const rawPrice = readParamForTicker("price", tickerId, routerParams);
-  let hydratedPrice = getDefaultPriceForConfig(cfg);
-  if (rawPrice !== null && rawPrice.trim() !== "" && !isNaN(Number(rawPrice))) {
-    hydratedPrice = clampPrice(Number(rawPrice), cfg.priceSlider);
-  }
-
-  const rawDay = readParamForTicker("day", tickerId, routerParams);
-  let hydratedDay = getTodayIndex(dates);
-  if (rawDay !== null && rawDay.trim() !== "" && !isNaN(Number(rawDay))) {
-    const parsedDay = Math.floor(Number(rawDay));
-    if (parsedDay >= 0 && parsedDay < dates.length) {
-      hydratedDay = parsedDay;
-    }
-  }
-
-  const rawToggle = readParamForTicker(
-    cfg.floatToggle.paramKey,
-    tickerId,
-    routerParams,
-  );
-  const hydratedToggle =
-    rawToggle !== null ? rawToggle === "true" : cfg.floatToggle.defaultValue;
-
-  const rawSp500 = readParamForTicker(
-    "sp500Profitable",
-    tickerId,
-    routerParams,
-  );
-  const hydratedSp500 = rawSp500 !== null ? rawSp500 === "true" : false;
-
-  return {
-    price: hydratedPrice,
-    daysSinceIpo: hydratedDay,
-    floatToggleEnabled: hydratedToggle,
-    sp500ProfitabilityMet: hydratedSp500,
-  };
-};
-
-// Module-level Chart.js plugins reading live indices from `pluginOptions`
-// so `chart.update()` always reflects the latest slider/Today state.
-const pastShadingPlugin = {
-  id: "pastShading",
-  beforeDatasetsDraw: (chart, _args, pluginOptions) => {
-    const {
-      ctx,
-      chartArea: { top, bottom, left, right },
-      scales: { x },
-    } = chart;
-    const idx = Math.min(
-      pluginOptions?.index ?? 0,
-      pluginOptions?.maxIndex ?? 0,
-    );
-    const xCoord = x.getPixelForValue(idx);
-    if (!isFinite(xCoord)) return;
-    const shadeRight = Math.max(left, Math.min(xCoord, right));
-    ctx.save();
-    ctx.fillStyle = "rgba(255, 255, 255, 0.035)";
-    ctx.fillRect(left, top, shadeRight - left, bottom - top);
-    ctx.restore();
-  },
-};
-
-const todayLinePlugin = {
-  id: "todayLine",
-  afterDraw: (chart, _args, pluginOptions) => {
-    const idx = pluginOptions?.index;
-    if (idx === undefined || idx === null) return;
-    const {
-      ctx,
-      chartArea: { top, bottom },
-      scales: { x },
-    } = chart;
-    const xCoord = x.getPixelForValue(idx);
-    if (!isFinite(xCoord) || xCoord < x.left || xCoord > x.right) return;
-    ctx.save();
-    ctx.beginPath();
-    ctx.strokeStyle = "rgba(248, 250, 252, 0.55)";
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([]);
-    ctx.moveTo(xCoord, top);
-    ctx.lineTo(xCoord, bottom);
-    ctx.stroke();
-    ctx.fillStyle = "rgba(248, 250, 252, 0.8)";
-    ctx.font = "11px sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText("Today", xCoord + 6, top + 12);
-    ctx.restore();
-  },
-};
-
-const verticalLinePlugin = {
-  id: "verticalLine",
-  afterDraw: (chart, _args, pluginOptions) => {
-    const idx = pluginOptions?.index;
-    if (idx === undefined || idx === null) return;
-    const {
-      ctx,
-      chartArea: { top, bottom },
-      scales: { x },
-    } = chart;
-    const xCoord = x.getPixelForValue(idx);
-    if (isFinite(xCoord) && xCoord >= x.left && xCoord <= x.right) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([5, 5]);
-      ctx.moveTo(xCoord, top);
-      ctx.lineTo(xCoord, bottom);
-      ctx.stroke();
-      ctx.restore();
-    }
-  },
-};
-
-const CHART_PLUGINS = [pastShadingPlugin, todayLinePlugin, verticalLinePlugin];
 
 const eventColor = (type) => {
   if (type === "upward") return "#34d399";

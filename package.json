@@ -22,8 +22,10 @@
     "start": "react-scripts start",
     "build": "cross-env BUILD_PATH=docs react-scripts build",
     "test": "react-scripts test --watchAll=false",
-    "lint": "eslint .",
-    "eject": "react-scripts eject"
+    "lint": "eslint . --ext .js,.jsx --max-warnings 0",
+    "eject": "react-scripts eject",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "browserslist": {
     "production": [

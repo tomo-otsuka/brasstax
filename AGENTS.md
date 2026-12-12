@@ -17,7 +17,18 @@ This file provides context to AI assistants to ensure they can effectively and s
 
 - **Run development server**: `npm start`
 - **Run tests**: `npm test`
+- **Lint (ESLint + Prettier, .js and .jsx, zero warnings)**: `npm run lint`
+- **Format**: `npm run format` (check only: `npm run format:check`)
 - **Create production build**: `npm run build` (output is directed to the `docs/` folder)
+
+CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, format check, tests and build on every PR. Keep `package-lock.json` in sync with `package.json` so `npm ci` works.
+
+## Project Layout
+
+- `src/components/`: one file per tool page, plus `common/` for shared UI and `megaCapIpo/` for the IPO visualizer's pure helpers and Chart.js plugins.
+- `src/constants/`: enums (`enums.js`), tax rates and chart colors; import from `../constants`. Derived lists such as `FILING_STATUS_VALUES` and `STATE_JURISDICTIONS` live in `enums.js`.
+- `src/data/`: static data (federal/state tax tables, presets, Social Security reference data, IPO configs and daily closes in `ipoConfigs.js` / `ipoActuals.js`).
+- `src/taxFunctions.js`: core tax engine; `src/utils/`: formatters, URL param parsing, Chart.js setup.
 
 ## Conventions & Style Guide
 

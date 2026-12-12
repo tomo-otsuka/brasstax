@@ -1,4 +1,4 @@
-import { FilingStatusEnum } from "../constants.js";
+import { FilingStatusEnum } from "../constants";
 
 export const FEDERAL_STANDARD_DEDUCTIONS = {
   [FilingStatusEnum.SINGLE.name]: 16100,

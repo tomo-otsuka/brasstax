@@ -20,7 +20,11 @@ import {
   getNumericParam,
   updateSearchParams as applySearchParams,
 } from "../utils/urlParams";
-import { FilingStatusEnum, JurisdictionEnum } from "../constants";
+import {
+  FilingStatusEnum,
+  JurisdictionEnum,
+  FILING_STATUS_VALUES,
+} from "../constants";
 import { calculateTax } from "../taxFunctions";
 import { usePageMeta } from "./common/usePageMeta";
 import { InputSection } from "./common/InputSection";
@@ -28,8 +32,6 @@ import { ResultCard } from "./common/ResultCard";
 import { CHART_COLORS } from "../constants/colors";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
-
-const FILING_STATUS_VALUES = Object.values(FilingStatusEnum).map((s) => s.name);
 
 export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
   usePageMeta({

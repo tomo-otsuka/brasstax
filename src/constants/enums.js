@@ -90,3 +90,18 @@ export const JurisdictionNameToEnum = Object.fromEntries(
     jurisdiction,
   ]),
 );
+
+// Derived value lists, used to validate URL params and build select options.
+export const JURISDICTION_VALUES = Object.values(JurisdictionEnum).map(
+  (j) => j.name,
+);
+export const STATE_JURISDICTIONS = Object.values(JurisdictionEnum).filter(
+  (j) => j.name !== JurisdictionEnum.FEDERAL.name,
+);
+export const STATE_VALUES = STATE_JURISDICTIONS.map((j) => j.name);
+export const FILING_STATUS_VALUES = Object.values(FilingStatusEnum).map(
+  (s) => s.name,
+);
+export const DEDUCTION_TYPE_VALUES = Object.values(DeductionTypeEnum).map(
+  (d) => d.name,
+);
