@@ -16,12 +16,11 @@ import {
   getNumericParam,
   updateSearchParams as applySearchParams,
 } from "../utils/urlParams";
-import { calculateTax } from "../taxFunctions";
 import {
-  FilingStatusEnum,
-  JurisdictionEnum,
-  FILING_STATUS_VALUES,
-} from "../constants";
+  analyzeBonus,
+  SUPPLEMENTAL_THRESHOLD,
+} from "../utils/bonusWithholding";
+import { FilingStatusEnum, FILING_STATUS_VALUES } from "../constants";
 import { usePageMeta } from "./common/usePageMeta";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
@@ -56,47 +55,10 @@ export function BonusTruth({
     applySearchParams(searchParams, setSearchParams, { [key]: value });
   };
 
-  const results = useMemo(() => {
-    const safeSalary = Math.max(0, annualSalary);
-    const safeBonus = Math.max(0, bonusAmount);
-
-    // 1. Calculate Federal Income Tax on Salary ONLY (FICA is withheld separately on payroll)
-    const taxOnSalaryResult = calculateTax({
-      jurisdiction: JurisdictionEnum.FEDERAL.name,
-      filingStatus,
-      ordinaryIncome: safeSalary,
-    });
-    const taxOnSalary = taxOnSalaryResult["Federal Income Tax"];
-
-    // 2. Calculate Federal Income Tax on Salary + Bonus
-    const totalIncome = safeSalary + safeBonus;
-    const taxOnTotalResult = calculateTax({
-      jurisdiction: JurisdictionEnum.FEDERAL.name,
-      filingStatus,
-      ordinaryIncome: totalIncome,
-    });
-    const taxOnTotal = taxOnTotalResult["Federal Income Tax"];
-
-    // 3. Marginal Income Tax on Bonus and Supplemental Withholding
-    const actualTaxOnBonus = taxOnTotal - taxOnSalary;
-
-    // IRS Supplemental Withholding: 22% for first $1M, 37% for anything over
-    const withheldOnBonus =
-      safeBonus <= 1000000
-        ? safeBonus * 0.22
-        : 1000000 * 0.22 + (safeBonus - 1000000) * 0.37;
-
-    const marginalRate =
-      safeBonus > 0 ? (actualTaxOnBonus / safeBonus) * 100 : 0;
-    const difference = withheldOnBonus - actualTaxOnBonus;
-
-    return {
-      actualTaxOnBonus,
-      withheldOnBonus,
-      marginalRate,
-      difference,
-    };
-  }, [annualSalary, bonusAmount, filingStatus]);
+  const results = useMemo(
+    () => analyzeBonus({ annualSalary, bonusAmount, filingStatus }),
+    [annualSalary, bonusAmount, filingStatus],
+  );
 
   const isExact = Math.abs(results.difference) < 0.01;
   const isRefund = !isExact && results.difference > 0;
@@ -108,7 +70,7 @@ export function BonusTruth({
       datasets: [
         {
           label:
-            bonusAmount > 1000000
+            bonusAmount > SUPPLEMENTAL_THRESHOLD
               ? "Withheld (22% / 37% Supplemental)"
               : "Withheld (22% Flat Rate)",
           data: [results.withheldOnBonus],
@@ -437,13 +399,18 @@ export function BonusTruth({
                       FEDERAL WITHHOLDING (PREPAYMENT)
                     </Typography>
                     <Typography variant="h6">
-                      {bonusAmount > 1000000 ? "22% / 37% Flat" : "22% Flat"}
+                      {bonusAmount > SUPPLEMENTAL_THRESHOLD
+                        ? "22% / 37% Flat"
+                        : "22% Flat"}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      {bonusAmount > 1000000 ? (
+                      {bonusAmount > SUPPLEMENTAL_THRESHOLD ? (
                         <>
                           $1M at 22% + $
-                          {(bonusAmount - 1000000).toLocaleString()} at 37%
+                          {(
+                            bonusAmount - SUPPLEMENTAL_THRESHOLD
+                          ).toLocaleString()}{" "}
+                          at 37%
                         </>
                       ) : (
                         `22% of $${bonusAmount.toLocaleString()}`

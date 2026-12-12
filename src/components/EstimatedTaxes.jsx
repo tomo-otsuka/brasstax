@@ -8,7 +8,7 @@ import {
   FILING_STATUS_VALUES,
   DEDUCTION_TYPE_VALUES,
 } from "../constants";
-import { calculateTax, calculateDeduction } from "../taxFunctions";
+import { calculateEstimatedTaxes } from "../utils/estimatedTaxes";
 import { usePageMeta } from "./common/usePageMeta";
 import {
   Box,
@@ -185,119 +185,51 @@ export const EstimatedTaxes = ({
     applySearchParams(searchParams, setSearchParams, { [key]: value });
   };
 
-  const obligationBasedOnPriorYear = useMemo(() => {
-    const threshold =
-      filingStatus !== FilingStatusEnum.MARRIED_FILING_SEPARATELY.name
-        ? 150000
-        : 75000;
-    const multiplier = priorYearAgi <= threshold ? 1 : 1.1;
-    return priorYearTax * multiplier;
-  }, [priorYearAgi, priorYearTax, filingStatus]);
-
-  const annualizedIncome = useMemo(() => {
-    const multiplier = [4, 2.4, 1.5, 1][timePeriod];
-    const annualizedOrdinaryIncome = multiplier * ordinaryIncome;
-    const annualizedShortTermCapitalGains = multiplier * shortTermCapitalGains;
-    const annualizedLongTermCapitalGains = multiplier * longTermCapitalGains;
-
-    return (
-      annualizedOrdinaryIncome +
-      Math.max(
-        annualizedShortTermCapitalGains + annualizedLongTermCapitalGains,
-        -3000,
-      )
-    );
-  }, [ordinaryIncome, shortTermCapitalGains, longTermCapitalGains, timePeriod]);
-
-  const taxBreakdown = useMemo(() => {
-    const multiplier = [4, 2.4, 1.5, 1][timePeriod];
-    const annualizedOrdinaryIncome = multiplier * ordinaryIncome;
-    const annualizedShortTermCapitalGains = multiplier * shortTermCapitalGains;
-    const annualizedLongTermCapitalGains = multiplier * longTermCapitalGains;
-    const annualizedItemizedDeductions = multiplier * itemizedDeductions;
-
-    return calculateTax({
-      jurisdiction,
-      filingStatus,
-      ordinaryIncome: annualizedOrdinaryIncome,
-      shortTermCapitalGains: annualizedShortTermCapitalGains,
-      longTermCapitalGains: annualizedLongTermCapitalGains,
-      deductionType,
-      itemizedDeduction: annualizedItemizedDeductions,
-      taxCredits: taxCreditsAnnual,
-    });
-  }, [
-    jurisdiction,
-    filingStatus,
-    ordinaryIncome,
-    shortTermCapitalGains,
-    longTermCapitalGains,
-    deductionType,
-    itemizedDeductions,
-    taxCreditsAnnual,
-    timePeriod,
-  ]);
-
-  const deduction = useMemo(() => {
-    const multiplier = [4, 2.4, 1.5, 1][timePeriod];
-    const annualizedItemizedDeductions = multiplier * itemizedDeductions;
-    return calculateDeduction({
-      jurisdiction,
-      filingStatus,
-      deductionType,
-      itemizedDeduction: annualizedItemizedDeductions,
-    });
-  }, [
-    jurisdiction,
-    filingStatus,
-    deductionType,
-    itemizedDeductions,
-    timePeriod,
-  ]);
-
-  const obligationBasedOnAnnualizedIncome = useMemo(() => {
-    return 0.9 * taxBreakdown["Total Tax"];
-  }, [taxBreakdown]);
-
-  const caSafeHarborThreshold =
-    filingStatus === FilingStatusEnum.MARRIED_FILING_SEPARATELY.name
-      ? 500000
-      : 1000000;
-  const caPriorYearDisallowed =
-    jurisdiction === JurisdictionEnum.CALIFORNIA.name &&
-    annualizedIncome >= caSafeHarborThreshold;
-
-  const annualizedObligation = useMemo(() => {
-    let obligations = [obligationBasedOnAnnualizedIncome];
-    if (includePriorYearCalculation && !caPriorYearDisallowed) {
-      obligations.push(obligationBasedOnPriorYear);
-    }
-    return Math.min(...obligations);
-  }, [
+  const {
+    annualizedIncome,
+    taxBreakdown,
+    deduction,
     obligationBasedOnAnnualizedIncome,
-    includePriorYearCalculation,
-    caPriorYearDisallowed,
     obligationBasedOnPriorYear,
-  ]);
-
-  const obligationDuringTimePeriod = useMemo(() => {
-    let multipliers = [0.25, 0.5, 0.75, 1];
-    if (jurisdiction === JurisdictionEnum.CALIFORNIA.name) {
-      multipliers = [0.3, 0.7, 0.7, 1];
-    }
-    const rate = multipliers[timePeriod];
-    return annualizedObligation * rate;
-  }, [jurisdiction, timePeriod, annualizedObligation]);
-
-  const taxesOwed = useMemo(() => {
-    return obligationDuringTimePeriod - withholding;
-  }, [obligationDuringTimePeriod, withholding]);
-
-  const annualizedEffectiveTaxRate = useMemo(() => {
-    return annualizedIncome > 0
-      ? taxBreakdown["Total Tax"] / annualizedIncome
-      : 0;
-  }, [taxBreakdown, annualizedIncome]);
+    caSafeHarborThreshold,
+    caPriorYearDisallowed,
+    annualizedObligation,
+    obligationDuringTimePeriod,
+    taxesOwed,
+    annualizedEffectiveTaxRate,
+  } = useMemo(
+    () =>
+      calculateEstimatedTaxes({
+        jurisdiction,
+        filingStatus,
+        timePeriod,
+        ordinaryIncome,
+        shortTermCapitalGains,
+        longTermCapitalGains,
+        deductionType,
+        itemizedDeductions,
+        taxCreditsAnnual,
+        includePriorYearCalculation,
+        priorYearAgi,
+        priorYearTax,
+        withholding,
+      }),
+    [
+      jurisdiction,
+      filingStatus,
+      timePeriod,
+      ordinaryIncome,
+      shortTermCapitalGains,
+      longTermCapitalGains,
+      deductionType,
+      itemizedDeductions,
+      taxCreditsAnnual,
+      includePriorYearCalculation,
+      priorYearAgi,
+      priorYearTax,
+      withholding,
+    ],
+  );
 
   return (
     <Box sx={{ flexGrow: 1, padding: 2 }}>

@@ -1,10 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { STATE_TAX_DATA } from "../data/stateTaxData.js";
-import {
-  FilingStatusEnum,
-  JurisdictionNameToEnum,
-  FILING_STATUS_VALUES,
-} from "../constants";
+import { FilingStatusEnum, FILING_STATUS_VALUES } from "../constants";
 import { Bar } from "react-chartjs-2";
 import { DARK_CHART_THEME } from "../utils/chartConfig";
 import {
@@ -12,7 +7,7 @@ import {
   getNumericParam,
   updateSearchParams as applySearchParams,
 } from "../utils/urlParams";
-import { calculateTax } from "../taxFunctions";
+import { compareStateTaxes, sortStateRows } from "../utils/stateComparison";
 import { usePageMeta } from "./common/usePageMeta";
 import {
   Grid,
@@ -102,37 +97,14 @@ export function StateTaxComparison({
     });
   };
 
+  // Taxes only depend on the inputs; re-sorting doesn't recompute 50 states.
+  const rows = useMemo(
+    () => compareStateTaxes({ income, homeValue, spending, filingStatus }),
+    [income, homeValue, spending, filingStatus],
+  );
   const results = useMemo(
-    () =>
-      Object.entries(STATE_TAX_DATA)
-        .map(([stateName, taxData]) => {
-          const incomeTax = calculateTax({
-            jurisdiction: stateName,
-            filingStatus,
-            ordinaryIncome: income,
-          })["Total Tax"];
-          const propertyTax =
-            Math.max(0, homeValue) * taxData.property_tax_rate;
-          const salesTax = Math.max(0, spending) * taxData.sales_tax_rate;
-          const totalTax = incomeTax + propertyTax + salesTax;
-
-          return {
-            stateName: JurisdictionNameToEnum[stateName].readable,
-            incomeTax,
-            propertyTax,
-            salesTax,
-            totalTax,
-          };
-        })
-        .sort((a, b) => {
-          if (orderBy === "stateName") {
-            const cmp = a.stateName.localeCompare(b.stateName);
-            return order === "asc" ? cmp : -cmp;
-          }
-          const diff = a[orderBy] - b[orderBy];
-          return order === "asc" ? diff : -diff;
-        }),
-    [income, homeValue, spending, filingStatus, orderBy, order],
+    () => sortStateRows(rows, orderBy, order),
+    [rows, orderBy, order],
   );
 
   return (
