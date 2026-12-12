@@ -21,7 +21,7 @@ This file provides context to AI assistants to ensure they can effectively and s
 - **Format**: `npm run format` (check only: `npm run format:check`)
 - **Create production build**: `npm run build` (output is directed to the `docs/` folder)
 
-CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, format check, tests and build on every PR. Keep `package-lock.json` in sync with `package.json` so `npm ci` works.
+CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, format check, tests and build. It is manual-only (`workflow_dispatch`), so run `npm run lint`, `npm run format:check` and `npm test` locally before pushing. Keep `package-lock.json` in sync with `package.json` so `npm ci` works.
 
 ## Project Layout
 
