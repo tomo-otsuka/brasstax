@@ -20,12 +20,12 @@ import {
   getNumericParam,
   updateSearchParams as applySearchParams,
 } from "../utils/urlParams";
+import { FilingStatusEnum, FILING_STATUS_VALUES } from "../constants";
 import {
-  FilingStatusEnum,
-  JurisdictionEnum,
-  FILING_STATUS_VALUES,
-} from "../constants";
-import { calculateTax } from "../taxFunctions";
+  compareTradVsRoth,
+  rothValueAtYear,
+  traditionalValueAtYear,
+} from "../utils/tradVsRoth";
 import { usePageMeta } from "./common/usePageMeta";
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
@@ -75,124 +75,52 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
     applySearchParams(searchParams, setSearchParams, { [key]: value });
   };
 
-  const calculateMarginalRate = (income, status) => {
-    const delta = 100;
-    const baseTax = calculateTax({
-      jurisdiction: JurisdictionEnum.FEDERAL.name,
-      filingStatus: status,
-      ordinaryIncome: income,
-    })["Federal Income Tax"];
-
-    const incrementedTax = calculateTax({
-      jurisdiction: JurisdictionEnum.FEDERAL.name,
-      filingStatus: status,
-      ordinaryIncome: income + delta,
-    })["Federal Income Tax"];
-
-    return (incrementedTax - baseTax) / delta;
-  };
-
-  const results = useMemo(() => {
-    let currentRate, futureRateStr;
-
-    // 1. Determine Rates
-    if (taxInputMode === "rate") {
-      currentRate = Math.min(0.99, Math.max(0, customCurrentRate / 100));
-      futureRateStr = Math.min(1, Math.max(0, customFutureRate / 100));
-    } else {
-      currentRate = calculateMarginalRate(currentIncome, filingStatus);
-      futureRateStr = calculateMarginalRate(retirementIncome, filingStatus);
-    }
-    const futureRate = futureRateStr;
-
-    // 2. Determine Principal
-    // "I want to put $X into the account."
-    // We compare:
-    // A) Roth: Put $X in. Cost = $X / (1-t).
-    // B) Trad: Put $X in. Cost = $X. Savings = $X * t. Invest savings in Brokerage.
-    // This ensures both options assume the same "Gross Income Used".
-
-    const tradPrincipal = investmentAmount;
-    const rothPrincipal = investmentAmount;
-    const brokeragePrincipal = investmentAmount * currentRate;
-
-    // Traditional: Taxed at end.
-    const tradFutureGross =
-      tradPrincipal * Math.pow(1 + annualReturn / 100, yearsToGrow);
-    const tradTaxLiability = tradFutureGross * futureRate;
-    const tradNet = tradFutureGross - tradTaxLiability;
-
-    // Brokerage (Taxable) sidecar for Traditional strategy
-    let brokerageNet = 0;
-    if (brokeragePrincipal > 0) {
-      const brokerageGross =
-        brokeragePrincipal * Math.pow(1 + annualReturn / 100, yearsToGrow);
-      const gains = brokerageGross - brokeragePrincipal;
-      const taxOnGains = Math.max(0, gains * (capitalGainsRate / 100));
-      brokerageNet = brokerageGross - taxOnGains;
-    }
-
-    const tradTotalFutureNet = tradNet + brokerageNet;
-
-    // Roth: Tax free at end.
-    const rothFutureNet =
-      rothPrincipal * Math.pow(1 + annualReturn / 100, yearsToGrow);
-
-    return {
-      currentMarginalRate: currentRate,
-      futureRate,
-      tradPrincipal,
-      rothPrincipal,
-      brokeragePrincipal,
-      tradNet, // Just the 401k part
-      brokerageNet, // Just the brokerage part
-      tradTotalFutureNet, // Combined
-      grossCostTrad: tradPrincipal,
-      grossCostRoth: investmentAmount / (1 - currentRate),
-      // Update comparisons to use the Total
-      tradFutureNet: tradTotalFutureNet,
-      rothFutureNet,
-      difference: Math.abs(tradTotalFutureNet - rothFutureNet),
-      higherValueStrategy:
-        Math.abs(tradTotalFutureNet - rothFutureNet) < 1
-          ? "Equal"
-          : tradTotalFutureNet > rothFutureNet
-            ? "Traditional"
-            : "Roth",
-    };
-  }, [
-    currentIncome,
-    retirementIncome,
-    filingStatus,
-    yearsToGrow,
-    annualReturn,
-    investmentAmount,
-    taxInputMode,
-    capitalGainsRate,
-    customCurrentRate,
-    customFutureRate,
-  ]);
+  const results = useMemo(
+    () =>
+      compareTradVsRoth({
+        taxInputMode,
+        currentIncome,
+        retirementIncome,
+        filingStatus,
+        customCurrentRate,
+        customFutureRate,
+        investmentAmount,
+        annualReturn,
+        yearsToGrow,
+        capitalGainsRate,
+      }),
+    [
+      currentIncome,
+      retirementIncome,
+      filingStatus,
+      yearsToGrow,
+      annualReturn,
+      investmentAmount,
+      taxInputMode,
+      capitalGainsRate,
+      customCurrentRate,
+      customFutureRate,
+    ],
+  );
 
   const chartData = useMemo(() => {
     const safeYears = Math.min(100, Math.max(0, Math.floor(yearsToGrow)));
     const labels = Array.from({ length: safeYears + 1 }, (_, i) => i);
 
-    const tradData = labels.map((year) => {
-      const gross = investmentAmount * Math.pow(1 + annualReturn / 100, year);
-      const net401k = gross * (1 - results.futureRate);
+    const tradData = labels.map(
+      (year) =>
+        traditionalValueAtYear({
+          investmentAmount,
+          annualReturn,
+          years: year,
+          futureRate: results.futureRate,
+          brokeragePrincipal: results.brokeragePrincipal,
+          capitalGainsRate,
+        }).total,
+    );
 
-      let netBrokerage = 0;
-      if (results.brokeragePrincipal > 0) {
-        const bGross =
-          results.brokeragePrincipal * Math.pow(1 + annualReturn / 100, year);
-        const gains = bGross - results.brokeragePrincipal;
-        netBrokerage = bGross - Math.max(0, gains * (capitalGainsRate / 100));
-      }
-      return net401k + netBrokerage;
-    });
-
-    const rothData = labels.map(
-      (year) => investmentAmount * Math.pow(1 + annualReturn / 100, year),
+    const rothData = labels.map((year) =>
+      rothValueAtYear({ investmentAmount, annualReturn, years: year }),
     );
 
     return {
