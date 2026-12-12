@@ -15,26 +15,26 @@ import {
 } from "./ipoConfigs";
 
 describe("IPO_CONFIGS actuals datasets", () => {
-  test("SPCX has 122 closes through Dec 4, 2026 and ipoPrice 135", () => {
+  test("SPCX has 127 closes through Dec 11, 2026 and ipoPrice 135", () => {
     const { actuals } = IPO_CONFIGS.spcx;
     expect(actuals.ipoPrice).toBe(135);
-    expect(actuals.asOf).toBe("2026-12-04");
-    expect(Object.keys(actuals.closes)).toHaveLength(122);
+    expect(actuals.asOf).toBe("2026-12-11");
+    expect(Object.keys(actuals.closes)).toHaveLength(127);
     expect(getLatestActual(actuals.closes)).toEqual({
-      date: "2026-12-04",
-      close: 132.01,
+      date: "2026-12-11",
+      close: 144.76,
     });
   });
 
-  test("ANT has 11 closes through Dec 4, 2026, skips Thanksgiving, and ipoPrice 83", () => {
+  test("ANT has 16 closes through Dec 11, 2026, skips Thanksgiving, and ipoPrice 83", () => {
     const { actuals } = IPO_CONFIGS.ant;
     expect(actuals.ipoPrice).toBe(83);
-    expect(actuals.asOf).toBe("2026-12-04");
-    expect(Object.keys(actuals.closes)).toHaveLength(11);
+    expect(actuals.asOf).toBe("2026-12-11");
+    expect(Object.keys(actuals.closes)).toHaveLength(16);
     expect(getActualClose("2026-11-26", actuals.closes)).toBeNull();
     expect(getLatestActual(actuals.closes)).toEqual({
-      date: "2026-12-04",
-      close: 126.0,
+      date: "2026-12-11",
+      close: 121.64,
     });
   });
 });
