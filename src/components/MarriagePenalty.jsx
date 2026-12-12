@@ -7,13 +7,11 @@ import {
   updateSearchParams as applySearchParams,
 } from "../utils/urlParams";
 import {
-  DeductionTypeEnum,
-  FilingStatusEnum,
   JurisdictionEnum,
   STATE_VALUES,
   STATE_JURISDICTIONS,
 } from "../constants";
-import { calculateTax } from "../taxFunctions";
+import { calculateMarriagePenalty } from "../utils/marriagePenalty";
 import { usePageMeta } from "./common/usePageMeta";
 import {
   Grid,
@@ -110,61 +108,21 @@ export function MarriagePenalty({
     applySearchParams(searchParams, setSearchParams, { [key]: value });
   };
 
-  const tax1 = useMemo(
+  const { tax1, tax2, taxMarried, taxMFSCombined, taxDifference } = useMemo(
     () =>
-      calculateTax({
-        jurisdiction: JurisdictionEnum.FEDERAL.name,
-        filingStatus: FilingStatusEnum.SINGLE.name,
-        ordinaryIncome: ordinaryIncome1,
-        shortTermCapitalGains: shortTermCapitalGains1,
-        longTermCapitalGains: longTermCapitalGains1,
-        deductionType: DeductionTypeEnum.STANDARD.name,
-        itemizedDeduction: 0,
-        taxCredits: 0,
-        stateJurisdiction: selectedState,
-      }),
-    [
-      ordinaryIncome1,
-      shortTermCapitalGains1,
-      longTermCapitalGains1,
-      selectedState,
-    ],
-  );
-
-  const tax2 = useMemo(
-    () =>
-      calculateTax({
-        jurisdiction: JurisdictionEnum.FEDERAL.name,
-        filingStatus: FilingStatusEnum.SINGLE.name,
-        ordinaryIncome: ordinaryIncome2,
-        shortTermCapitalGains: shortTermCapitalGains2,
-        longTermCapitalGains: longTermCapitalGains2,
-        deductionType: DeductionTypeEnum.STANDARD.name,
-        itemizedDeduction: 0,
-        taxCredits: 0,
-        stateJurisdiction: selectedState,
-      }),
-    [
-      ordinaryIncome2,
-      shortTermCapitalGains2,
-      longTermCapitalGains2,
-      selectedState,
-    ],
-  );
-
-  const taxMarried = useMemo(
-    () =>
-      calculateTax({
-        jurisdiction: JurisdictionEnum.FEDERAL.name,
-        filingStatus: FilingStatusEnum.MARRIED_FILING_JOINTLY.name,
-        ordinaryIncome: { p1: ordinaryIncome1, p2: ordinaryIncome2 },
-        shortTermCapitalGains: shortTermCapitalGains1 + shortTermCapitalGains2,
-        longTermCapitalGains: longTermCapitalGains1 + longTermCapitalGains2,
-        deductionType: DeductionTypeEnum.STANDARD.name,
-        itemizedDeduction: 0,
-        taxCredits: 0,
-        stateJurisdiction: selectedState,
-      }),
+      calculateMarriagePenalty(
+        {
+          ordinaryIncome: ordinaryIncome1,
+          shortTermCapitalGains: shortTermCapitalGains1,
+          longTermCapitalGains: longTermCapitalGains1,
+        },
+        {
+          ordinaryIncome: ordinaryIncome2,
+          shortTermCapitalGains: shortTermCapitalGains2,
+          longTermCapitalGains: longTermCapitalGains2,
+        },
+        selectedState,
+      ),
     [
       ordinaryIncome1,
       shortTermCapitalGains1,
@@ -175,65 +133,6 @@ export function MarriagePenalty({
       selectedState,
     ],
   );
-
-  const taxMFS1 = useMemo(
-    () =>
-      calculateTax({
-        jurisdiction: JurisdictionEnum.FEDERAL.name,
-        filingStatus: FilingStatusEnum.MARRIED_FILING_SEPARATELY.name,
-        ordinaryIncome: ordinaryIncome1,
-        shortTermCapitalGains: shortTermCapitalGains1,
-        longTermCapitalGains: longTermCapitalGains1,
-        deductionType: DeductionTypeEnum.STANDARD.name,
-        itemizedDeduction: 0,
-        taxCredits: 0,
-        stateJurisdiction: selectedState,
-      }),
-    [
-      ordinaryIncome1,
-      shortTermCapitalGains1,
-      longTermCapitalGains1,
-      selectedState,
-    ],
-  );
-
-  const taxMFS2 = useMemo(
-    () =>
-      calculateTax({
-        jurisdiction: JurisdictionEnum.FEDERAL.name,
-        filingStatus: FilingStatusEnum.MARRIED_FILING_SEPARATELY.name,
-        ordinaryIncome: ordinaryIncome2,
-        shortTermCapitalGains: shortTermCapitalGains2,
-        longTermCapitalGains: longTermCapitalGains2,
-        deductionType: DeductionTypeEnum.STANDARD.name,
-        itemizedDeduction: 0,
-        taxCredits: 0,
-        stateJurisdiction: selectedState,
-      }),
-    [
-      ordinaryIncome2,
-      shortTermCapitalGains2,
-      longTermCapitalGains2,
-      selectedState,
-    ],
-  );
-
-  const taxMFSCombined = useMemo(() => {
-    const combined = {};
-    const keys = new Set([...Object.keys(taxMFS1), ...Object.keys(taxMFS2)]);
-    for (const key of keys) {
-      combined[key] = (taxMFS1[key] || 0) + (taxMFS2[key] || 0);
-    }
-    return combined;
-  }, [taxMFS1, taxMFS2]);
-
-  const taxDifference = useMemo(() => {
-    const difference = {};
-    for (const key in taxMarried) {
-      difference[key] = taxMarried[key] - (tax1[key] || 0) - (tax2[key] || 0);
-    }
-    return difference;
-  }, [tax1, tax2, taxMarried]);
 
   const totalDifference = taxDifference["Total Tax"];
   const resultText =
