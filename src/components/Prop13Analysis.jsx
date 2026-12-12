@@ -45,17 +45,14 @@ import { ResultCard } from "./common/ResultCard";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
 import { usePageMeta } from "./common/usePageMeta";
-
-const CA_PROPERTY_TAX_RATE = 0.01;
-const ANNUAL_ASSESSMENT_CAP = 0.02;
-const LOOP_HOLE_REVENUE_IMPACT = 269000000;
-
-// The California Board of Equalization reported the state's total net assessed property value
-// at ~$9.15 trillion for 2025-26. However, market estimates (e.g., Zillow) place the total
-// true market value of all California real estate (residential + commercial) significantly higher,
-// historically estimated to be ~1.8x the assessed value (around $16+ trillion).
-const MARKET_TO_ASSESSED_RATIO = 1.8;
-const REVENUE_NEUTRAL_RATE = CA_PROPERTY_TAX_RATE / MARKET_TO_ASSESSED_RATIO;
+import {
+  CA_PROPERTY_TAX_RATE,
+  ANNUAL_ASSESSMENT_CAP,
+  LOOP_HOLE_REVENUE_IMPACT,
+  MARKET_TO_ASSESSED_RATIO,
+  REVENUE_NEUTRAL_RATE,
+  calculateProp13Results,
+} from "../utils/prop13";
 
 const PERSONAS = {
   recentHomePurchaser: {
@@ -108,132 +105,22 @@ const PERSONAS = {
   },
 };
 
-function useProp13Results(
+const useProp13Results = (
   purchasePrice,
   purchaseYear,
   currentValue,
   loopholeClosed,
-) {
-  const yearsSincePurchase = Math.max(
-    0,
-    new Date().getFullYear() - purchaseYear,
+) =>
+  useMemo(
+    () =>
+      calculateProp13Results({
+        purchasePrice,
+        purchaseYear,
+        currentValue,
+        loopholeClosed,
+      }),
+    [purchasePrice, purchaseYear, currentValue, loopholeClosed],
   );
-
-  const assessedValue = useMemo(() => {
-    let av = purchasePrice;
-    for (let i = 0; i < yearsSincePurchase; i++) {
-      av = av * (1 + ANNUAL_ASSESSMENT_CAP);
-    }
-    // CA Prop 8 caps taxable assessed value at current fair market value
-    return currentValue > 0 ? Math.min(av, currentValue) : av;
-  }, [purchasePrice, yearsSincePurchase, currentValue]);
-
-  const annualTax = useMemo(
-    () => assessedValue * CA_PROPERTY_TAX_RATE,
-    [assessedValue],
-  );
-
-  const annualFairTax = useMemo(
-    () => currentValue * REVENUE_NEUTRAL_RATE,
-    [currentValue],
-  );
-
-  const annualSubsidy = annualFairTax - annualTax;
-
-  const totalPaid = useMemo(() => {
-    let total = 0;
-    let av = purchasePrice;
-    let mv = purchasePrice;
-    const impliedGrowthRate =
-      yearsSincePurchase > 0 && purchasePrice > 0
-        ? Math.pow(currentValue / purchasePrice, 1 / yearsSincePurchase) - 1
-        : 0;
-    for (let i = 0; i < yearsSincePurchase; i++) {
-      total += (mv > 0 ? Math.min(av, mv) : av) * CA_PROPERTY_TAX_RATE;
-      av = av * (1 + ANNUAL_ASSESSMENT_CAP);
-      mv = mv * (1 + impliedGrowthRate);
-    }
-    return total;
-  }, [purchasePrice, currentValue, yearsSincePurchase]);
-
-  const totalFairTaxPaid = useMemo(() => {
-    let total = 0;
-    let mv = purchasePrice;
-    const impliedGrowthRate =
-      yearsSincePurchase > 0 && purchasePrice > 0
-        ? Math.pow(currentValue / purchasePrice, 1 / yearsSincePurchase) - 1
-        : 0;
-    for (let i = 0; i < yearsSincePurchase; i++) {
-      total += mv * REVENUE_NEUTRAL_RATE;
-      mv = mv * (1 + impliedGrowthRate);
-    }
-    return total;
-  }, [purchasePrice, currentValue, yearsSincePurchase]);
-
-  const cumulativeSubsidy = totalFairTaxPaid - totalPaid;
-
-  const loopholeAnnualTax = useMemo(() => {
-    if (!loopholeClosed) {
-      return { annualTax, assessedValue, totalPaid };
-    }
-    const reassessedValue = currentValue;
-    const reassessedAnnualTax = reassessedValue * CA_PROPERTY_TAX_RATE;
-    return {
-      annualTax: reassessedAnnualTax,
-      assessedValue: reassessedValue,
-      totalPaid: null,
-    };
-  }, [loopholeClosed, currentValue, annualTax, assessedValue, totalPaid]);
-
-  const timeSeriesData = useMemo(() => {
-    const labels = [];
-    const actualCumulative = [];
-    const fairTaxCumulative = [];
-    const assessedValues = [];
-    const marketValues = [];
-    let av = purchasePrice;
-    let mv = purchasePrice;
-    let cumActual = 0;
-    let cumFair = 0;
-    const impliedGrowthRate =
-      yearsSincePurchase > 0 && purchasePrice > 0
-        ? Math.pow(currentValue / purchasePrice, 1 / yearsSincePurchase) - 1
-        : 0;
-
-    for (let i = 0; i <= yearsSincePurchase; i++) {
-      const cappedAv = mv > 0 ? Math.min(av, mv) : av;
-      labels.push(purchaseYear + i);
-      actualCumulative.push(cumActual);
-      fairTaxCumulative.push(cumFair);
-      assessedValues.push(cappedAv);
-      marketValues.push(mv);
-      cumActual += cappedAv * CA_PROPERTY_TAX_RATE;
-      cumFair += mv * REVENUE_NEUTRAL_RATE;
-      av = av * (1 + ANNUAL_ASSESSMENT_CAP);
-      mv = mv * (1 + impliedGrowthRate);
-    }
-    return {
-      labels,
-      actualCumulative,
-      fairTaxCumulative,
-      assessedValues,
-      marketValues,
-    };
-  }, [purchasePrice, purchaseYear, currentValue, yearsSincePurchase]);
-
-  return {
-    yearsSincePurchase,
-    assessedValue,
-    annualTax,
-    annualFairTax,
-    annualSubsidy,
-    totalPaid,
-    totalFairTaxPaid,
-    cumulativeSubsidy,
-    loopholeAnnualTax,
-    timeSeriesData,
-  };
-}
 
 const LoopholeTab = ({ loopholeClosed, handleLoopholeToggle }) => {
   const p1 = PERSONAS.recentCommercialBuyer;
