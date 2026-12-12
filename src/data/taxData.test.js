@@ -45,11 +45,10 @@ describe("federal tax data", () => {
     "%s LTCG brackets ascend and end at Infinity",
     (status) => {
       const brackets = FILING_STATUS_TO_LONG_TERM_BRACKETS[status];
-      brackets.forEach(({ bracketEnd }, i) => {
-        if (i > 0)
-          expect(bracketEnd).toBeGreaterThan(brackets[i - 1].bracketEnd);
-      });
-      expect(brackets[brackets.length - 1].bracketEnd).toBe(Infinity);
+      const ends = brackets.map(({ bracketEnd }) => bracketEnd);
+      expect(ends).toEqual([...ends].sort((a, b) => a - b));
+      expect(new Set(ends).size).toBe(ends.length);
+      expect(ends[ends.length - 1]).toBe(Infinity);
     },
   );
 });
