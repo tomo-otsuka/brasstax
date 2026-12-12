@@ -1,5 +1,4 @@
-import { calculateTax } from "../taxFunctions";
-import { JurisdictionEnum } from "../constants";
+import { calculateFederalIncomeTax as federalIncomeTax } from "../taxFunctions";
 
 // IRS supplemental wage withholding: 22% up to $1M, 37% above.
 export const SUPPLEMENTAL_RATE = 0.22;
@@ -14,13 +13,6 @@ export function supplementalWithholding(bonus) {
     (bonus - SUPPLEMENTAL_THRESHOLD) * SUPPLEMENTAL_RATE_OVER_THRESHOLD
   );
 }
-
-const federalIncomeTax = (income, filingStatus) =>
-  calculateTax({
-    jurisdiction: JurisdictionEnum.FEDERAL.name,
-    filingStatus,
-    ordinaryIncome: income,
-  })["Federal Income Tax"];
 
 /**
  * Compare the federal income tax withheld on a bonus with the tax it actually

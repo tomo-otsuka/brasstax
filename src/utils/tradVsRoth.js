@@ -1,14 +1,6 @@
-import { calculateTax } from "../taxFunctions";
-import { JurisdictionEnum } from "../constants";
+import { calculateFederalIncomeTax as federalIncomeTax } from "../taxFunctions";
 
 const MARGINAL_RATE_DELTA = 100;
-
-const federalIncomeTax = (income, filingStatus) =>
-  calculateTax({
-    jurisdiction: JurisdictionEnum.FEDERAL.name,
-    filingStatus,
-    ordinaryIncome: income,
-  })["Federal Income Tax"];
 
 /**
  * Federal marginal income tax rate at `income`, measured over the next $100.

@@ -411,3 +411,15 @@ export function calculateNetInvestmentIncomeTax(
   );
   return applicableIncome * NIIT_RATE;
 }
+
+/**
+ * Federal income tax (no FICA/NIIT) on ordinary income with the standard
+ * deduction.
+ */
+export function calculateFederalIncomeTax(ordinaryIncome, filingStatus) {
+  return calculateTax({
+    jurisdiction: JurisdictionEnum.FEDERAL.name,
+    filingStatus,
+    ordinaryIncome,
+  })["Federal Income Tax"];
+}
