@@ -9,14 +9,16 @@ import {
 import { CHART_COLORS } from "../constants/colors";
 import { SOCIAL_SECURITY_WAGE_BASE_LIMIT } from "../constants/taxRates";
 import {
-  DeductionTypeEnum,
   FilingStatusEnum,
   JurisdictionEnum,
   FILING_STATUS_VALUES,
   STATE_VALUES,
   STATE_JURISDICTIONS,
 } from "../constants";
-import { calculateTax } from "../taxFunctions";
+import {
+  marginalRateSeries,
+  taxOnFirstDollars,
+} from "../utils/taxRateExplorer";
 import { usePageMeta } from "./common/usePageMeta";
 import { TAX_CHART_PRESETS } from "../data/presetData.js";
 import { PresetList } from "./PresetList.jsx";
@@ -89,35 +91,15 @@ export const TaxRateExplorer = ({
   };
 
   const calculateTaxForChart = useCallback(
-    (income) => {
-      const jurisdiction = JurisdictionEnum.FEDERAL.name;
-      const deductionType = DeductionTypeEnum.STANDARD.name;
-
-      let adjOrdinaryIncome = Math.min(income, ordinaryIncome);
-      let adjShortTermCapitalGains = Math.max(
-        0,
-        Math.min(income - adjOrdinaryIncome, shortTermCapitalGains),
-      );
-      let adjLongTermCapitalGains = Math.max(
-        0,
-        Math.min(
-          income - adjOrdinaryIncome - adjShortTermCapitalGains,
-          longTermCapitalGains,
-        ),
-      );
-
-      return calculateTax({
-        jurisdiction,
+    (income) =>
+      taxOnFirstDollars({
+        income,
+        ordinaryIncome,
+        shortTermCapitalGains,
+        longTermCapitalGains,
         filingStatus,
-        ordinaryIncome: adjOrdinaryIncome,
-        shortTermCapitalGains: adjShortTermCapitalGains,
-        longTermCapitalGains: adjLongTermCapitalGains,
-        deductionType,
-        itemizedDeduction: 0,
-        taxCredits: 0,
-        stateJurisdiction: selectedState,
-      });
-    },
+        selectedState,
+      }),
     [
       ordinaryIncome,
       shortTermCapitalGains,
@@ -168,65 +150,37 @@ export const TaxRateExplorer = ({
   }, [searchParams]);
 
   const chartData = useMemo(() => {
-    const stepSize = Math.max(1, Math.ceil(totalIncome / 100));
-    const steps = totalIncome > 0 ? Math.ceil(totalIncome / stepSize) : 0;
-    const labels = Array.from({ length: steps + 1 }, (_, x) =>
-      Math.min(totalIncome, x * stepSize),
+    const { labels, effectiveRates, marginalRatesByTax } = marginalRateSeries(
+      totalIncome,
+      calculateTaxForChart,
     );
 
-    const effectiveTaxRateData = labels.map((x) =>
-      x === 0 ? 0 : calculateTaxForChart(x)["Total Tax"] / x,
-    );
-
-    const datasets = [];
-    let previousTaxes;
-    let previousLabel = 0;
-
-    for (let i = 0; i < labels.length; i++) {
-      const label = labels[i];
-      const delta = i === 0 ? stepSize : Math.max(1, label - previousLabel);
-      const currentTaxes = calculateTaxForChart(label);
-
-      for (const [name, value] of Object.entries(currentTaxes)) {
-        if (name === "Total Tax") continue;
-
-        let datasetIndex = datasets.findIndex(
-          (element) => element.label === name,
-        );
-        if (datasetIndex === -1) {
-          datasets.push({
-            type: "bar",
-            label: name,
-            backgroundColor: `rgba(${CHART_COLORS[name] || CHART_COLORS["State Income Tax"]}, 0.7)`,
-            borderColor: `rgba(${CHART_COLORS[name] || CHART_COLORS["State Income Tax"]}, 1)`,
-            borderWidth: 0,
-            borderRadius: 2,
-            pointRadius: 0,
-            yAxisID: "y",
-            xAxisID: "x",
-            data: [],
-            stack: "tax-layers",
-            barPercentage: 1.0,
-            categoryPercentage: 1.0,
-            order: 1,
-          });
-          datasetIndex = datasets.length - 1;
-        }
-
-        const taxAmount = value - (previousTaxes ? previousTaxes[name] : 0);
-        datasets[datasetIndex].data.push(taxAmount / delta);
-      }
-
-      previousTaxes = currentTaxes;
-      previousLabel = label;
-    }
+    const datasets = Object.entries(marginalRatesByTax).map(([name, data]) => {
+      const color = CHART_COLORS[name] || CHART_COLORS["State Income Tax"];
+      return {
+        type: "bar",
+        label: name,
+        backgroundColor: `rgba(${color}, 0.7)`,
+        borderColor: `rgba(${color}, 1)`,
+        borderWidth: 0,
+        borderRadius: 2,
+        pointRadius: 0,
+        yAxisID: "y",
+        xAxisID: "x",
+        data,
+        stack: "tax-layers",
+        barPercentage: 1.0,
+        categoryPercentage: 1.0,
+        order: 1,
+      };
+    });
 
     datasets.push({
       type: "line",
       label: "Effective Tax Rate",
       yAxisID: "y",
       xAxisID: "x",
-      data: effectiveTaxRateData,
+      data: effectiveRates,
       borderColor: "rgba(255, 255, 255, 1)",
       backgroundColor: (context) => {
         const chart = context.chart;
