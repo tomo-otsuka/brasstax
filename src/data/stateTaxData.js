@@ -1,4 +1,4 @@
-import { FilingStatusEnum, JurisdictionEnum } from "../constants.js";
+import { FilingStatusEnum, JurisdictionEnum } from "../constants";
 import { FEDERAL_STANDARD_DEDUCTIONS } from "./federalTaxData.js";
 
 /**

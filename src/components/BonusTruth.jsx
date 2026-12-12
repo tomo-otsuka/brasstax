@@ -17,12 +17,14 @@ import {
   updateSearchParams as applySearchParams,
 } from "../utils/urlParams";
 import { calculateTax } from "../taxFunctions";
-import { FilingStatusEnum, JurisdictionEnum } from "../constants";
+import {
+  FilingStatusEnum,
+  JurisdictionEnum,
+  FILING_STATUS_VALUES,
+} from "../constants";
 import { usePageMeta } from "./common/usePageMeta";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
-
-const FILING_STATUS_VALUES = Object.values(FilingStatusEnum).map((s) => s.name);
 
 export function BonusTruth({
   searchParams,

@@ -25,8 +25,7 @@ describe("StateTaxComparison Component", () => {
 
     // Colorado conforms to Federal $16,100 standard deduction -> $0 income tax
     // With homeValue=0 and spending=0, property/sales/total tax are all $0
-    const coloradoCell = screen.getByText("Colorado");
-    const coloradoRow = coloradoCell.closest("tr");
+    const coloradoRow = screen.getByRole("row", { name: /^Colorado\b/ });
     const cells = within(coloradoRow).getAllByRole("cell");
     expect(cells[0]).toHaveTextContent("$0");
     expect(cells[1]).toHaveTextContent("$0");

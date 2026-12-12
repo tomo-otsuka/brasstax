@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { STATE_TAX_DATA } from "../data/stateTaxData.js";
-import { FilingStatusEnum, JurisdictionNameToEnum } from "../constants.js";
+import {
+  FilingStatusEnum,
+  JurisdictionNameToEnum,
+  FILING_STATUS_VALUES,
+} from "../constants";
 import { Bar } from "react-chartjs-2";
 import { DARK_CHART_THEME } from "../utils/chartConfig";
 import {
@@ -40,7 +44,6 @@ import {
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
 
-const FILING_STATUS_VALUES = Object.values(FilingStatusEnum).map((s) => s.name);
 const SORTABLE_COLUMNS = new Set([
   "stateName",
   "incomeTax",

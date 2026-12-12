@@ -4,6 +4,9 @@ import {
   DeductionTypeEnum,
   JurisdictionEnum,
   TimePeriodEnum,
+  JURISDICTION_VALUES,
+  FILING_STATUS_VALUES,
+  DEDUCTION_TYPE_VALUES,
 } from "../constants";
 import { calculateTax, calculateDeduction } from "../taxFunctions";
 import { usePageMeta } from "./common/usePageMeta";
@@ -40,11 +43,6 @@ import {
   updateSearchParams as applySearchParams,
 } from "../utils/urlParams";
 
-const JURISDICTION_VALUES = Object.values(JurisdictionEnum).map((j) => j.name);
-const FILING_STATUS_VALUES = Object.values(FilingStatusEnum).map((s) => s.name);
-const DEDUCTION_TYPE_VALUES = Object.values(DeductionTypeEnum).map(
-  (d) => d.name,
-);
 const SectionHeader = ({ icon, title }) => (
   <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1, px: 0.5 }}>
     {React.cloneElement(icon, { sx: { fontSize: 18, color: "primary.main" } })}

@@ -5,13 +5,13 @@
 The SPCX page (`src/components/SpcxIpoVisualizer.jsx`, route `/spcx-ipo`) was built as a
 forward-looking simulation. The in-world clock has now passed several modeled events:
 
-| Event | Date | Status |
-|---|---|---|
-| IPO ($135 offer price) | 2026-06-12 | past |
-| Total Market / Russell inclusion (executed at Jun 18 close) | 2026-06-18 | past |
-| Nasdaq-100 inclusion (executed at Jul 6 close, effective Jul 7 pre-market) | 2026-07-07 | past |
-| First lockup expiry | 2026-08-21 | future |
-| S&P 500 inclusion | 2027-06-18 | future |
+| Event                                                                      | Date       | Status |
+| -------------------------------------------------------------------------- | ---------- | ------ |
+| IPO ($135 offer price)                                                     | 2026-06-12 | past   |
+| Total Market / Russell inclusion (executed at Jun 18 close)                | 2026-06-18 | past   |
+| Nasdaq-100 inclusion (executed at Jul 6 close, effective Jul 7 pre-market) | 2026-07-07 | past   |
+| First lockup expiry                                                        | 2026-08-21 | future |
+| S&P 500 inclusion                                                          | 2027-06-18 | future |
 
 The page still treats every date as equally hypothetical. This plan makes it "today-aware"
 and adds a reality-check layer: what did index funds pay at each inclusion, and how has the
@@ -75,7 +75,7 @@ export const SPCX_ACTUALS = {
 For each inclusion event already past, compute a purchase lot:
 
 - **Buy price** = actual close on the execution date (Total Market/Russell and Global All Cap:
-  2026-06-18; Nasdaq-100: 2026-07-06). 
+  2026-06-18; Nasdaq-100: 2026-07-06).
 - **Capital deployed** = that fund group's forced-buying dollars computed at the execution
   date using the buy price (reuse the existing weight formulas, including the QQQ 3x
   float-cap rule, with the float as of that date).
