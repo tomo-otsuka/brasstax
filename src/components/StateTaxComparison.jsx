@@ -4,10 +4,15 @@ import { Bar } from "react-chartjs-2";
 import { DARK_CHART_THEME } from "../utils/chartConfig";
 import {
   getEnumParam,
-  getNumericParam,
   updateSearchParams as applySearchParams,
 } from "../utils/urlParams";
 import { compareStateTaxes, sortStateRows } from "../utils/stateComparison";
+import {
+  useUrlState,
+  numberParam,
+  enumParam,
+  handleNumberInput,
+} from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
 import {
   Grid,
@@ -58,33 +63,35 @@ export function StateTaxComparison({
       "Compare total tax burdens across all 50 US states and D.C. including income, property, and sales taxes.",
   });
 
-  const [income, setIncome] = useState(
-    getNumericParam(searchParams, "income", 100000, { min: 0 }),
+  const url = { searchParams, setSearchParams };
+  const [income, setIncome] = useUrlState(
+    url,
+    "income",
+    numberParam(100000, { min: 0 }),
   );
-  const [homeValue, setHomeValue] = useState(
-    getNumericParam(searchParams, "homeValue", 500000, { min: 0 }),
+  const [homeValue, setHomeValue] = useUrlState(
+    url,
+    "homeValue",
+    numberParam(500000, { min: 0 }),
   );
-  const [spending, setSpending] = useState(
-    getNumericParam(searchParams, "spending", 20000, { min: 0 }),
+  const [spending, setSpending] = useUrlState(
+    url,
+    "spending",
+    numberParam(20000, { min: 0 }),
   );
-  const [filingStatus, setFilingStatus] = useState(
-    getEnumParam(
-      searchParams,
-      "filingStatus",
-      FILING_STATUS_VALUES,
-      FilingStatusEnum.SINGLE.name,
-    ),
+  const [filingStatus, setFilingStatus] = useUrlState(
+    url,
+    "filingStatus",
+    enumParam(FILING_STATUS_VALUES, FilingStatusEnum.SINGLE.name),
   );
+  // Sort order is kept in plain state: both keys are written to the URL at
+  // once in handleRequestSort.
   const [orderBy, setOrderBy] = useState(
     getEnumParam(searchParams, "orderBy", SORTABLE_COLUMNS, "totalTax"),
   );
   const [order, setOrder] = useState(
     getEnumParam(searchParams, "order", ["asc", "desc"], "desc"),
   );
-
-  const updateSearchParams = (key, value) => {
-    applySearchParams(searchParams, setSearchParams, { [key]: value });
-  };
 
   const handleRequestSort = (property) => {
     const isAsc = orderBy === property && order === "asc";
@@ -173,10 +180,7 @@ export function StateTaxComparison({
                 label="Annual Income"
                 type="number"
                 value={income}
-                onChange={(e) => {
-                  setIncome(Number(e.target.value));
-                  updateSearchParams("income", e.target.value);
-                }}
+                onChange={handleNumberInput(setIncome)}
                 fullWidth
                 inputProps={{ step: 1000 }}
               />
@@ -186,10 +190,7 @@ export function StateTaxComparison({
                 label="Home Value"
                 type="number"
                 value={homeValue}
-                onChange={(e) => {
-                  setHomeValue(Number(e.target.value));
-                  updateSearchParams("homeValue", e.target.value);
-                }}
+                onChange={handleNumberInput(setHomeValue)}
                 fullWidth
                 inputProps={{ step: 1000 }}
               />
@@ -199,10 +200,7 @@ export function StateTaxComparison({
                 label="Annual Spending (Goods)"
                 type="number"
                 value={spending}
-                onChange={(e) => {
-                  setSpending(Number(e.target.value));
-                  updateSearchParams("spending", e.target.value);
-                }}
+                onChange={handleNumberInput(setSpending)}
                 fullWidth
                 inputProps={{ step: 1000 }}
               />
@@ -212,10 +210,7 @@ export function StateTaxComparison({
                 <InputLabel>Filing Status</InputLabel>
                 <Select
                   value={filingStatus}
-                  onChange={(e) => {
-                    setFilingStatus(e.target.value);
-                    updateSearchParams("filingStatus", e.target.value);
-                  }}
+                  onChange={(e) => setFilingStatus(e.target.value)}
                   label="Filing Status"
                 >
                   {Object.values(FilingStatusEnum).map((status) => (

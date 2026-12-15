@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import {
   Box,
   Typography,
@@ -12,15 +12,16 @@ import { Bar } from "react-chartjs-2";
 import { DARK_CHART_THEME } from "../utils/chartConfig";
 import { formatCurrency } from "../utils/formatters";
 import {
-  getEnumParam,
-  getNumericParam,
-  updateSearchParams as applySearchParams,
-} from "../utils/urlParams";
-import {
   analyzeBonus,
   SUPPLEMENTAL_THRESHOLD,
 } from "../utils/bonusWithholding";
 import { FilingStatusEnum, FILING_STATUS_VALUES } from "../constants";
+import {
+  useUrlState,
+  numberParam,
+  enumParam,
+  handleNumberInput,
+} from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
@@ -36,24 +37,22 @@ export function BonusTruth({
       "Understand how your bonus is actually taxed versus withheld, and discover if you will owe more or get a refund.",
   });
 
-  const [annualSalary, setAnnualSalary] = useState(
-    getNumericParam(searchParams, "annualSalary", 75000, { min: 0 }),
+  const url = { searchParams, setSearchParams };
+  const [annualSalary, setAnnualSalary] = useUrlState(
+    url,
+    "annualSalary",
+    numberParam(75000, { min: 0 }),
   );
-  const [bonusAmount, setBonusAmount] = useState(
-    getNumericParam(searchParams, "bonusAmount", 5000, { min: 0 }),
+  const [bonusAmount, setBonusAmount] = useUrlState(
+    url,
+    "bonusAmount",
+    numberParam(5000, { min: 0 }),
   );
-  const [filingStatus, setFilingStatus] = useState(
-    getEnumParam(
-      searchParams,
-      "filingStatus",
-      FILING_STATUS_VALUES,
-      FilingStatusEnum.SINGLE.name,
-    ),
+  const [filingStatus, setFilingStatus] = useUrlState(
+    url,
+    "filingStatus",
+    enumParam(FILING_STATUS_VALUES, FilingStatusEnum.SINGLE.name),
   );
-
-  const updateSearchParams = (key, value) => {
-    applySearchParams(searchParams, setSearchParams, { [key]: value });
-  };
 
   const results = useMemo(
     () => analyzeBonus({ annualSalary, bonusAmount, filingStatus }),
@@ -196,10 +195,7 @@ export function BonusTruth({
                 label="Filing Status"
                 select
                 value={filingStatus}
-                onChange={(e) => {
-                  setFilingStatus(e.target.value);
-                  updateSearchParams("filingStatus", e.target.value);
-                }}
+                onChange={(e) => setFilingStatus(e.target.value)}
                 fullWidth
                 variant="outlined"
               >
@@ -229,17 +225,13 @@ export function BonusTruth({
                   step={1000}
                   onChange={(e, val) => {
                     setAnnualSalary(val);
-                    updateSearchParams("annualSalary", val);
                   }}
                   sx={{ color: "primary.main" }}
                 />
                 <TextField
                   type="number"
                   value={annualSalary}
-                  onChange={(e) => {
-                    setAnnualSalary(Number(e.target.value));
-                    updateSearchParams("annualSalary", e.target.value);
-                  }}
+                  onChange={handleNumberInput(setAnnualSalary)}
                   size="small"
                   fullWidth
                   inputProps={{ "aria-label": "Annual Salary" }}
@@ -266,17 +258,13 @@ export function BonusTruth({
                   step={500}
                   onChange={(e, val) => {
                     setBonusAmount(val);
-                    updateSearchParams("bonusAmount", val);
                   }}
                   sx={{ color: "secondary.main" }}
                 />
                 <TextField
                   type="number"
                   value={bonusAmount}
-                  onChange={(e) => {
-                    setBonusAmount(Number(e.target.value));
-                    updateSearchParams("bonusAmount", e.target.value);
-                  }}
+                  onChange={handleNumberInput(setBonusAmount)}
                   size="small"
                   fullWidth
                   inputProps={{ "aria-label": "Bonus Amount" }}

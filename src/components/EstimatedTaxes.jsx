@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useMemo } from "react";
 import {
   FilingStatusEnum,
   DeductionTypeEnum,
@@ -9,6 +9,14 @@ import {
   DEDUCTION_TYPE_VALUES,
 } from "../constants";
 import { calculateEstimatedTaxes } from "../utils/estimatedTaxes";
+import {
+  useUrlState,
+  numberParam,
+  integerParam,
+  enumParam,
+  booleanParam,
+  handleNumberInput,
+} from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
 import {
   Box,
@@ -36,12 +44,6 @@ import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
-import {
-  getBooleanParam,
-  getEnumParam,
-  getNumericParam,
-  updateSearchParams as applySearchParams,
-} from "../utils/urlParams";
 
 const SectionHeader = ({ icon, title }) => (
   <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1, px: 0.5 }}>
@@ -120,70 +122,69 @@ export const EstimatedTaxes = ({
       "Estimate your quarterly tax payments to the IRS using the annualized income method and check safe harbor rules.",
   });
 
-  const [jurisdiction, setJurisdiction] = useState(
-    getEnumParam(
-      searchParams,
-      "jurisdiction",
-      JURISDICTION_VALUES,
-      JurisdictionEnum.FEDERAL.name,
-    ),
+  const url = { searchParams, setSearchParams };
+  const [jurisdiction, setJurisdiction] = useUrlState(
+    url,
+    "jurisdiction",
+    enumParam(JURISDICTION_VALUES, JurisdictionEnum.FEDERAL.name),
   );
-  const [filingStatus, setFilingStatus] = useState(
-    getEnumParam(
-      searchParams,
-      "filingStatus",
-      FILING_STATUS_VALUES,
-      FilingStatusEnum.SINGLE.name,
-    ),
+  const [filingStatus, setFilingStatus] = useUrlState(
+    url,
+    "filingStatus",
+    enumParam(FILING_STATUS_VALUES, FilingStatusEnum.SINGLE.name),
   );
-  const [timePeriod, setTimePeriod] = useState(
-    Math.floor(
-      getNumericParam(searchParams, "timePeriod", TimePeriodEnum.FIRST.name, {
-        min: 0,
-        max: 3,
-      }),
-    ),
+  const [timePeriod, setTimePeriod] = useUrlState(
+    url,
+    "timePeriod",
+    integerParam(TimePeriodEnum.FIRST.name, { min: 0, max: 3 }),
   );
-  const [ordinaryIncome, setOrdinaryIncome] = useState(
-    getNumericParam(searchParams, "ordinaryIncome", 0, { min: 0 }),
+  const [ordinaryIncome, setOrdinaryIncome] = useUrlState(
+    url,
+    "ordinaryIncome",
+    numberParam(0, { min: 0 }),
   );
-  const [shortTermCapitalGains, setShortTermCapitalGains] = useState(
-    getNumericParam(searchParams, "shortTermCapitalGains", 0),
+  const [shortTermCapitalGains, setShortTermCapitalGains] = useUrlState(
+    url,
+    "shortTermCapitalGains",
+    numberParam(0),
   );
-  const [longTermCapitalGains, setLongTermCapitalGains] = useState(
-    getNumericParam(searchParams, "longTermCapitalGains", 0),
+  const [longTermCapitalGains, setLongTermCapitalGains] = useUrlState(
+    url,
+    "longTermCapitalGains",
+    numberParam(0),
   );
-  const [deductionType, setDeductionType] = useState(
-    getEnumParam(
-      searchParams,
-      "deductionType",
-      DEDUCTION_TYPE_VALUES,
-      DeductionTypeEnum.STANDARD.name,
-    ),
+  const [deductionType, setDeductionType] = useUrlState(
+    url,
+    "deductionType",
+    enumParam(DEDUCTION_TYPE_VALUES, DeductionTypeEnum.STANDARD.name),
   );
-  const [itemizedDeductions, setItemizedDeductions] = useState(
-    getNumericParam(searchParams, "itemizedDeductions", 0, { min: 0 }),
+  const [itemizedDeductions, setItemizedDeductions] = useUrlState(
+    url,
+    "itemizedDeductions",
+    numberParam(0, { min: 0 }),
   );
-  const [taxCreditsAnnual, setTaxCreditsAnnual] = useState(
-    getNumericParam(searchParams, "taxCreditsAnnual", 0, { min: 0 }),
+  const [taxCreditsAnnual, setTaxCreditsAnnual] = useUrlState(
+    url,
+    "taxCreditsAnnual",
+    numberParam(0, { min: 0 }),
   );
   const [includePriorYearCalculation, setIncludePriorYearCalculation] =
-    useState(
-      getBooleanParam(searchParams, "includePriorYearCalculation", false),
-    );
-  const [priorYearAgi, setPriorYearAgi] = useState(
-    getNumericParam(searchParams, "priorYearAgi", 0, { min: 0 }),
+    useUrlState(url, "includePriorYearCalculation", booleanParam(false));
+  const [priorYearAgi, setPriorYearAgi] = useUrlState(
+    url,
+    "priorYearAgi",
+    numberParam(0, { min: 0 }),
   );
-  const [priorYearTax, setPriorYearTax] = useState(
-    getNumericParam(searchParams, "priorYearTax", 0, { min: 0 }),
+  const [priorYearTax, setPriorYearTax] = useUrlState(
+    url,
+    "priorYearTax",
+    numberParam(0, { min: 0 }),
   );
-  const [withholding, setWithholding] = useState(
-    getNumericParam(searchParams, "withholding", 0, { min: 0 }),
+  const [withholding, setWithholding] = useUrlState(
+    url,
+    "withholding",
+    numberParam(0, { min: 0 }),
   );
-
-  const updateSearchParams = (key, value) => {
-    applySearchParams(searchParams, setSearchParams, { [key]: value });
-  };
 
   const {
     annualizedIncome,
@@ -301,10 +302,7 @@ export const EstimatedTaxes = ({
                       select
                       label="Jurisdiction"
                       value={jurisdiction}
-                      onChange={(e) => {
-                        setJurisdiction(e.target.value);
-                        updateSearchParams("jurisdiction", e.target.value);
-                      }}
+                      onChange={(e) => setJurisdiction(e.target.value)}
                       fullWidth
                     >
                       {Object.values(JurisdictionEnum).map((option) => (
@@ -319,10 +317,7 @@ export const EstimatedTaxes = ({
                       select
                       label="Filing Status"
                       value={filingStatus}
-                      onChange={(e) => {
-                        setFilingStatus(e.target.value);
-                        updateSearchParams("filingStatus", e.target.value);
-                      }}
+                      onChange={(e) => setFilingStatus(e.target.value)}
                       fullWidth
                     >
                       {Object.values(FilingStatusEnum).map((option) => (
@@ -337,10 +332,7 @@ export const EstimatedTaxes = ({
                       select
                       label="Time Period"
                       value={timePeriod}
-                      onChange={(e) => {
-                        setTimePeriod(e.target.value);
-                        updateSearchParams("timePeriod", e.target.value);
-                      }}
+                      onChange={(e) => setTimePeriod(e.target.value)}
                       fullWidth
                     >
                       {Object.values(TimePeriodEnum).map((option) => (
@@ -361,10 +353,7 @@ export const EstimatedTaxes = ({
                       label="Ordinary Income"
                       type="number"
                       value={ordinaryIncome}
-                      onChange={(e) => {
-                        setOrdinaryIncome(Number(e.target.value));
-                        updateSearchParams("ordinaryIncome", e.target.value);
-                      }}
+                      onChange={handleNumberInput(setOrdinaryIncome)}
                       fullWidth
                       inputProps={{ step: 1000 }}
                     />
@@ -374,13 +363,7 @@ export const EstimatedTaxes = ({
                       label="Short Term Capital Gains"
                       type="number"
                       value={shortTermCapitalGains}
-                      onChange={(e) => {
-                        setShortTermCapitalGains(Number(e.target.value));
-                        updateSearchParams(
-                          "shortTermCapitalGains",
-                          e.target.value,
-                        );
-                      }}
+                      onChange={handleNumberInput(setShortTermCapitalGains)}
                       fullWidth
                       inputProps={{ step: 1000 }}
                     />
@@ -390,13 +373,7 @@ export const EstimatedTaxes = ({
                       label="Long Term Capital Gains"
                       type="number"
                       value={longTermCapitalGains}
-                      onChange={(e) => {
-                        setLongTermCapitalGains(Number(e.target.value));
-                        updateSearchParams(
-                          "longTermCapitalGains",
-                          e.target.value,
-                        );
-                      }}
+                      onChange={handleNumberInput(setLongTermCapitalGains)}
                       fullWidth
                       inputProps={{ step: 1000 }}
                     />
@@ -406,10 +383,7 @@ export const EstimatedTaxes = ({
                       select
                       label="Deduction Type"
                       value={deductionType}
-                      onChange={(e) => {
-                        setDeductionType(e.target.value);
-                        updateSearchParams("deductionType", e.target.value);
-                      }}
+                      onChange={(e) => setDeductionType(e.target.value)}
                       fullWidth
                     >
                       {Object.values(DeductionTypeEnum).map((option) => (
@@ -425,13 +399,7 @@ export const EstimatedTaxes = ({
                         label="Itemized Deductions"
                         type="number"
                         value={itemizedDeductions}
-                        onChange={(e) => {
-                          setItemizedDeductions(Number(e.target.value));
-                          updateSearchParams(
-                            "itemizedDeductions",
-                            e.target.value,
-                          );
-                        }}
+                        onChange={handleNumberInput(setItemizedDeductions)}
                         fullWidth
                         inputProps={{ step: 1000 }}
                       />
@@ -451,10 +419,7 @@ export const EstimatedTaxes = ({
                       label="Tax Credits (Annual)"
                       type="number"
                       value={taxCreditsAnnual}
-                      onChange={(e) => {
-                        setTaxCreditsAnnual(Number(e.target.value));
-                        updateSearchParams("taxCreditsAnnual", e.target.value);
-                      }}
+                      onChange={handleNumberInput(setTaxCreditsAnnual)}
                       fullWidth
                       inputProps={{ step: 1000 }}
                     />
@@ -471,13 +436,9 @@ export const EstimatedTaxes = ({
                   control={
                     <Checkbox
                       checked={includePriorYearCalculation}
-                      onChange={(e) => {
-                        setIncludePriorYearCalculation(e.target.checked);
-                        updateSearchParams(
-                          "includePriorYearCalculation",
-                          e.target.checked,
-                        );
-                      }}
+                      onChange={(e) =>
+                        setIncludePriorYearCalculation(e.target.checked)
+                      }
                     />
                   }
                   label="Enable calculation based on prior year tax"
@@ -488,10 +449,7 @@ export const EstimatedTaxes = ({
                       label="Prior Year AGI"
                       type="number"
                       value={priorYearAgi}
-                      onChange={(e) => {
-                        setPriorYearAgi(Number(e.target.value));
-                        updateSearchParams("priorYearAgi", e.target.value);
-                      }}
+                      onChange={handleNumberInput(setPriorYearAgi)}
                       disabled={!includePriorYearCalculation}
                       fullWidth
                       inputProps={{ step: 1000 }}
@@ -502,10 +460,7 @@ export const EstimatedTaxes = ({
                       label="Prior Year Tax"
                       type="number"
                       value={priorYearTax}
-                      onChange={(e) => {
-                        setPriorYearTax(Number(e.target.value));
-                        updateSearchParams("priorYearTax", e.target.value);
-                      }}
+                      onChange={handleNumberInput(setPriorYearTax)}
                       disabled={!includePriorYearCalculation}
                       fullWidth
                       inputProps={{ step: 1000 }}
@@ -529,10 +484,7 @@ export const EstimatedTaxes = ({
                   label="Withholding for Period"
                   type="number"
                   value={withholding}
-                  onChange={(e) => {
-                    setWithholding(Number(e.target.value));
-                    updateSearchParams("withholding", e.target.value);
-                  }}
+                  onChange={handleNumberInput(setWithholding)}
                   fullWidth
                   size="small"
                   variant="outlined"

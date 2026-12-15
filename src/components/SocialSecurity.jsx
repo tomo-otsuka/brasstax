@@ -47,6 +47,7 @@ import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
+import { useUrlState, integerParam } from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
 import {
   demographicAnalysis,
@@ -373,17 +374,15 @@ export function SocialSecurity({
     ),
   );
 
-  const updateSearchParams = (key, value) => {
-    applySearchParams(searchParams, setSearchParams, { [key]: value });
-  };
-
-  const [activeTab, setActiveTab] = useState(
-    Math.floor(getNumericParam(searchParams, "tab", 0, { min: 0, max: 3 })),
+  const url = { searchParams, setSearchParams };
+  const [activeTab, setActiveTab] = useUrlState(
+    url,
+    "tab",
+    integerParam(0, { min: 0, max: 3 }),
   );
 
   const handleTabChange = (event, newValue) => {
     setActiveTab(newValue);
-    updateSearchParams("tab", newValue);
   };
 
   const handlePersonaChange = (p) => {

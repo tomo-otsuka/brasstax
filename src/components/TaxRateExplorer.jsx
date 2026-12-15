@@ -1,11 +1,6 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useCallback, useMemo } from "react";
 import { Chart } from "react-chartjs-2";
 import { DARK_CHART_THEME } from "../utils/chartConfig";
-import {
-  getEnumParam,
-  getNumericParam,
-  updateSearchParams as applySearchParams,
-} from "../utils/urlParams";
 import { CHART_COLORS } from "../constants/colors";
 import { SOCIAL_SECURITY_WAGE_BASE_LIMIT } from "../constants/taxRates";
 import {
@@ -19,6 +14,12 @@ import {
   marginalRateSeries,
   taxOnFirstDollars,
 } from "../utils/taxRateExplorer";
+import {
+  useUrlState,
+  numberParam,
+  enumParam,
+  handleNumberInput,
+} from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
 import { TAX_CHART_PRESETS } from "../data/presetData.js";
 import { PresetList } from "./PresetList.jsx";
@@ -60,35 +61,38 @@ export const TaxRateExplorer = ({
       "Visualize and explore your marginal and effective tax rates across different income levels and states.",
   });
 
-  const [filingStatus, setFilingStatus] = useState(
-    getEnumParam(
-      searchParams,
-      "filingStatus",
-      FILING_STATUS_VALUES,
-      FilingStatusEnum.SINGLE.name,
-    ),
+  const url = { searchParams, setSearchParams };
+  // Presets link to this page with new query params, so re-read on URL change.
+  const [filingStatus, setFilingStatus] = useUrlState(
+    url,
+    "filingStatus",
+    enumParam(FILING_STATUS_VALUES, FilingStatusEnum.SINGLE.name),
+    { syncFromUrl: true },
   );
-  const [ordinaryIncome, setOrdinaryIncome] = useState(
-    getNumericParam(searchParams, "ordinaryIncome", 250000, { min: 0 }),
+  const [ordinaryIncome, setOrdinaryIncome] = useUrlState(
+    url,
+    "ordinaryIncome",
+    numberParam(250000, { min: 0 }),
+    { syncFromUrl: true },
   );
-  const [shortTermCapitalGains, setShortTermCapitalGains] = useState(
-    getNumericParam(searchParams, "shortTermCapitalGains", 0, { min: 0 }),
+  const [shortTermCapitalGains, setShortTermCapitalGains] = useUrlState(
+    url,
+    "shortTermCapitalGains",
+    numberParam(0, { min: 0 }),
+    { syncFromUrl: true },
   );
-  const [longTermCapitalGains, setLongTermCapitalGains] = useState(
-    getNumericParam(searchParams, "longTermCapitalGains", 50000, { min: 0 }),
+  const [longTermCapitalGains, setLongTermCapitalGains] = useUrlState(
+    url,
+    "longTermCapitalGains",
+    numberParam(50000, { min: 0 }),
+    { syncFromUrl: true },
   );
-  const [selectedState, setSelectedState] = useState(
-    getEnumParam(
-      searchParams,
-      "selectedState",
-      STATE_VALUES,
-      JurisdictionEnum.WASHINGTON.name,
-    ),
+  const [selectedState, setSelectedState] = useUrlState(
+    url,
+    "selectedState",
+    enumParam(STATE_VALUES, JurisdictionEnum.WASHINGTON.name),
+    { syncFromUrl: true },
   );
-
-  const updateSearchParams = (key, value) => {
-    applySearchParams(searchParams, setSearchParams, { [key]: value });
-  };
 
   const calculateTaxForChart = useCallback(
     (income) =>
@@ -120,34 +124,6 @@ export const TaxRateExplorer = ({
   );
   const effectiveTaxRate =
     totalIncome > 0 ? taxBreakdown["Total Tax"] / totalIncome : 0;
-
-  useEffect(() => {
-    setFilingStatus(
-      getEnumParam(
-        searchParams,
-        "filingStatus",
-        FILING_STATUS_VALUES,
-        FilingStatusEnum.SINGLE.name,
-      ),
-    );
-    setOrdinaryIncome(
-      getNumericParam(searchParams, "ordinaryIncome", 250000, { min: 0 }),
-    );
-    setShortTermCapitalGains(
-      getNumericParam(searchParams, "shortTermCapitalGains", 0, { min: 0 }),
-    );
-    setLongTermCapitalGains(
-      getNumericParam(searchParams, "longTermCapitalGains", 50000, { min: 0 }),
-    );
-    setSelectedState(
-      getEnumParam(
-        searchParams,
-        "selectedState",
-        STATE_VALUES,
-        JurisdictionEnum.WASHINGTON.name,
-      ),
-    );
-  }, [searchParams]);
 
   const chartData = useMemo(() => {
     const { labels, effectiveRates, marginalRatesByTax } = marginalRateSeries(
@@ -373,10 +349,7 @@ export const TaxRateExplorer = ({
               select
               label="Filing Status"
               value={filingStatus}
-              onChange={(e) => {
-                setFilingStatus(e.target.value);
-                updateSearchParams("filingStatus", e.target.value);
-              }}
+              onChange={(e) => setFilingStatus(e.target.value)}
               fullWidth
               variant="filled"
               size="small"
@@ -393,10 +366,7 @@ export const TaxRateExplorer = ({
               select
               label="State Jurisdiction"
               value={selectedState}
-              onChange={(e) => {
-                setSelectedState(e.target.value);
-                updateSearchParams("selectedState", e.target.value);
-              }}
+              onChange={(e) => setSelectedState(e.target.value)}
               fullWidth
               variant="filled"
               size="small"
@@ -413,10 +383,7 @@ export const TaxRateExplorer = ({
               label="Ordinary Income"
               type="number"
               value={ordinaryIncome}
-              onChange={(e) => {
-                setOrdinaryIncome(Number(e.target.value));
-                updateSearchParams("ordinaryIncome", e.target.value);
-              }}
+              onChange={handleNumberInput(setOrdinaryIncome)}
               fullWidth
               variant="filled"
               size="small"
@@ -428,10 +395,7 @@ export const TaxRateExplorer = ({
               label="Short Term Gains"
               type="number"
               value={shortTermCapitalGains}
-              onChange={(e) => {
-                setShortTermCapitalGains(Number(e.target.value));
-                updateSearchParams("shortTermCapitalGains", e.target.value);
-              }}
+              onChange={handleNumberInput(setShortTermCapitalGains)}
               fullWidth
               variant="filled"
               size="small"
@@ -443,10 +407,7 @@ export const TaxRateExplorer = ({
               label="Long Term Gains"
               type="number"
               value={longTermCapitalGains}
-              onChange={(e) => {
-                setLongTermCapitalGains(Number(e.target.value));
-                updateSearchParams("longTermCapitalGains", e.target.value);
-              }}
+              onChange={handleNumberInput(setLongTermCapitalGains)}
               fullWidth
               variant="filled"
               size="small"

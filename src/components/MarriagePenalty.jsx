@@ -2,16 +2,17 @@ import React, { useState, useMemo } from "react";
 import { Bar } from "react-chartjs-2";
 import { DARK_CHART_THEME } from "../utils/chartConfig";
 import {
-  getEnumParam,
-  getNumericParam,
-  updateSearchParams as applySearchParams,
-} from "../utils/urlParams";
-import {
   JurisdictionEnum,
   STATE_VALUES,
   STATE_JURISDICTIONS,
 } from "../constants";
 import { calculateMarriagePenalty } from "../utils/marriagePenalty";
+import {
+  useUrlState,
+  numberParam,
+  enumParam,
+  handleNumberInput,
+} from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
 import {
   Grid,
@@ -72,40 +73,46 @@ export function MarriagePenalty({
       "Analyze how getting married impacts your taxes. Discover if you face a marriage penalty or bonus.",
   });
 
-  const [ordinaryIncome1, setOrdinaryIncome1] = useState(
-    getNumericParam(searchParams, "ordinaryIncome1", 75000, { min: 0 }),
+  const url = { searchParams, setSearchParams };
+  const [ordinaryIncome1, setOrdinaryIncome1] = useUrlState(
+    url,
+    "ordinaryIncome1",
+    numberParam(75000, { min: 0 }),
   );
-  const [shortTermCapitalGains1, setShortTermCapitalGains1] = useState(
-    getNumericParam(searchParams, "shortTermCapitalGains1", 5000),
+  const [shortTermCapitalGains1, setShortTermCapitalGains1] = useUrlState(
+    url,
+    "shortTermCapitalGains1",
+    numberParam(5000),
   );
-  const [longTermCapitalGains1, setLongTermCapitalGains1] = useState(
-    getNumericParam(searchParams, "longTermCapitalGains1", 10000),
+  const [longTermCapitalGains1, setLongTermCapitalGains1] = useUrlState(
+    url,
+    "longTermCapitalGains1",
+    numberParam(10000),
   );
-  const [ordinaryIncome2, setOrdinaryIncome2] = useState(
-    getNumericParam(searchParams, "ordinaryIncome2", 75000, { min: 0 }),
+  const [ordinaryIncome2, setOrdinaryIncome2] = useUrlState(
+    url,
+    "ordinaryIncome2",
+    numberParam(75000, { min: 0 }),
   );
-  const [shortTermCapitalGains2, setShortTermCapitalGains2] = useState(
-    getNumericParam(searchParams, "shortTermCapitalGains2", 0),
+  const [shortTermCapitalGains2, setShortTermCapitalGains2] = useUrlState(
+    url,
+    "shortTermCapitalGains2",
+    numberParam(0),
   );
-  const [longTermCapitalGains2, setLongTermCapitalGains2] = useState(
-    getNumericParam(searchParams, "longTermCapitalGains2", 0),
+  const [longTermCapitalGains2, setLongTermCapitalGains2] = useUrlState(
+    url,
+    "longTermCapitalGains2",
+    numberParam(0),
   );
-  const [selectedState, setSelectedState] = useState(
-    getEnumParam(
-      searchParams,
-      "selectedState",
-      STATE_VALUES,
-      JurisdictionEnum.CALIFORNIA.name,
-    ),
+  const [selectedState, setSelectedState] = useUrlState(
+    url,
+    "selectedState",
+    enumParam(STATE_VALUES, JurisdictionEnum.CALIFORNIA.name),
   );
   const [tabValue, setTabValue] = useState(0);
 
   const handleTabChange = (event, newValue) => {
     setTabValue(newValue);
-  };
-
-  const updateSearchParams = (key, value) => {
-    applySearchParams(searchParams, setSearchParams, { [key]: value });
   };
 
   const { tax1, tax2, taxMarried, taxMFSCombined, taxDifference } = useMemo(
@@ -261,10 +268,7 @@ export function MarriagePenalty({
                 <TextField
                   select
                   value={selectedState}
-                  onChange={(e) => {
-                    setSelectedState(e.target.value);
-                    updateSearchParams("selectedState", e.target.value);
-                  }}
+                  onChange={(e) => setSelectedState(e.target.value)}
                   fullWidth
                   size="small"
                   variant="filled"
@@ -300,10 +304,7 @@ export function MarriagePenalty({
                       label="Income"
                       type="number"
                       value={ordinaryIncome1}
-                      onChange={(e) => {
-                        setOrdinaryIncome1(Number(e.target.value));
-                        updateSearchParams("ordinaryIncome1", e.target.value);
-                      }}
+                      onChange={handleNumberInput(setOrdinaryIncome1)}
                       fullWidth
                       size="small"
                     />
@@ -313,13 +314,7 @@ export function MarriagePenalty({
                       label="ST Gains"
                       type="number"
                       value={shortTermCapitalGains1}
-                      onChange={(e) => {
-                        setShortTermCapitalGains1(Number(e.target.value));
-                        updateSearchParams(
-                          "shortTermCapitalGains1",
-                          e.target.value,
-                        );
-                      }}
+                      onChange={handleNumberInput(setShortTermCapitalGains1)}
                       fullWidth
                       size="small"
                     />
@@ -329,13 +324,7 @@ export function MarriagePenalty({
                       label="LT Gains"
                       type="number"
                       value={longTermCapitalGains1}
-                      onChange={(e) => {
-                        setLongTermCapitalGains1(Number(e.target.value));
-                        updateSearchParams(
-                          "longTermCapitalGains1",
-                          e.target.value,
-                        );
-                      }}
+                      onChange={handleNumberInput(setLongTermCapitalGains1)}
                       fullWidth
                       size="small"
                     />
@@ -364,10 +353,7 @@ export function MarriagePenalty({
                       label="Income"
                       type="number"
                       value={ordinaryIncome2}
-                      onChange={(e) => {
-                        setOrdinaryIncome2(Number(e.target.value));
-                        updateSearchParams("ordinaryIncome2", e.target.value);
-                      }}
+                      onChange={handleNumberInput(setOrdinaryIncome2)}
                       fullWidth
                       size="small"
                     />
@@ -377,13 +363,7 @@ export function MarriagePenalty({
                       label="ST Gains"
                       type="number"
                       value={shortTermCapitalGains2}
-                      onChange={(e) => {
-                        setShortTermCapitalGains2(Number(e.target.value));
-                        updateSearchParams(
-                          "shortTermCapitalGains2",
-                          e.target.value,
-                        );
-                      }}
+                      onChange={handleNumberInput(setShortTermCapitalGains2)}
                       fullWidth
                       size="small"
                     />
@@ -393,13 +373,7 @@ export function MarriagePenalty({
                       label="LT Gains"
                       type="number"
                       value={longTermCapitalGains2}
-                      onChange={(e) => {
-                        setLongTermCapitalGains2(Number(e.target.value));
-                        updateSearchParams(
-                          "longTermCapitalGains2",
-                          e.target.value,
-                        );
-                      }}
+                      onChange={handleNumberInput(setLongTermCapitalGains2)}
                       fullWidth
                       size="small"
                     />
