@@ -15,17 +15,18 @@ import {
 import { ExpandMore as ExpandMoreIcon, Timeline } from "@mui/icons-material";
 import { Line } from "react-chartjs-2";
 import { DARK_CHART_THEME } from "../utils/chartConfig";
-import {
-  getEnumParam,
-  getNumericParam,
-  updateSearchParams as applySearchParams,
-} from "../utils/urlParams";
 import { FilingStatusEnum, FILING_STATUS_VALUES } from "../constants";
 import {
   compareTradVsRoth,
   rothValueAtYear,
   traditionalValueAtYear,
 } from "../utils/tradVsRoth";
+import {
+  useUrlState,
+  numberParam,
+  enumParam,
+  handleNumberInput,
+} from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
@@ -40,28 +41,36 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
       "Compare the long-term tax implications and growth of Traditional vs Roth retirement accounts.",
   });
 
-  const [currentIncome, setCurrentIncome] = useState(
-    getNumericParam(searchParams, "currentIncome", 100000, { min: 0 }),
+  const url = { searchParams, setSearchParams };
+  const [currentIncome, setCurrentIncome] = useUrlState(
+    url,
+    "currentIncome",
+    numberParam(100000, { min: 0 }),
   );
-  const [retirementIncome, setRetirementIncome] = useState(
-    getNumericParam(searchParams, "retirementIncome", 60000, { min: 0 }),
+  const [retirementIncome, setRetirementIncome] = useUrlState(
+    url,
+    "retirementIncome",
+    numberParam(60000, { min: 0 }),
   );
-  const [filingStatus, setFilingStatus] = useState(
-    getEnumParam(
-      searchParams,
-      "filingStatus",
-      FILING_STATUS_VALUES,
-      FilingStatusEnum.SINGLE.name,
-    ),
+  const [filingStatus, setFilingStatus] = useUrlState(
+    url,
+    "filingStatus",
+    enumParam(FILING_STATUS_VALUES, FilingStatusEnum.SINGLE.name),
   );
-  const [yearsToGrow, setYearsToGrow] = useState(
-    getNumericParam(searchParams, "yearsToGrow", 20, { min: 0, max: 100 }),
+  const [yearsToGrow, setYearsToGrow] = useUrlState(
+    url,
+    "yearsToGrow",
+    numberParam(20, { min: 0, max: 100 }),
   );
-  const [annualReturn, setAnnualReturn] = useState(
-    getNumericParam(searchParams, "annualReturn", 7, { min: -50, max: 50 }),
+  const [annualReturn, setAnnualReturn] = useUrlState(
+    url,
+    "annualReturn",
+    numberParam(7, { min: -50, max: 50 }),
   );
-  const [investmentAmount, setInvestmentAmount] = useState(
-    getNumericParam(searchParams, "investmentAmount", 7500, { min: 0 }),
+  const [investmentAmount, setInvestmentAmount] = useUrlState(
+    url,
+    "investmentAmount",
+    numberParam(7500, { min: 0 }),
   );
 
   // UX State - Not persisted in URL necessarily, or could be
@@ -70,10 +79,6 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
   const [customCurrentRate, setCustomCurrentRate] = useState(24);
   const [customFutureRate, setCustomFutureRate] = useState(22);
   const [capitalGainsRate, setCapitalGainsRate] = useState(15);
-
-  const updateSearchParams = (key, value) => {
-    applySearchParams(searchParams, setSearchParams, { [key]: value });
-  };
 
   const results = useMemo(
     () =>
@@ -317,10 +322,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                       label="Current Annual Income"
                       type="number"
                       value={currentIncome}
-                      onChange={(e) => {
-                        setCurrentIncome(Number(e.target.value));
-                        updateSearchParams("currentIncome", e.target.value);
-                      }}
+                      onChange={handleNumberInput(setCurrentIncome)}
                       fullWidth
                       inputProps={{ step: 1000 }}
                     />
@@ -330,10 +332,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                       label="Est. Base Retirement Income"
                       type="number"
                       value={retirementIncome}
-                      onChange={(e) => {
-                        setRetirementIncome(Number(e.target.value));
-                        updateSearchParams("retirementIncome", e.target.value);
-                      }}
+                      onChange={handleNumberInput(setRetirementIncome)}
                       fullWidth
                       inputProps={{ step: 1000 }}
                       helperText="Taxable income (today's dollars) from OTHER sources (e.g. Pension, Social Security). Used to determine your tax bracket."
@@ -344,10 +343,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                       select
                       label="Filing Status"
                       value={filingStatus}
-                      onChange={(e) => {
-                        setFilingStatus(e.target.value);
-                        updateSearchParams("filingStatus", e.target.value);
-                      }}
+                      onChange={(e) => setFilingStatus(e.target.value)}
                       fullWidth
                     >
                       {Object.values(FilingStatusEnum).map((option) => (
@@ -407,10 +403,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                   label="Contribution Amount"
                   type="number"
                   value={investmentAmount}
-                  onChange={(e) => {
-                    setInvestmentAmount(Number(e.target.value));
-                    updateSearchParams("investmentAmount", e.target.value);
-                  }}
+                  onChange={handleNumberInput(setInvestmentAmount)}
                   fullWidth
                   inputProps={{ step: 100 }}
                   helperText="Analysis of this specific contribution amount growing over time"
@@ -464,7 +457,6 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                       Math.max(0, Number(e.target.value) || 0),
                     );
                     setYearsToGrow(clamped);
-                    updateSearchParams("yearsToGrow", clamped);
                   }}
                   inputProps={{ min: 0, max: 100 }}
                   fullWidth
@@ -475,10 +467,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                   label="Annual Return (%)"
                   type="number"
                   value={annualReturn}
-                  onChange={(e) => {
-                    setAnnualReturn(Number(e.target.value));
-                    updateSearchParams("annualReturn", e.target.value);
-                  }}
+                  onChange={handleNumberInput(setAnnualReturn)}
                   fullWidth
                   inputProps={{ step: 0.1 }}
                   helperText="Use real rates (growth above inflation) for purchasing power"
