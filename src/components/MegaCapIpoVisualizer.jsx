@@ -37,6 +37,12 @@ import {
 } from "./megaCapIpo/helpers";
 import { CHART_PLUGINS } from "./megaCapIpo/chartPlugins";
 import {
+  IPO_CHART_COLORS,
+  buildEtfWeightChart,
+  buildFloatChart,
+  buildTimelineItems,
+} from "./megaCapIpo/charts";
+import {
   buildInclusionLedgers,
   simulateIndexWeights,
 } from "./megaCapIpo/simulation";
@@ -49,30 +55,6 @@ import {
   calendarDaysBetween,
   getTodayIndex,
 } from "../data/ipoConfigs";
-
-// Shared chart color palette aligned with theme
-const CHART_COLORS = {
-  teal: {
-    border: "#2dd4bf",
-    bg: "rgba(45, 212, 191, 0.15)",
-  },
-  indigo: {
-    border: "#60a5fa",
-    bg: "rgba(96, 165, 250, 0.15)",
-  },
-  purple: {
-    border: "#d4af57",
-    bg: "rgba(212, 175, 87, 0.15)",
-  },
-  emerald: {
-    border: "#10b981",
-    bg: "rgba(16, 185, 129, 0.15)",
-  },
-  amber: {
-    border: "#f59e0b",
-    bg: "rgba(245, 158, 11, 0.15)",
-  },
-};
 
 const tooltipSlotProps = {
   tooltip: {
@@ -412,252 +394,22 @@ export const MegaCapIpoVisualizer = ({
     k.toUpperCase(),
   );
 
-  // Shared dark-mode chart options
-  const chartTextColor = "rgba(255, 255, 255, 0.7)";
-  const chartGridColor = "rgba(255, 255, 255, 0.06)";
-
-  const getPointSettings = (dataArray, colorBorder) => {
-    const radii = new Array(dataArray.length).fill(0);
-    const hoverRadii = new Array(dataArray.length).fill(5);
-    const bgColors = new Array(dataArray.length).fill(colorBorder);
-    const borderColors = new Array(dataArray.length).fill(colorBorder);
-    const borderWidths = new Array(dataArray.length).fill(0);
-
-    if (safeDayIndex >= 0 && safeDayIndex < dataArray.length) {
-      radii[safeDayIndex] = 6;
-      hoverRadii[safeDayIndex] = 8;
-      bgColors[safeDayIndex] = colorBorder;
-      borderColors[safeDayIndex] = "#ffffff";
-      borderWidths[safeDayIndex] = 2;
-    }
-
-    return {
-      pointRadius: radii,
-      pointHoverRadius: hoverRadii,
-      pointBackgroundColor: bgColors,
-      pointBorderColor: borderColors,
-      pointBorderWidth: borderWidths,
-      pointHoverBackgroundColor: colorBorder,
-    };
-  };
-
-  const floatPointSettings = getPointSettings(
-    chartData.floatValues,
-    CHART_COLORS.teal.border,
-  );
-
-  const floatDatasets = [
-    {
-      label: `${config.ticker} Estimated Public Float (%)`,
-      data: chartData.floatValues,
-      borderColor: CHART_COLORS.teal.border,
-      backgroundColor: CHART_COLORS.teal.bg,
-      tension: 0.1,
-      fill: true,
-      stepped: true,
-      ...floatPointSettings,
-      borderWidth: 2,
-      yAxisID: "y",
-    },
-  ];
-
-  if (hasActuals) {
-    floatDatasets.push({
-      label: `${config.ticker} Actual Close ($)`,
-      data: chartData.actualPrices,
-      borderColor: "#f8fafc",
-      backgroundColor: "rgba(248, 250, 252, 0.08)",
-      tension: 0.1,
-      fill: false,
-      spanGaps: false,
-      pointRadius: 0,
-      pointHoverRadius: 4,
-      borderWidth: 2,
-      yAxisID: "y1",
-    });
-  }
-
-  const floatChartData = {
-    labels: chartData.dates,
-    datasets: floatDatasets,
-  };
-
-  const floatChartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    interaction: {
-      mode: "index",
-      intersect: false,
-    },
-    onClick: (event, elements) => {
-      if (elements && elements.length > 0) {
-        setDaysSinceIpo(elements[0].index);
-      }
-    },
-    plugins: {
-      legend: {
-        position: "top",
-        labels: { color: chartTextColor, usePointStyle: true, padding: 16 },
-      },
-      title: {
-        display: true,
-        text: `${config.ticker} Float: Actual to Date, Projected Forward`,
-        font: { size: 16, weight: 600 },
-        color: "#ffffff",
-        padding: { bottom: 16 },
-      },
-      tooltip: {
-        backgroundColor: "rgba(15, 15, 20, 0.9)",
-        borderColor: "rgba(255, 255, 255, 0.1)",
-        borderWidth: 1,
-        titleColor: "#fff",
-        bodyColor: "rgba(255, 255, 255, 0.8)",
-        cornerRadius: 8,
-        padding: 12,
-        callbacks: {
-          label: (context) => {
-            if (context.parsed.y == null) return null;
-            return context.dataset.yAxisID === "y1"
-              ? `Actual Close: $${context.parsed.y.toFixed(2)}`
-              : `Float: ${context.parsed.y}%`;
-          },
-        },
-      },
-      pastShading: {
-        index: todayIndex,
-        maxIndex: Math.max(0, chartData.dates.length - 1),
-      },
-      todayLine: { index: todayIndex },
-      verticalLine: { index: safeDayIndex },
-    },
-    scales: {
-      y: {
-        position: hasActuals ? "right" : "left",
-        beginAtZero: true,
-        max: 100,
-        title: {
-          display: true,
-          text: "Public Float (%)",
-          color: chartTextColor,
-        },
-        ticks: { color: chartTextColor },
-        grid: hasActuals
-          ? { drawOnChartArea: false }
-          : { color: chartGridColor },
-      },
-      ...(hasActuals
-        ? {
-            y1: {
-              position: "left",
-              beginAtZero: true,
-              title: {
-                display: true,
-                text: `${config.ticker} Price ($)`,
-                color: chartTextColor,
-              },
-              ticks: { color: chartTextColor },
-              grid: { color: chartGridColor },
-            },
-          }
-        : {}),
-      x: {
-        title: { display: true, text: "Date", color: chartTextColor },
-        ticks: { maxTicksLimit: 10, color: chartTextColor },
-        grid: { color: chartGridColor },
-      },
-    },
-  };
-
-  const etfData = {
-    labels: chartData.dates,
-    datasets: INDEX_BENCHMARKS.map((benchmark) => {
-      const series = chartData.weightsByBenchmark[benchmark.id];
-      const palette = CHART_COLORS[benchmark.colorKey];
-      return {
-        label: benchmark.chartLabel,
-        data: series,
-        borderColor: palette.border,
-        backgroundColor: palette.bg,
-        tension: 0.1,
-        fill: true,
-        stepped: true,
-        ...getPointSettings(series, palette.border),
-        borderWidth: 2,
-      };
-    }),
-  };
-
-  const etfOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    interaction: {
-      mode: "index",
-      intersect: false,
-    },
-    onClick: (event, elements) => {
-      if (elements && elements.length > 0) {
-        setDaysSinceIpo(elements[0].index);
-      }
-    },
-    plugins: {
-      legend: {
-        position: "top",
-        labels: { color: chartTextColor, usePointStyle: true, padding: 16 },
-      },
-      title: {
-        display: true,
-        text: `${config.ticker} ETF Inclusion Weights Over Time`,
-        font: { size: 16, weight: 600 },
-        color: "#ffffff",
-        padding: { bottom: 16 },
-      },
-      tooltip: {
-        backgroundColor: "rgba(15, 15, 20, 0.9)",
-        borderColor: "rgba(255, 255, 255, 0.1)",
-        borderWidth: 1,
-        titleColor: "#fff",
-        bodyColor: "rgba(255, 255, 255, 0.8)",
-        cornerRadius: 8,
-        padding: 12,
-        callbacks: {
-          label: (context) =>
-            `${context.dataset.label.replace(" (%)", "")}: ${context.parsed.y.toFixed(3)}%`,
-        },
-      },
-      pastShading: {
-        index: todayIndex,
-        maxIndex: Math.max(0, chartData.dates.length - 1),
-      },
-      todayLine: { index: todayIndex },
-      verticalLine: { index: safeDayIndex },
-    },
-    scales: {
-      y: {
-        beginAtZero: true,
-        title: { display: true, text: "Weight (%)", color: chartTextColor },
-        ticks: { color: chartTextColor },
-        grid: { color: chartGridColor },
-      },
-      x: {
-        title: { display: true, text: "Date", color: chartTextColor },
-        ticks: { maxTicksLimit: 10, color: chartTextColor },
-        grid: { color: chartGridColor },
-      },
-    },
-  };
-
-  const timelineItems = [];
-  let todayDividerInserted = false;
-  config.events.forEach((event) => {
-    if (!todayDividerInserted && event.date > todayStr) {
-      timelineItems.push({ isToday: true, date: todayStr });
-      todayDividerInserted = true;
-    }
-    timelineItems.push({ ...event, isPast: event.date <= todayStr });
+  const floatChart = buildFloatChart({
+    config,
+    chartData,
+    hasActuals,
+    todayIndex,
+    selectedIndex: safeDayIndex,
+    onSelectDay: setDaysSinceIpo,
   });
-  if (!todayDividerInserted) {
-    timelineItems.push({ isToday: true, date: todayStr });
-  }
+  const etfChart = buildEtfWeightChart({
+    config,
+    chartData,
+    todayIndex,
+    selectedIndex: safeDayIndex,
+    onSelectDay: setDaysSinceIpo,
+  });
+  const timelineItems = buildTimelineItems(config.events, todayStr);
 
   return (
     <Box>
@@ -1191,8 +943,8 @@ export const MegaCapIpoVisualizer = ({
             <Box sx={{ flexGrow: 1, position: "relative", width: "100%" }}>
               <Line
                 key={`etf-${activeTicker}`}
-                data={etfData}
-                options={etfOptions}
+                data={etfChart.data}
+                options={etfChart.options}
                 plugins={CHART_PLUGINS}
               />
             </Box>
@@ -1211,7 +963,7 @@ export const MegaCapIpoVisualizer = ({
                 const ledger = ledgersById[benchmark.id];
                 const isInclusionPast = Boolean(ledger);
                 const inc = config.inclusions[benchmark.id];
-                const accentColor = CHART_COLORS[benchmark.colorKey].border;
+                const accentColor = IPO_CHART_COLORS[benchmark.colorKey].border;
 
                 return (
                   <Grid key={benchmark.id} size={{ xs: 12, sm: 6, md: 3 }}>
@@ -1410,8 +1162,8 @@ export const MegaCapIpoVisualizer = ({
         <Box sx={{ flexGrow: 1, position: "relative", width: "100%" }}>
           <Line
             key={`float-${activeTicker}`}
-            data={floatChartData}
-            options={floatChartOptions}
+            data={floatChart.data}
+            options={floatChart.options}
             plugins={CHART_PLUGINS}
           />
         </Box>
