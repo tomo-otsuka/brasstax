@@ -9,19 +9,9 @@ import {
   keyframes,
 } from "@mui/material";
 import { Link } from "react-router-dom";
-import {
-  ArrowForward,
-  MonetizationOn,
-  BarChart,
-  People,
-  Public,
-  Timeline,
-  FactCheck,
-  Gavel,
-  Security,
-  RocketLaunch,
-} from "@mui/icons-material";
+import { ArrowForward } from "@mui/icons-material";
 import { usePageMeta } from "./common/usePageMeta";
+import { TOOLS } from "../tools.jsx";
 import { TAX_YEAR } from "../constants/taxRates";
 
 const fadeInUp = keyframes`
@@ -35,110 +25,90 @@ const fadeInUp = keyframes`
   }
 `;
 
-const tools = [
-  {
-    title: "Estimated Taxes",
+// Landing-page card details for each tool in TOOLS, keyed by path.
+const TOOL_CARDS = {
+  "/estimated-taxes": {
     category: "Taxes",
     description:
       "Calculate your quarterly estimated tax payments using the annualized income method.",
-    path: "/estimated-taxes",
     buttonText: "Get Started",
     delay: "0.05s",
-    icon: <MonetizationOn />,
     color: "#d4af57", // Brushed Brass
   },
-  {
-    title: "Tax Rate Explorer",
+  "/tax-rate-explorer": {
     category: "Taxes",
     description:
       "See exactly how each dollar is taxed with an interactive visualization of marginal vs. effective rates.",
-    path: "/tax-rate-explorer",
     buttonText: "Explore Rates",
     delay: "0.1s",
-    icon: <BarChart />,
     color: "#60a5fa", // Steel Blue
   },
-  {
-    title: "Trad vs Roth",
+  "/trad-vs-roth": {
     category: "Retirement",
     description:
       "Analyze whether a Traditional or Roth contribution yields a higher estimated net result for your long-term retirement planning.",
-    path: "/trad-vs-roth",
     buttonText: "Compare Plans",
     delay: "0.15s",
-    icon: <Timeline />,
     color: "#fb7185", // Soft Coral
   },
-  {
-    title: "Marriage Penalty",
+  "/marriage-penalty": {
     category: "Taxes",
     description:
       "Find out if saying 'I do' will impact your estimated tax liability based on your unique income profiles.",
-    path: "/marriage-penalty",
     buttonText: "Calculate Impact",
     delay: "0.2s",
-    icon: <People />,
     color: "#a78bfa", // Slate Violet
   },
-  {
-    title: "State Tax Comparison",
+  "/state-tax-comparison": {
     category: "Taxes",
     description:
       "Compare your total tax burden across different states, including income tax impact for all 50 states and D.C.",
-    path: "/state-tax-comparison",
     buttonText: "Compare States",
     delay: "0.25s",
-    icon: <Public />,
     color: "#34d399", // Emerald
   },
-  {
-    title: "Bonus Truth",
+  "/bonus-truth": {
     category: "Taxes",
     description:
       "Understand how your bonus is actually taxed vs. withheld, and whether you'll owe more or get a refund.",
-    path: "/bonus-truth",
     buttonText: "Check Your Bonus",
     delay: "0.3s",
-    icon: <FactCheck />,
     color: "#f59e0b", // Amber
   },
-  {
-    title: "Prop 13 Analysis",
+  "/prop-13": {
     category: "Policy",
     description:
       "See how California's same-rule system creates a two-tier tax outcome based on timing.",
-    path: "/prop-13",
     buttonText: "Analyze Prop 13",
     delay: "0.35s",
-    icon: <Gavel />,
     color: "#d4af57", // Brushed Brass
   },
-  {
-    title: "Social Security",
+  "/social-security": {
     category: "Retirement",
     description:
       "Explore the complete history of Social Security — from its 1935 origins to the projected 2032–2034 trust fund depletion, including who benefits most and least.",
-    path: "/social-security",
     buttonText: "Explore History",
     delay: "0.4s",
-    icon: <Security />,
     color: "#60a5fa", // Steel Blue
   },
-  {
-    title: "Mega-Cap IPOs",
+  "/ipo-inclusion": {
     category: "Markets",
     description:
       "Model index inclusion timelines, float dynamics, and forced buying pressure for trillion-dollar IPOs like SpaceX (SPCX) and Anthropic (ANT).",
-    path: "/ipo-inclusion",
     buttonText: "Model IPOs",
     delay: "0.45s",
-    icon: <RocketLaunch />,
     color: "#4fd1c5", // Slate Teal
   },
-];
+};
+
+const tools = TOOLS.map((tool) => ({
+  ...tool,
+  title: tool.label,
+  ...TOOL_CARDS[tool.path],
+}));
 
 const highlights = [
-  "9 Interactive Models",
+  `${TOOLS.length} Interactive Models`,
   `${TAX_YEAR} Federal & State Brackets`,
   "Zero Tracking / Runs Locally",
 ];
