@@ -28,6 +28,9 @@ describe("MarriagePenalty Component", () => {
 
     expect(screen.getByText("Marriage Bonus")).toBeInTheDocument();
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
+    // Savings are shown as -$X, never $-X.
+    expect(screen.getAllByText(/^-\$[\d,]+$/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/\$-/)).not.toBeInTheDocument();
   });
 
   test("shows Marriage Penalty for high-earning dual-income couple and switches to MFS tab", () => {
