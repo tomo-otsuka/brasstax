@@ -2,19 +2,9 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { LandingPage } from "./LandingPage";
+import { TOOLS } from "../tools.jsx";
 
-// Must match the routes in App.jsx.
-const TOOL_PATHS = [
-  "/estimated-taxes",
-  "/tax-rate-explorer",
-  "/trad-vs-roth",
-  "/marriage-penalty",
-  "/state-tax-comparison",
-  "/bonus-truth",
-  "/prop-13",
-  "/social-security",
-  "/ipo-inclusion",
-];
+const TOOL_PATHS = TOOLS.map((tool) => tool.path);
 
 describe("LandingPage", () => {
   test("links to every tool exactly once", () => {
@@ -28,6 +18,21 @@ describe("LandingPage", () => {
       .map((a) => a.getAttribute("href"))
       .filter((href) => TOOL_PATHS.includes(href));
     expect(hrefs.sort()).toEqual([...TOOL_PATHS].sort());
+  });
+
+  test("shows a card with details for every tool", () => {
+    render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>,
+    );
+    expect(TOOLS).toHaveLength(9);
+    TOOLS.forEach((tool) => {
+      expect(
+        screen.getByRole("heading", { name: tool.label }),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText("9 Interactive Models")).toBeInTheDocument();
   });
 
   test("sets the page title", () => {

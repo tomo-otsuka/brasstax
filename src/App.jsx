@@ -9,6 +9,7 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
+import { TOOLS } from "./tools.jsx";
 import { LandingPage } from "./components/LandingPage.jsx";
 import { Disclaimer } from "./components/common/Disclaimer.jsx";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
@@ -28,18 +29,7 @@ import {
   Menu,
   MenuItem,
 } from "@mui/material";
-import {
-  MonetizationOn,
-  BarChart,
-  People,
-  Public,
-  Timeline,
-  Menu as MenuIcon,
-  Security,
-  Gavel,
-  RocketLaunch,
-  FactCheck,
-} from "@mui/icons-material";
+import { Menu as MenuIcon } from "@mui/icons-material";
 
 // Lazily load a named export so each tool ships in its own chunk.
 const lazyNamed = (loader, exportName) =>
@@ -82,62 +72,22 @@ const MegaCapIpoVisualizer = lazyNamed(
   "MegaCapIpoVisualizer",
 );
 
-const navItems = [
-  {
-    label: "Estimated Taxes",
-    path: "/estimated-taxes",
-    component: EstimatedTaxes,
-    icon: <MonetizationOn />,
-  },
-  {
-    label: "Tax Rate Explorer",
-    path: "/tax-rate-explorer",
-    component: TaxRateExplorer,
-    icon: <BarChart />,
-  },
-  {
-    label: "Trad vs Roth",
-    path: "/trad-vs-roth",
-    component: TradVsRoth,
-    icon: <Timeline />,
-  },
-  {
-    label: "Marriage Penalty",
-    path: "/marriage-penalty",
-    component: MarriagePenalty,
-    icon: <People />,
-  },
-  {
-    label: "State Tax Comparison",
-    path: "/state-tax-comparison",
-    component: StateTaxComparison,
-    icon: <Public />,
-  },
-  {
-    label: "Bonus Truth",
-    path: "/bonus-truth",
-    component: BonusTruth,
-    icon: <FactCheck />,
-  },
-  {
-    label: "Prop 13 Analysis",
-    path: "/prop-13",
-    component: Prop13Analysis,
-    icon: <Gavel />,
-  },
-  {
-    label: "Social Security",
-    path: "/social-security",
-    component: SocialSecurity,
-    icon: <Security />,
-  },
-  {
-    label: "Mega-Cap IPOs",
-    path: "/ipo-inclusion",
-    component: MegaCapIpoVisualizer,
-    icon: <RocketLaunch />,
-  },
-];
+const TOOL_COMPONENTS = {
+  "/estimated-taxes": EstimatedTaxes,
+  "/tax-rate-explorer": TaxRateExplorer,
+  "/trad-vs-roth": TradVsRoth,
+  "/marriage-penalty": MarriagePenalty,
+  "/state-tax-comparison": StateTaxComparison,
+  "/bonus-truth": BonusTruth,
+  "/prop-13": Prop13Analysis,
+  "/social-security": SocialSecurity,
+  "/ipo-inclusion": MegaCapIpoVisualizer,
+};
+
+const navItems = TOOLS.map((tool) => ({
+  ...tool,
+  component: TOOL_COMPONENTS[tool.path],
+}));
 
 function App() {
   const location = useLocation();

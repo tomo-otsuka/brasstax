@@ -27,6 +27,7 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, format check, tests and bui
 
 - `src/components/`: one file per tool page, plus `common/` for shared UI, `megaCapIpo/` for the IPO visualizer's pure helpers, chart builders and Chart.js plugins, `marriagePenalty/` for the Marriage Penalty tabs, and `socialSecurity/` for the Social Security page's reference tabs and their static chart config.
 - `src/constants/`: enums (`enums.js`), tax rates and chart colors; import from `../constants`. Derived lists such as `FILING_STATUS_VALUES` and `STATE_JURISDICTIONS` live in `enums.js`.
+- `src/tools.jsx`: the list of tool pages (label, path, icon). App routes/nav and the landing page cards are built from it, so add new tools there.
 - `src/data/`: static data (federal/state tax tables, presets, Social Security reference data, IPO configs and daily closes in `ipoConfigs.js` / `ipoActuals.js`).
 - `src/taxFunctions.js`: core tax engine; `src/utils/`: formatters, URL param parsing, Chart.js setup.
 
