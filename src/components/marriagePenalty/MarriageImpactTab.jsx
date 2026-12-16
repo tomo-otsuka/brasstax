@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { Bar } from "react-chartjs-2";
 import { DARK_CHART_THEME } from "../../utils/chartConfig";
+import { formatSignedCurrency } from "../../utils/formatters";
 import {
   Grid,
   Box,
@@ -277,11 +278,7 @@ export function MarriageImpactTab({ tax1, tax2, taxMarried, taxDifference }) {
                           gap: 0.5,
                         }}
                       >
-                        {taxDifference[key] > 0 ? "+" : ""}$
-                        {taxDifference[key].toLocaleString(undefined, {
-                          minimumFractionDigits: 0,
-                          maximumFractionDigits: 0,
-                        })}
+                        {formatSignedCurrency(taxDifference[key])}
                       </Box>
                     </TableCell>
                   </TableRow>

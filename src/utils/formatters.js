@@ -27,3 +27,15 @@ export function formatCompactCurrency(value) {
   if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(1)}K`;
   return formatCurrency(safeValue);
 }
+
+/**
+ * Format a whole-dollar difference with an explicit sign: "+$1,234",
+ * "-$1,234", or "$0" when it rounds to zero.
+ */
+export function formatSignedCurrency(value) {
+  const rounded = Math.round(
+    Number.isFinite(Number(value)) ? Number(value) : 0,
+  );
+  if (rounded === 0) return formatCurrency(0);
+  return `${rounded > 0 ? "+" : "-"}${formatCurrency(Math.abs(rounded))}`;
+}

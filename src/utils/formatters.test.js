@@ -1,4 +1,8 @@
-import { formatCurrency, formatCompactCurrency } from "./formatters";
+import {
+  formatCurrency,
+  formatCompactCurrency,
+  formatSignedCurrency,
+} from "./formatters";
 
 describe("formatCurrency", () => {
   test("formats whole dollars by default", () => {
@@ -34,5 +38,18 @@ describe("formatCompactCurrency", () => {
     [NaN, "$0"],
   ])("%p -> %s", (value, expected) => {
     expect(formatCompactCurrency(value)).toBe(expected);
+  });
+});
+
+describe("formatSignedCurrency", () => {
+  test("puts the sign before the dollar sign", () => {
+    expect(formatSignedCurrency(1234.4)).toBe("+$1,234");
+    expect(formatSignedCurrency(-1234.6)).toBe("-$1,235");
+  });
+
+  test("shows zero without a sign, including values that round to zero", () => {
+    expect(formatSignedCurrency(0)).toBe("$0");
+    expect(formatSignedCurrency(-0.4)).toBe("$0");
+    expect(formatSignedCurrency(NaN)).toBe("$0");
   });
 });

@@ -14,6 +14,7 @@ import {
   TableBody,
   Paper,
 } from "@mui/material";
+import { formatSignedCurrency } from "../../utils/formatters";
 
 export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
   return (
@@ -237,13 +238,9 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
                           gap: 0.5,
                         }}
                       >
-                        {diff > 0 ? "+" : ""}
-                        {Math.round(diff) === 0 ? "-" : "$"}
-                        {Math.round(diff) !== 0 &&
-                          diff.toLocaleString(undefined, {
-                            minimumFractionDigits: 0,
-                            maximumFractionDigits: 0,
-                          })}
+                        {Math.round(diff) === 0
+                          ? "-"
+                          : formatSignedCurrency(diff)}
                       </Box>
                     </TableCell>
                   </TableRow>
