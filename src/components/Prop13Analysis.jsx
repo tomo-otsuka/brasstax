@@ -8,7 +8,6 @@ import {
   AccordionSummary,
   AccordionDetails,
   MenuItem,
-  Switch,
   InputAdornment,
   Tooltip as MuiTooltip,
   Tabs,
@@ -21,7 +20,6 @@ import {
   ExpandMore as ExpandMoreIcon,
   Store,
   Home,
-  HelpOutline,
   Business,
   Calculate,
   Timeline,
@@ -32,7 +30,6 @@ import {
   ArrowUpward,
 } from "@mui/icons-material";
 import { Line } from "react-chartjs-2";
-import { DARK_CHART_THEME } from "../utils/chartConfig";
 import { formatCompactCurrency, formatCurrency } from "../utils/formatters";
 import {
   getBooleanParam,
@@ -45,235 +42,16 @@ import { ResultCard } from "./common/ResultCard";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
 import { usePageMeta } from "./common/usePageMeta";
+import { PERSONAS, PERSONA_KEYS } from "./prop13/personas";
+import { useProp13Results } from "./prop13/useProp13Results";
+import { LoopholeTab } from "./prop13/LoopholeTab";
+import { SAVINGS_CHART_OPTIONS, buildSavingsChartData } from "./prop13/charts";
 import {
   CA_PROPERTY_TAX_RATE,
   ANNUAL_ASSESSMENT_CAP,
-  LOOP_HOLE_REVENUE_IMPACT,
   MARKET_TO_ASSESSED_RATIO,
   REVENUE_NEUTRAL_RATE,
-  calculateProp13Results,
 } from "../utils/prop13";
-
-const PERSONAS = {
-  recentHomePurchaser: {
-    name: "Recent Home Purchaser",
-    icon: <Home />,
-    purchasePrice: 1200000,
-    purchaseYear: new Date().getFullYear() - 5,
-    currentValue: 1500000,
-    description: "Bought 5 years ago, carrying the tax burden",
-  },
-  youngFirstTimeBuyer: {
-    name: "Young First-Time Buyer",
-    icon: <Home />,
-    purchasePrice: 800000,
-    purchaseYear: new Date().getFullYear(),
-    currentValue: 800000,
-    description: "Full market value, no Prop 13 benefit",
-  },
-  longTimeHomeowner: {
-    name: "Long-Time Homeowner",
-    icon: <Home />,
-    purchasePrice: 150000,
-    purchaseYear: new Date().getFullYear() - 30,
-    currentValue: 800000,
-    description: "Capped growth, decades of Prop 13 protection",
-  },
-  recentCommercialBuyer: {
-    name: "Recent Commercial Buyer",
-    icon: <Business />,
-    purchasePrice: 2000000,
-    purchaseYear: new Date().getFullYear() - 2,
-    currentValue: 2000000,
-    description: "Full market value, no legacy benefit",
-  },
-  corporateEntityOwner: {
-    name: "Corporate Entity Owner",
-    icon: <Store />,
-    purchasePrice: 2000000,
-    purchaseYear: new Date().getFullYear() - 45,
-    currentValue: 10000000,
-    description: "Loophole: entity ownership avoids reassessment",
-  },
-  custom: {
-    name: "Custom",
-    icon: <Calculate />,
-    purchasePrice: 500000,
-    purchaseYear: new Date().getFullYear() - 10,
-    currentValue: 500000,
-    description: "All fields editable",
-  },
-};
-
-const useProp13Results = (
-  purchasePrice,
-  purchaseYear,
-  currentValue,
-  loopholeClosed,
-) =>
-  useMemo(
-    () =>
-      calculateProp13Results({
-        purchasePrice,
-        purchaseYear,
-        currentValue,
-        loopholeClosed,
-      }),
-    [purchasePrice, purchaseYear, currentValue, loopholeClosed],
-  );
-
-const LoopholeTab = ({ loopholeClosed, handleLoopholeToggle }) => {
-  const p1 = PERSONAS.recentCommercialBuyer;
-  const p2 = PERSONAS.corporateEntityOwner;
-
-  const r1 = useProp13Results(
-    p1.purchasePrice,
-    p1.purchaseYear,
-    p1.currentValue,
-    false,
-  );
-  const r2 = useProp13Results(
-    p2.purchasePrice,
-    p2.purchaseYear,
-    p2.currentValue,
-    loopholeClosed,
-  );
-
-  const r1Tax = r1.annualTax;
-  const r2Tax = r2.loopholeAnnualTax.annualTax;
-  const r1Rate = p1.currentValue > 0 ? r1Tax / p1.currentValue : 0;
-  const r2Rate = p2.currentValue > 0 ? r2Tax / p2.currentValue : 0;
-
-  const ratio = r2Rate > 0 ? r1Rate / r2Rate : 0;
-
-  return (
-    <Box sx={{ animation: "fadeInUp 0.8s ease-out" }}>
-      <InputSection
-        title="The Commercial Property Transfer Loophole"
-        icon={<Store />}
-      >
-        <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
-          A second layer of asymmetry exists for commercial real estate. Under
-          current law, if a corporation or partnership owns commercial property,
-          the property can stay deeded to the entity even when ownership changes
-          hands -- effectively transferring control without triggering
-          reassessment.
-        </Typography>
-        <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
-          <strong>The key rule:</strong> No single partner may exceed 50%
-          control of the entity. As long as ownership is split among partners
-          each holding ≤50%, no "change in ownership" is triggered and the low
-          assessed value is preserved.
-        </Typography>
-        <Typography variant="body2" sx={{ lineHeight: 1.8 }}>
-          This means a corporate entity can hold a $10M property purchased in
-          1980 for $2M assessed value indefinitely -- even as the business
-          changes hands repeatedly.
-        </Typography>
-      </InputSection>
-
-      <InputSection title="Interactive Demonstration" icon={<Calculate />}>
-        <Grid container spacing={3}>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <ResultCard
-              title={p1.name}
-              value={r1Tax}
-              icon={p1.icon}
-              label={p1.description}
-              subtitle={`Assessed Value: ${formatCurrency(Math.round(r1.assessedValue))}`}
-              resultColor="#ef4444"
-            />
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <ResultCard
-              title={p2.name}
-              value={r2Tax}
-              icon={p2.icon}
-              label={p2.description}
-              subtitle={`Assessed Value: ${formatCurrency(Math.round(r2.loopholeAnnualTax.assessedValue))}`}
-              resultColor="#10b981"
-            />
-          </Grid>
-        </Grid>
-
-        <Box
-          sx={{
-            mt: 4,
-            display: "flex",
-            alignItems: "center",
-            gap: 2,
-            p: 2,
-            backgroundColor: "rgba(139, 92, 246, 0.05)",
-            borderRadius: 2,
-            border: "1px solid rgba(139, 92, 246, 0.2)",
-          }}
-        >
-          <Typography variant="body2" sx={{ flex: 1, fontWeight: 600 }}>
-            Toggle Loophole Status for Corporate Entity
-          </Typography>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <Typography variant="body2" color="text.secondary">
-              {loopholeClosed ? "Closed" : "Open"}
-            </Typography>
-            <Switch
-              checked={!loopholeClosed}
-              onChange={handleLoopholeToggle}
-              sx={{
-                "& .MuiSwitch-thumb": { backgroundColor: "#8b5cf6" },
-                "& .MuiSwitch-track": {
-                  backgroundColor: "rgba(139, 92, 246, 0.3)",
-                },
-              }}
-            />
-            <MuiTooltip
-              title="Closing the loophole triggers full reassessment"
-              placement="top"
-            >
-              <HelpOutline sx={{ color: "text.secondary" }} />
-            </MuiTooltip>
-          </Box>
-        </Box>
-
-        <Box sx={{ mt: 3 }}>
-          <Typography variant="body2" color="text.secondary">
-            <strong>Impact:</strong>{" "}
-            {loopholeClosed
-              ? `With the loophole closed, the Corporate Entity Owner is reassessed to full market value and pays a ${(r2Rate * 100).toFixed(2)}% effective property tax rate—aligned with recent commercial buyers.`
-              : `The Recent Commercial Buyer pays ${ratio.toFixed(1)}x the effective property tax rate (${(r1Rate * 100).toFixed(2)}% vs. ${(r2Rate * 100).toFixed(2)}%) of the Corporate Entity Owner per dollar of market value, solely due to the ownership structure loophole.`}
-          </Typography>
-        </Box>
-      </InputSection>
-
-      <InputSection title="Statewide Revenue Impact" icon={<PieChartIcon />}>
-        <Grid container spacing={3}>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <ResultCard
-              title="Loophole Revenue Impact"
-              value={LOOP_HOLE_REVENUE_IMPACT}
-              icon={<MonetizationOn />}
-              label="Annual revenue if loophole is closed"
-              resultColor="#8b5cf6"
-            />
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Box sx={{ p: 2 }}>
-              <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
-                The CA Board of Equalization estimated closing this loophole
-                would raise up to <strong>$269 million annually</strong>.
-              </Typography>
-              <Typography variant="body2" sx={{ lineHeight: 1.8 }}>
-                Multiple legislative attempts (2014, 2015, 2018, 2020) to close
-                it have failed.
-              </Typography>
-            </Box>
-          </Grid>
-        </Grid>
-      </InputSection>
-    </Box>
-  );
-};
-
-const PERSONA_KEYS = Object.keys(PERSONAS);
 
 export const Prop13Analysis = ({
   searchParams,
@@ -364,68 +142,8 @@ export const Prop13Analysis = ({
   );
 
   const chartData = useMemo(
-    () => ({
-      labels: results.timeSeriesData.labels,
-      datasets: [
-        {
-          label: "Actual Cumulative Taxes (Prop 13)",
-          data: results.timeSeriesData.actualCumulative,
-          borderColor: "#d4af57",
-          backgroundColor: "rgba(212, 175, 87, 0.12)",
-          fill: true,
-          tension: 0.3,
-          pointRadius: 3,
-          pointHoverRadius: 6,
-        },
-        {
-          label: "Fair Tax (Revenue Neutral Rate)",
-          data: results.timeSeriesData.fairTaxCumulative,
-          borderColor: "#ef4444",
-          backgroundColor: "rgba(239, 68, 68, 0.05)",
-          fill: true,
-          tension: 0.3,
-          pointRadius: 3,
-          pointHoverRadius: 6,
-          borderDash: [5, 5],
-        },
-      ],
-    }),
+    () => buildSavingsChartData(results.timeSeriesData),
     [results.timeSeriesData],
-  );
-
-  const chartOptions = useMemo(
-    () => ({
-      responsive: true,
-      maintainAspectRatio: true,
-      aspectRatio: 2,
-      plugins: {
-        legend: {
-          display: true,
-          position: "top",
-          labels: { color: DARK_CHART_THEME.textColor },
-        },
-        tooltip: {
-          callbacks: {
-            label: (ctx) =>
-              `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}`,
-          },
-        },
-      },
-      scales: {
-        y: {
-          ticks: {
-            color: DARK_CHART_THEME.tickColor,
-            callback: (v) => formatCompactCurrency(v),
-          },
-          grid: { color: DARK_CHART_THEME.gridColor },
-        },
-        x: {
-          ticks: { color: DARK_CHART_THEME.tickColor },
-          grid: { color: DARK_CHART_THEME.gridColor },
-        },
-      },
-    }),
-    [],
   );
 
   return (
@@ -738,7 +456,7 @@ export const Prop13Analysis = ({
                     under market-based taxation
                   </Typography>
                   <Box sx={{ mt: 3 }}>
-                    <Line data={chartData} options={chartOptions} />
+                    <Line data={chartData} options={SAVINGS_CHART_OPTIONS} />
                   </Box>
                 </CardContent>
               </Card>
