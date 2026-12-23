@@ -124,9 +124,15 @@ function GroupRows({ group, rate }) {
 
 /**
  * Total tax, a bar of where the income goes, and what each group of taxes
- * (from `groupTaxes`) takes in total and from the next dollar (`rates`, already rounded).
+ * (from `groupTaxes`) takes in total and from the next dollar of `incomeName` (`rates`, already rounded).
  */
-export function TaxSummary({ totalIncome, totalTax, groups, rates }) {
+export function TaxSummary({
+  totalIncome,
+  totalTax,
+  groups,
+  rates,
+  incomeName,
+}) {
   const rows = groups
     .map((group, i) => ({ group, rate: rates[i] }))
     .filter(({ group, rate }) => group.amount !== 0 || rate !== 0);
@@ -195,6 +201,8 @@ export function TaxSummary({ totalIncome, totalTax, groups, rates }) {
             </TableCell>
             <TableCell align="right" sx={headSx}>
               Next $1
+              <br />
+              of {incomeName}
             </TableCell>
           </TableRow>
         </TableHead>

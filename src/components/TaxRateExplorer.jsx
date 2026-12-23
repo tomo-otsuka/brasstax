@@ -11,11 +11,7 @@ import {
   STATE_JURISDICTIONS,
 } from "../constants";
 import { calculateTax } from "../taxFunctions";
-import {
-  groupTaxes,
-  nextDollarRates,
-  taxRateSeries,
-} from "../utils/taxRateExplorer";
+import { groupTaxes, taxRateSeries } from "../utils/taxRateExplorer";
 import { useUrlState, numberParam, enumParam } from "./common/useUrlState";
 import { useCityTax } from "./common/useCityTax";
 import { CityTaxField } from "./common/CityTaxField";
@@ -33,6 +29,8 @@ import {
   Box,
   TextField,
   MenuItem,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
   Accordion,
   AccordionSummary,
@@ -43,6 +41,22 @@ import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
+
+/** The kinds of income the chart can vary, by `chartIncome` value. */
+const CHART_INCOMES = {
+  wages: {
+    name: "wages",
+    button: "Wages",
+    axisTitle: "Ordinary income (wages)",
+    caption: "Tax on your next dollar of wages",
+  },
+  gains: {
+    name: "gains",
+    button: "Long-term gains",
+    axisTitle: "Long-term capital gains",
+    caption: "Tax on your next dollar of long-term gains",
+  },
+};
 
 export const TaxRateExplorer = ({
   searchParams,
@@ -88,46 +102,69 @@ export const TaxRateExplorer = ({
     fieldProps: cityFieldProps,
   } = useCityTax(url, selectedState);
 
-  const otherIncome = shortTermCapitalGains + longTermCapitalGains;
-  const { groups, totalTax, rates, chartData, chartOptions } = useMemo(() => {
-    const taxAt = (wages) =>
-      calculateTax({
-        jurisdiction: JurisdictionEnum.FEDERAL.name,
-        filingStatus,
-        ordinaryIncome: wages,
-        shortTermCapitalGains,
-        longTermCapitalGains,
-        stateJurisdiction: selectedState,
-        city,
+  const [chartIncome, setChartIncome] = useUrlState(
+    url,
+    "chartIncome",
+    enumParam(Object.keys(CHART_INCOMES), "wages"),
+  );
+  const { name: incomeName, axisTitle, caption } = CHART_INCOMES[chartIncome];
+
+  const totalIncome =
+    ordinaryIncome + shortTermCapitalGains + longTermCapitalGains;
+  const { groups, totalTax, rates, hasJumps, chartData, chartOptions } =
+    useMemo(() => {
+      const isGains = chartIncome === "gains";
+      const income = isGains ? longTermCapitalGains : ordinaryIncome;
+      // Tax with `amount` of the charted income and everything else as entered
+      const taxAt = (amount) =>
+        calculateTax({
+          jurisdiction: JurisdictionEnum.FEDERAL.name,
+          filingStatus,
+          ordinaryIncome: isGains ? ordinaryIncome : amount,
+          shortTermCapitalGains,
+          longTermCapitalGains: isGains ? amount : longTermCapitalGains,
+          stateJurisdiction: selectedState,
+          city,
+        });
+      const taxBreakdown = taxAt(income);
+      const taxGroups = groupTaxes(
+        taxBreakdown,
+        JurisdictionNameToEnum[selectedState].readable,
+      );
+      const series = taxRateSeries({
+        income,
+        otherIncome: totalIncome - income,
+        taxAt,
       });
-    const taxBreakdown = taxAt(ordinaryIncome);
-    const taxGroups = groupTaxes(
-      taxBreakdown,
-      JurisdictionNameToEnum[selectedState].readable,
-    );
-    const nextRates = nextDollarRates(ordinaryIncome, taxAt);
-    return {
-      groups: taxGroups,
-      totalTax: taxBreakdown["Total Tax"],
-      rates: nextRates,
-      chartData: buildRateChartData({
-        ...taxRateSeries({ ordinaryIncome, otherIncome, taxAt }),
+      const { nextRates, jumps } = series;
+      return {
         groups: taxGroups,
-      }),
-      chartOptions: buildRateChartOptions({
-        income: ordinaryIncome,
-        rate: nextRates.reduce((sum, rate) => sum + rate, 0),
-      }),
-    };
-  }, [
-    ordinaryIncome,
-    shortTermCapitalGains,
-    longTermCapitalGains,
-    otherIncome,
-    filingStatus,
-    selectedState,
-    city,
-  ]);
+        totalTax: taxBreakdown["Total Tax"],
+        rates: nextRates,
+        hasJumps: jumps.length > 0,
+        chartData: buildRateChartData({ ...series, groups: taxGroups }),
+        chartOptions: buildRateChartOptions({
+          marker: {
+            income,
+            rate: nextRates.reduce((sum, rate) => sum + rate, 0),
+          },
+          jumps,
+          incomeName,
+          axisTitle,
+        }),
+      };
+    }, [
+      ordinaryIncome,
+      shortTermCapitalGains,
+      longTermCapitalGains,
+      totalIncome,
+      filingStatus,
+      selectedState,
+      city,
+      chartIncome,
+      incomeName,
+      axisTitle,
+    ]);
 
   return (
     <Box sx={{ flexGrow: 1, padding: { xs: 2, md: 3 } }}>
@@ -285,31 +322,65 @@ export const TaxRateExplorer = ({
         <Grid container spacing={{ xs: 3, lg: 5 }}>
           <Grid size={{ xs: 12, lg: 4 }}>
             <TaxSummary
-              totalIncome={ordinaryIncome + otherIncome}
+              totalIncome={totalIncome}
               totalTax={totalTax}
               groups={groups}
               rates={rates}
+              incomeName={incomeName}
             />
           </Grid>
           <Grid size={{ xs: 12, lg: 8 }}>
-            <Typography
-              component="h2"
-              variant="body2"
-              color="text.secondary"
-              sx={{ mb: 1 }}
+            <Box
+              sx={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 1.5,
+                mb: 1.5,
+              }}
             >
-              Tax on your next dollar, as your wages change
-              {otherIncome > 0 && " and your gains stay the same"}
-            </Typography>
+              <Typography component="h2" variant="body2" color="text.secondary">
+                {caption}
+              </Typography>
+              <ToggleButtonGroup
+                exclusive
+                size="small"
+                value={chartIncome}
+                onChange={(_, value) => value && setChartIncome(value)}
+                aria-label="Income on the chart"
+              >
+                {Object.entries(CHART_INCOMES).map(([value, { button }]) => (
+                  <ToggleButton
+                    key={value}
+                    value={value}
+                    sx={{ minHeight: 44, px: 2, textTransform: "none" }}
+                  >
+                    {button}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+            </Box>
             <Box sx={{ position: "relative", height: { xs: 320, sm: 400 } }}>
               <Line
                 data={chartData}
                 options={chartOptions}
                 plugins={RATE_CHART_PLUGINS}
                 role="img"
-                aria-label="Share of the next dollar of wages taken by each group of taxes, stacked, and average tax rate, by wages"
+                aria-label={`Share of the next dollar of ${incomeName} taken by each group of taxes, stacked, and average tax rate, by ${incomeName}`}
               />
             </Box>
+            {hasJumps && (
+              <Typography
+                variant="caption"
+                component="p"
+                color="text.secondary"
+                sx={{ mt: 1 }}
+              >
+                ▼ Tax jumps by a one-time amount at this income. Tap or point
+                near it for the amount.
+              </Typography>
+            )}
           </Grid>
         </Grid>
       </Card>
@@ -327,8 +398,8 @@ export const TaxRateExplorer = ({
         <AccordionDetails sx={{ px: 3, pb: 4 }}>
           <Typography color="text.secondary" sx={{ mb: 2 }}>
             The summary shows your total tax. The chart shows how much of each
-            extra dollar of wages goes to tax, from zero to about twice your
-            income.
+            extra dollar of wages, or of long-term gains, goes to tax, from zero
+            to about twice your amount.
             <br />
             <br />
             <a
@@ -366,10 +437,18 @@ export const TaxRateExplorer = ({
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                 <strong>Stacked layers</strong> show your{" "}
                 <strong>marginal rate</strong>: the tax on the next dollar of
-                wages, with your gains held the same. The dashed line marks your
-                income, and the dimmed part past it shows what a raise would
-                cost. Narrow spikes are places where a tax jumps or a credit
-                ends; the tallest are cut off.
+                wages or long-term gains, with your other income held the same.
+                The dashed line marks your income, and the dimmed part past it
+                shows what earning more would cost. A small triangle marks an
+                income where tax jumps by a one-time amount, such as when a
+                credit ends. Rates above 70% are cut off.
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                <strong>Capital gains</strong> covers the federal tax on
+                long-term gains, the 3.8% net investment income tax and
+                Washington&apos;s gains tax. Other states tax gains with other
+                income, so that part is in the state row. Short-term gains are
+                taxed like wages, in the federal row.
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                 <strong>The white line</strong> shows your{" "}

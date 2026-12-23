@@ -6,9 +6,11 @@ import { roundRate } from "../../utils/taxRateExplorer";
 const AVERAGE_RATE_LABEL = "Average rate";
 const SURFACE_COLOR = "#0f1012";
 const LABEL_FONT = "Inter, -apple-system, sans-serif";
-// A tax that jumps at one income can take several times a step's dollars. Cut
-// those spikes off rather than flatten the rest; the tooltip has the figure.
+// Near $1M, New York takes back its lower brackets so fast that rates pass 100%.
+// Cut that off rather than flatten the rest; the tooltip has the full rate.
 const MAX_RATE_SHOWN = 0.7;
+// How near the pointer has to be to a jump for the tooltip to name it.
+const JUMP_HOVER_PX = 10;
 
 // Sit in the half of the plot away from the pointer, so the tooltip never
 // hides the layers it describes.
@@ -76,8 +78,17 @@ const formatIncomeTick = (income) => {
   return `$${income}`;
 };
 
-/** Chart options, with `marker` (`{ income, rate }`) as the user's position. */
-export const buildRateChartOptions = (marker) => ({
+/**
+ * Chart options for the kind of income on the x axis (`incomeName`, such as
+ * "wages"), with `marker` (`{ income, rate }`) as the user's position and
+ * `jumps` from `taxRateSeries`.
+ */
+export const buildRateChartOptions = ({
+  marker,
+  jumps,
+  incomeName,
+  axisTitle,
+}) => ({
   responsive: true,
   // Fill the fixed-height container instead of shrinking with phone widths.
   maintainAspectRatio: false,
@@ -125,7 +136,7 @@ export const buildRateChartOptions = (marker) => ({
       },
       title: {
         display: true,
-        text: "Ordinary income (wages)",
+        text: axisTitle,
         color: DARK_CHART_THEME.textColor,
         font: { size: 13, weight: "500" },
       },
@@ -144,6 +155,7 @@ export const buildRateChartOptions = (marker) => ({
   },
   plugins: {
     youMarker: marker,
+    jumpMarkers: { jumps },
     // The summary beside the chart names each color.
     legend: { display: false },
     tooltip: {
@@ -165,7 +177,7 @@ export const buildRateChartOptions = (marker) => ({
       callbacks: {
         title: (items) =>
           items.length
-            ? `At ${formatCurrency(items[0].parsed.x)} of wages`
+            ? `At ${formatCurrency(items[0].parsed.x)} of ${incomeName}`
             : "",
         label: (context) =>
           `${context.dataset.label}: ${formatRate(context.parsed.y)}`,
@@ -173,7 +185,23 @@ export const buildRateChartOptions = (marker) => ({
           const nextDollar = items
             .filter((item) => item.dataset.label !== AVERAGE_RATE_LABEL)
             .reduce((sum, item) => sum + roundRate(item.parsed.y), 0);
-          return `Tax on the next dollar: ${formatRate(nextDollar)}`;
+          const lines = [`Tax on the next dollar: ${formatRate(nextDollar)}`];
+          if (items.length) {
+            const { x } = items[0].chart.scales;
+            const pointer = x.getPixelForValue(items[0].parsed.x);
+            jumps
+              .filter(
+                ({ income }) =>
+                  Math.abs(x.getPixelForValue(income) - pointer) <=
+                  JUMP_HOVER_PX,
+              )
+              .forEach(({ income, amount }) =>
+                lines.push(
+                  `One-time ${amount > 0 ? "jump" : "drop"} at ${formatCurrency(income)}: ${formatCurrency(Math.abs(amount))}`,
+                ),
+              );
+          }
+          return lines;
         },
       },
     },
@@ -249,6 +277,32 @@ export const youMarkerPlugin = {
   },
 };
 
+/** A small triangle above each income where tax jumps by a one-time amount. */
+export const jumpMarkersPlugin = {
+  id: "jumpMarkers",
+  afterDatasetsDraw: ({ ctx, chartArea, scales }, _, { jumps }) => {
+    ctx.save();
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = SURFACE_COLOR;
+    ctx.lineWidth = 2;
+    jumps.forEach(({ income, rate }) => {
+      const x = scales.x.getPixelForValue(income);
+      const tip = Math.max(
+        chartArea.top + 10,
+        scales.y.getPixelForValue(rate) - 2,
+      );
+      ctx.beginPath();
+      ctx.moveTo(x, tip);
+      ctx.lineTo(x - 5, tip - 9);
+      ctx.lineTo(x + 5, tip - 9);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+    });
+    ctx.restore();
+  },
+};
+
 /** Vertical guide at the income the tooltip describes. */
 export const hoverGuidePlugin = {
   id: "hoverGuide",
@@ -267,4 +321,8 @@ export const hoverGuidePlugin = {
   },
 };
 
-export const RATE_CHART_PLUGINS = [youMarkerPlugin, hoverGuidePlugin];
+export const RATE_CHART_PLUGINS = [
+  jumpMarkersPlugin,
+  youMarkerPlugin,
+  hoverGuidePlugin,
+];

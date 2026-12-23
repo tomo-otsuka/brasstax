@@ -24,6 +24,7 @@ const renderSummary = (props) =>
         group("state", "Texas income", []),
       ]}
       rates={[0.22, 0.077, 0]}
+      incomeName="wages"
       {...props}
     />,
   );
