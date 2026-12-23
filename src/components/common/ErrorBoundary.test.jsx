@@ -59,4 +59,20 @@ describe("ErrorBoundary", () => {
 
     expect(screen.getByText("Recovered safely")).toBeInTheDocument();
   });
+
+  test("offers a reload when a page's code fails to load", () => {
+    const MissingChunk = () => {
+      throw Object.assign(new Error("Loading chunk 1 failed"), {
+        name: "ChunkLoadError",
+      });
+    };
+    const onReload = jest.fn();
+    render(
+      <ErrorBoundary resetKey="/a" onReload={onReload}>
+        <MissingChunk />
+      </ErrorBoundary>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Reload Page" }));
+    expect(onReload).toHaveBeenCalledTimes(1);
+  });
 });

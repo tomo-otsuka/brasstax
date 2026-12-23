@@ -16,7 +16,30 @@ import {
 } from "@mui/material";
 import { formatSignedCurrency } from "../../utils/formatters";
 
+// Keyed by the sign of the joint-minus-separate difference in whole dollars.
+const OUTCOMES = {
+  1: {
+    title: "Separate Filing may lower estimated liability",
+    color: "error.light",
+    bgcolor: "rgba(244, 63, 94, 0.1)",
+  },
+  [-1]: {
+    title: "Joint Filing is Estimated to be More Beneficial",
+    color: "success.light",
+    bgcolor: "rgba(16, 185, 129, 0.1)",
+  },
+  0: {
+    title: "Both ways of filing cost the same",
+    color: "text.primary",
+    bgcolor: "rgba(161, 161, 170, 0.1)",
+  },
+};
+
 export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
+  const totalDifference = taxMarried["Total Tax"] - taxMFSCombined["Total Tax"];
+  const outcome =
+    OUTCOMES[Math.sign(Math.round(totalDifference))] || OUTCOMES[0];
+
   return (
     <>
       <Grid container spacing={3} sx={{ mb: 4 }}>
@@ -68,26 +91,18 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
                 sx={{
                   p: 2,
                   borderRadius: 1,
-                  bgcolor:
-                    taxMarried["Total Tax"] < taxMFSCombined["Total Tax"]
-                      ? "rgba(16, 185, 129, 0.1)"
-                      : "rgba(244, 63, 94, 0.1)",
-                  color:
-                    taxMarried["Total Tax"] < taxMFSCombined["Total Tax"]
-                      ? "success.light"
-                      : "error.light",
+                  bgcolor: outcome.bgcolor,
+                  color: outcome.color,
                 }}
               >
                 <Typography variant="subtitle1" fontWeight="bold">
-                  {taxMarried["Total Tax"] < taxMFSCombined["Total Tax"]
-                    ? "Joint Filing is Estimated to be More Beneficial"
-                    : "Separate Filing may lower estimated liability"}
+                  {outcome.title}
                 </Typography>
                 <Typography variant="body2">
                   Difference: $
-                  {Math.abs(
-                    taxMarried["Total Tax"] - taxMFSCombined["Total Tax"],
-                  ).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                  {Math.abs(totalDifference).toLocaleString(undefined, {
+                    maximumFractionDigits: 0,
+                  })}
                 </Typography>
               </Box>
             </CardContent>
@@ -161,7 +176,7 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
           component={Paper}
           elevation={0}
           variant="outlined"
-          sx={{ borderRadius: 1, overflow: "hidden" }}
+          sx={{ borderRadius: 1, overflowX: "auto" }}
         >
           <Table aria-label="mfs comparison table" size="medium">
             <TableHead>

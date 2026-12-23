@@ -1,16 +1,12 @@
 import React, { useState, useMemo } from "react";
+import { NumberField } from "./common/NumberField";
 import {
   JurisdictionEnum,
   STATE_VALUES,
   STATE_JURISDICTIONS,
 } from "../constants";
 import { calculateMarriagePenalty } from "../utils/marriagePenalty";
-import {
-  useUrlState,
-  numberParam,
-  enumParam,
-  handleNumberInput,
-} from "./common/useUrlState";
+import { useUrlState, numberParam, enumParam } from "./common/useUrlState";
 import { useCityTax } from "./common/useCityTax";
 import { CityTaxField } from "./common/CityTaxField";
 import { usePageMeta } from "./common/usePageMeta";
@@ -146,7 +142,16 @@ export function MarriagePenalty({
       <Box component="header" sx={{ mb: 3 }}>
         <Grid container spacing={2} alignItems="center">
           <Grid size="grow">
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1 }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                flexWrap: "wrap",
+                columnGap: 2,
+                rowGap: 1,
+                mb: 1,
+              }}
+            >
               <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
                 Marriage Penalty Calculator
               </Typography>
@@ -223,31 +228,29 @@ export function MarriagePenalty({
                 </Box>
                 <Grid container spacing={1.5}>
                   <Grid size={{ xs: 12, sm: 4 }}>
-                    <TextField
+                    <NumberField
                       label="Income"
-                      type="number"
                       value={ordinaryIncome1}
-                      onChange={handleNumberInput(setOrdinaryIncome1)}
+                      onValueChange={setOrdinaryIncome1}
+                      min={0}
                       fullWidth
                       size="small"
                     />
                   </Grid>
                   <Grid size={{ xs: 6, sm: 4 }}>
-                    <TextField
+                    <NumberField
                       label="ST Gains"
-                      type="number"
                       value={shortTermCapitalGains1}
-                      onChange={handleNumberInput(setShortTermCapitalGains1)}
+                      onValueChange={setShortTermCapitalGains1}
                       fullWidth
                       size="small"
                     />
                   </Grid>
                   <Grid size={{ xs: 6, sm: 4 }}>
-                    <TextField
+                    <NumberField
                       label="LT Gains"
-                      type="number"
                       value={longTermCapitalGains1}
-                      onChange={handleNumberInput(setLongTermCapitalGains1)}
+                      onValueChange={setLongTermCapitalGains1}
                       fullWidth
                       size="small"
                     />
@@ -272,31 +275,29 @@ export function MarriagePenalty({
                 </Box>
                 <Grid container spacing={1.5}>
                   <Grid size={{ xs: 12, sm: 4 }}>
-                    <TextField
+                    <NumberField
                       label="Income"
-                      type="number"
                       value={ordinaryIncome2}
-                      onChange={handleNumberInput(setOrdinaryIncome2)}
+                      onValueChange={setOrdinaryIncome2}
+                      min={0}
                       fullWidth
                       size="small"
                     />
                   </Grid>
                   <Grid size={{ xs: 6, sm: 4 }}>
-                    <TextField
+                    <NumberField
                       label="ST Gains"
-                      type="number"
                       value={shortTermCapitalGains2}
-                      onChange={handleNumberInput(setShortTermCapitalGains2)}
+                      onValueChange={setShortTermCapitalGains2}
                       fullWidth
                       size="small"
                     />
                   </Grid>
                   <Grid size={{ xs: 6, sm: 4 }}>
-                    <TextField
+                    <NumberField
                       label="LT Gains"
-                      type="number"
                       value={longTermCapitalGains2}
-                      onChange={handleNumberInput(setLongTermCapitalGains2)}
+                      onValueChange={setLongTermCapitalGains2}
                       fullWidth
                       size="small"
                     />
@@ -312,6 +313,8 @@ export function MarriagePenalty({
         <Tabs
           value={tabValue}
           onChange={handleTabChange}
+          variant="scrollable"
+          scrollButtons="auto"
           aria-label="analysis tabs"
         >
           <Tab

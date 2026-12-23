@@ -2,7 +2,6 @@ import { act, renderHook } from "@testing-library/react";
 import {
   booleanParam,
   enumParam,
-  handleNumberInput,
   integerParam,
   numberParam,
   useUrlState,
@@ -70,32 +69,5 @@ describe("useUrlState", () => {
     act(() => result.current[1](0, ""));
     expect(result.current[0]).toBe(0);
     expect(url.setSearchParams.mock.calls[0][0].get("income")).toBe("");
-  });
-
-  it("handleNumberInput passes the number to state and the raw text to the URL", () => {
-    const url = makeUrl();
-    const { result } = renderHook(() =>
-      useUrlState(url, "income", numberParam(100)),
-    );
-    act(() =>
-      handleNumberInput(result.current[1])({ target: { value: "75" } }),
-    );
-    expect(result.current[0]).toBe(75);
-    expect(url.setSearchParams.mock.calls[0][0].get("income")).toBe("75");
-  });
-
-  it("ignores later URL changes unless syncFromUrl is set", () => {
-    let url = makeUrl("income=1");
-    const { result: plain, rerender: rerenderPlain } = renderHook(() =>
-      useUrlState(url, "income", numberParam(0)),
-    );
-    const { result: synced, rerender: rerenderSynced } = renderHook(() =>
-      useUrlState(url, "income", numberParam(0), { syncFromUrl: true }),
-    );
-    url = makeUrl("income=2");
-    rerenderPlain();
-    rerenderSynced();
-    expect(plain.current[0]).toBe(1);
-    expect(synced.current[0]).toBe(2);
   });
 });

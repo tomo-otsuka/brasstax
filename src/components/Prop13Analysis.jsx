@@ -37,6 +37,7 @@ import {
   getNumericParam,
   updateSearchParams as applySearchParams,
 } from "../utils/urlParams";
+import { NumberField } from "./common/NumberField";
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
 import { TaxYearBadge } from "./common/TaxYearBadge";
@@ -129,14 +130,9 @@ export const Prop13Analysis = ({
     updateSearchParams("loopholeClosed", !e.target.checked);
   };
 
-  const safePurchaseYear = Math.min(
-    currentYear,
-    Math.max(1978, Number(purchaseYear) || currentYear),
-  );
-
   const results = useProp13Results(
     Number(purchasePrice) || 0,
-    safePurchaseYear,
+    purchaseYear,
     Number(currentValue) || 0,
     loopholeClosed,
   );
@@ -218,6 +214,8 @@ export const Prop13Analysis = ({
         <Tabs
           value={mode}
           onChange={handleModeChange}
+          variant="scrollable"
+          scrollButtons="auto"
           sx={{
             "& .MuiTab-root": {
               textTransform: "none",
@@ -295,7 +293,7 @@ export const Prop13Analysis = ({
                     const val = e.target.value.replace(/[^\d]/g, "");
                     const numVal = val ? Number(val) : "";
                     setPurchasePrice(numVal);
-                    updateSearchParams("purchasePrice", numVal);
+                    updateSearchParams("purchasePrice", numVal || 0);
                   }}
                   InputProps={{
                     startAdornment: (
@@ -306,21 +304,21 @@ export const Prop13Analysis = ({
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
+                <NumberField
                   fullWidth
                   label="Purchase Year"
-                  type="number"
                   value={purchaseYear}
-                  onChange={(e) => {
-                    setPurchaseYear(Number(e.target.value));
-                    updateSearchParams("purchaseYear", e.target.value);
+                  onValueChange={(year) => {
+                    setPurchaseYear(year);
+                    updateSearchParams("purchaseYear", year);
                   }}
+                  min={1978}
+                  max={currentYear}
                   InputProps={{
                     endAdornment: (
                       <InputAdornment position="end">yr</InputAdornment>
                     ),
                   }}
-                  inputProps={{ min: 1978, max: new Date().getFullYear() }}
                   sx={{ mb: 2 }}
                 />
               </Grid>
@@ -336,7 +334,7 @@ export const Prop13Analysis = ({
                     const val = e.target.value.replace(/[^\d]/g, "");
                     const numVal = val ? Number(val) : "";
                     setCurrentValue(numVal);
-                    updateSearchParams("currentValue", numVal);
+                    updateSearchParams("currentValue", numVal || 0);
                   }}
                   InputProps={{
                     startAdornment: (
@@ -455,7 +453,7 @@ export const Prop13Analysis = ({
                     Cumulative property taxes paid vs. what you would've paid
                     under market-based taxation
                   </Typography>
-                  <Box sx={{ mt: 3 }}>
+                  <Box sx={{ mt: 3, height: { xs: 300, sm: 380, md: 480 } }}>
                     <Line data={chartData} options={SAVINGS_CHART_OPTIONS} />
                   </Box>
                 </CardContent>

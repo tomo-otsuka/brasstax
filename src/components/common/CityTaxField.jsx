@@ -1,4 +1,5 @@
 import React from "react";
+import { NumberField } from "./NumberField";
 import {
   MenuItem,
   TextField,
@@ -6,7 +7,6 @@ import {
   ToggleButtonGroup,
 } from "@mui/material";
 import { hasCommuterRate } from "../../utils/cityTax";
-import { handleNumberInput } from "./useUrlState";
 
 const percent = (rate) =>
   `${(rate * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
@@ -90,15 +90,16 @@ export function CityTaxField({
         </ToggleButtonGroup>
       )}
       {selected?.isOther && (
-        <TextField
+        <NumberField
           label="City Tax Rate (%)"
-          type="number"
           value={cityRate}
-          onChange={handleNumberInput(onRateChange)}
+          onValueChange={onRateChange}
+          min={0}
+          max={100}
           fullWidth
           variant="filled"
           size="small"
-          inputProps={{ step: 0.1, min: 0, max: 100 }}
+          inputProps={{ step: 0.1 }}
           sx={{ mt: 1.5 }}
         />
       )}

@@ -28,4 +28,9 @@ describe("ResultCard", () => {
     expect(screen.getByText("Sub")).toBeInTheDocument();
     expect(screen.getByText("child content")).toBeInTheDocument();
   });
+
+  test("puts the minus sign before the dollar sign", () => {
+    render(<ResultCard title="T" value={-1234.5} />);
+    expect(screen.getByText("-$1,234.50")).toBeInTheDocument();
+  });
 });
