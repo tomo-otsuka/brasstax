@@ -12,6 +12,7 @@ import {
 import { TOOLS } from "./tools.jsx";
 import { LandingPage } from "./components/LandingPage.jsx";
 import { Disclaimer } from "./components/common/Disclaimer.jsx";
+import { useScrollToTopOnNavigate } from "./components/common/useScrollToTopOnNavigate.js";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { ReactComponent as Logo } from "./brasstax-logo.svg";
 import {
@@ -90,6 +91,7 @@ const navItems = TOOLS.map((tool) => ({
 }));
 
 function App() {
+  useScrollToTopOnNavigate();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();

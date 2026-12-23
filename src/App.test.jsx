@@ -25,6 +25,11 @@ const renderAt = (hash) => {
 };
 
 describe("App routing", () => {
+  beforeEach(() => {
+    // jsdom does not implement scrollTo, which redirects trigger.
+    window.scrollTo = jest.fn();
+  });
+
   afterEach(() => {
     window.location.hash = "";
   });
