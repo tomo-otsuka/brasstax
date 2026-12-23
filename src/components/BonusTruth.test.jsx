@@ -50,7 +50,21 @@ describe("BonusTruth Component", () => {
 
     fireEvent.change(bonusInput, { target: { value: "0" } });
 
-    expect(screen.getByText(/EXACT WITHHOLDING MATCH/i)).toBeInTheDocument();
+    expect(screen.getByText(/NO BONUS ENTERED/i)).toBeInTheDocument();
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
+  });
+
+  test("quotes the blended withholding rate for bonuses over $1M", () => {
+    render(
+      <BonusTruth
+        searchParams={
+          new URLSearchParams("annualSalary=700000&bonusAmount=3000000")
+        }
+      />,
+    );
+    // ($1M * 22% + $2M * 37%) / $3M
+    expect(
+      screen.getByText(/The 32.0% flat withholding is below/),
+    ).toBeInTheDocument();
   });
 });

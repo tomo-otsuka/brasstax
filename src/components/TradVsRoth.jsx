@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from "react";
+import React, { useMemo } from "react";
+import { NumberField } from "./common/NumberField";
 import {
   Box,
   Grid,
@@ -21,12 +22,7 @@ import {
   rothValueAtYear,
   traditionalValueAtYear,
 } from "../utils/tradVsRoth";
-import {
-  useUrlState,
-  numberParam,
-  enumParam,
-  handleNumberInput,
-} from "./common/useUrlState";
+import { useUrlState, numberParam, enumParam } from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
@@ -73,12 +69,26 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
     numberParam(7500, { min: 0 }),
   );
 
-  // UX State - Not persisted in URL necessarily, or could be
-  const [taxInputMode, setTaxInputMode] = useState("income"); // 'income' or 'rate'
-
-  const [customCurrentRate, setCustomCurrentRate] = useState(24);
-  const [customFutureRate, setCustomFutureRate] = useState(22);
-  const [capitalGainsRate, setCapitalGainsRate] = useState(15);
+  const [taxInputMode, setTaxInputMode] = useUrlState(
+    url,
+    "taxInputMode",
+    enumParam(["income", "rate"], "income"),
+  );
+  const [customCurrentRate, setCustomCurrentRate] = useUrlState(
+    url,
+    "currentRate",
+    numberParam(24, { min: 0, max: 99 }),
+  );
+  const [customFutureRate, setCustomFutureRate] = useUrlState(
+    url,
+    "futureRate",
+    numberParam(22, { min: 0, max: 100 }),
+  );
+  const [capitalGainsRate, setCapitalGainsRate] = useUrlState(
+    url,
+    "capitalGainsRate",
+    numberParam(15, { min: 0, max: 100 }),
+  );
 
   const results = useMemo(
     () =>
@@ -220,7 +230,16 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
       <Box component="header">
         <Grid container spacing={2} alignItems="center" sx={{ mb: 2 }}>
           <Grid size="grow">
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1 }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                flexWrap: "wrap",
+                columnGap: 2,
+                rowGap: 1,
+                mb: 1,
+              }}
+            >
               <Typography variant="h4" component="h1">
                 Traditional vs Roth Analyzer
               </Typography>
@@ -318,21 +337,21 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
               {taxInputMode === "income" ? (
                 <>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <NumberField
                       label="Current Annual Income"
-                      type="number"
                       value={currentIncome}
-                      onChange={handleNumberInput(setCurrentIncome)}
+                      onValueChange={setCurrentIncome}
+                      min={0}
                       fullWidth
                       inputProps={{ step: 1000 }}
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <NumberField
                       label="Est. Base Retirement Income"
-                      type="number"
                       value={retirementIncome}
-                      onChange={handleNumberInput(setRetirementIncome)}
+                      onValueChange={setRetirementIncome}
+                      min={0}
                       fullWidth
                       inputProps={{ step: 1000 }}
                       helperText="Taxable income (today's dollars) from OTHER sources (e.g. Pension, Social Security). Used to determine your tax bracket."
@@ -357,30 +376,24 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
               ) : (
                 <>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <NumberField
                       label="Current Tax Rate (%)"
-                      type="number"
                       value={customCurrentRate}
-                      onChange={(e) =>
-                        setCustomCurrentRate(
-                          Math.min(99, Math.max(0, Number(e.target.value))),
-                        )
-                      }
-                      inputProps={{ min: 0, max: 99, step: 1 }}
+                      onValueChange={setCustomCurrentRate}
+                      min={0}
+                      max={99}
+                      inputProps={{ step: 1 }}
                       fullWidth
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <NumberField
                       label="Future Tax Rate (%)"
-                      type="number"
                       value={customFutureRate}
-                      onChange={(e) =>
-                        setCustomFutureRate(
-                          Math.min(100, Math.max(0, Number(e.target.value))),
-                        )
-                      }
-                      inputProps={{ min: 0, max: 100, step: 1 }}
+                      onValueChange={setCustomFutureRate}
+                      min={0}
+                      max={100}
+                      inputProps={{ step: 1 }}
                       fullWidth
                     />
                   </Grid>
@@ -399,11 +412,11 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
               </Grid>
 
               <Grid size={{ xs: 12, sm: 12 }}>
-                <TextField
+                <NumberField
                   label="Contribution Amount"
-                  type="number"
                   value={investmentAmount}
-                  onChange={handleNumberInput(setInvestmentAmount)}
+                  onValueChange={setInvestmentAmount}
+                  min={0}
                   fullWidth
                   inputProps={{ step: 100 }}
                   helperText="Analysis of this specific contribution amount growing over time"
@@ -432,13 +445,12 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                     This model assumes these funds are invested in a taxable
                     brokerage account.
                   </Typography>
-                  <TextField
+                  <NumberField
                     label="Capital Gains Tax Rate (%)"
-                    type="number"
                     value={capitalGainsRate}
-                    onChange={(e) =>
-                      setCapitalGainsRate(Number(e.target.value))
-                    }
+                    onValueChange={setCapitalGainsRate}
+                    min={0}
+                    max={100}
                     fullWidth
                     size="small"
                     sx={{ mt: 1 }}
@@ -447,27 +459,22 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
               </Grid>
 
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
+                <NumberField
                   label="Years to Grow"
-                  type="number"
                   value={yearsToGrow}
-                  onChange={(e) => {
-                    const clamped = Math.min(
-                      100,
-                      Math.max(0, Number(e.target.value) || 0),
-                    );
-                    setYearsToGrow(clamped);
-                  }}
-                  inputProps={{ min: 0, max: 100 }}
+                  onValueChange={setYearsToGrow}
+                  min={0}
+                  max={100}
                   fullWidth
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
+                <NumberField
                   label="Annual Return (%)"
-                  type="number"
                   value={annualReturn}
-                  onChange={handleNumberInput(setAnnualReturn)}
+                  onValueChange={setAnnualReturn}
+                  min={-50}
+                  max={50}
                   fullWidth
                   inputProps={{ step: 0.1 }}
                   helperText="Use real rates (growth above inflation) for purchasing power"

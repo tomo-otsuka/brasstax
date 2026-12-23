@@ -31,6 +31,7 @@ import {
   updateSearchParams as applySearchParams,
 } from "../utils/urlParams";
 
+import { NumberField } from "./common/NumberField";
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
 import { TaxYearBadge } from "./common/TaxYearBadge";
@@ -283,7 +284,16 @@ export function SocialSecurity({
       <Box component="header">
         <Grid container spacing={2} alignItems="center" sx={{ mb: 2 }}>
           <Grid size="grow">
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1 }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                flexWrap: "wrap",
+                columnGap: 2,
+                rowGap: 1,
+                mb: 1,
+              }}
+            >
               <Typography
                 variant="h3"
                 component="h1"
@@ -405,13 +415,12 @@ export function SocialSecurity({
                 </TextField>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <NumberField
                       label="Monthly PIA at FRA ($)"
-                      type="number"
                       value={pia}
-                      onChange={(e) =>
-                        handleInputChange("pia", Number(e.target.value), setPia)
-                      }
+                      onValueChange={(v) => handleInputChange("pia", v, setPia)}
+                      min={0}
+                      max={20000}
                       fullWidth
                       inputProps={{ step: 100 }}
                       helperText="Primary Insurance Amount"
@@ -433,32 +442,30 @@ export function SocialSecurity({
                   </Grid>
 
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <NumberField
                       label="Life Expectancy (Age)"
-                      type="number"
                       value={lifeExpectancy}
-                      onChange={(e) =>
+                      onValueChange={(v) =>
                         handleInputChange(
                           "lifeExpectancy",
-                          Number(e.target.value),
+                          v,
                           setLifeExpectancy,
                         )
                       }
+                      min={62}
+                      max={120}
                       fullWidth
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <NumberField
                       label="Annual COLA (%)"
-                      type="number"
                       value={cola}
-                      onChange={(e) =>
-                        handleInputChange(
-                          "cola",
-                          Number(e.target.value),
-                          setCola,
-                        )
+                      onValueChange={(v) =>
+                        handleInputChange("cola", v, setCola)
                       }
+                      min={0}
+                      max={20}
                       fullWidth
                       inputProps={{ step: 0.1 }}
                       helperText="Cost of Living Adjustment"
@@ -520,8 +527,17 @@ export function SocialSecurity({
                         <Typography variant="subtitle2" color="textSecondary">
                           Claim at 62
                         </Typography>
-                        <Typography variant="h6">
-                          ${Math.round(results.benefit62).toLocaleString()}/mo
+                        <Typography
+                          variant="h6"
+                          sx={{ fontSize: { xs: "1rem", sm: "1.25rem" } }}
+                        >
+                          ${Math.round(results.benefit62).toLocaleString()}
+                          <Box
+                            component="span"
+                            sx={{ display: "inline-block" }}
+                          >
+                            /mo
+                          </Box>
                         </Typography>
                         <Typography variant="caption">
                           Total: ${Math.round(results.final62).toLocaleString()}
@@ -540,8 +556,17 @@ export function SocialSecurity({
                         <Typography variant="subtitle2" color="textSecondary">
                           Claim at {fra}
                         </Typography>
-                        <Typography variant="h6">
-                          ${Math.round(results.benefitFra).toLocaleString()}/mo
+                        <Typography
+                          variant="h6"
+                          sx={{ fontSize: { xs: "1rem", sm: "1.25rem" } }}
+                        >
+                          ${Math.round(results.benefitFra).toLocaleString()}
+                          <Box
+                            component="span"
+                            sx={{ display: "inline-block" }}
+                          >
+                            /mo
+                          </Box>
                         </Typography>
                         <Typography variant="caption">
                           Total: $
@@ -561,8 +586,17 @@ export function SocialSecurity({
                         <Typography variant="subtitle2" color="textSecondary">
                           Claim at 70
                         </Typography>
-                        <Typography variant="h6">
-                          ${Math.round(results.benefit70).toLocaleString()}/mo
+                        <Typography
+                          variant="h6"
+                          sx={{ fontSize: { xs: "1rem", sm: "1.25rem" } }}
+                        >
+                          ${Math.round(results.benefit70).toLocaleString()}
+                          <Box
+                            component="span"
+                            sx={{ display: "inline-block" }}
+                          >
+                            /mo
+                          </Box>
                         </Typography>
                         <Typography variant="caption">
                           Total: ${Math.round(results.final70).toLocaleString()}

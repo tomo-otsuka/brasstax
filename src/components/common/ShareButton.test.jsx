@@ -40,19 +40,26 @@ describe("ShareButton", () => {
   test("does not report a copy when the clipboard rejects", async () => {
     const writeText = jest.fn(() => Promise.reject(new Error("denied")));
     mockClipboard(writeText);
+    window.prompt = jest.fn();
     const onCopy = jest.fn();
     render(<ShareButton onCopy={onCopy} />);
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
-    await waitFor(() => expect(writeText).toHaveBeenCalled());
-    await Promise.resolve();
+    await waitFor(() => expect(window.prompt).toHaveBeenCalled());
     expect(onCopy).not.toHaveBeenCalled();
   });
 
-  test("still calls onCopy when no clipboard API exists", () => {
+  test("shows the link instead when no clipboard API exists", () => {
     mockClipboard(undefined);
+    window.prompt = jest.fn();
     const onCopy = jest.fn();
-    render(<ShareButton onCopy={onCopy} />);
+    render(
+      <ShareButton getUrl={() => "https://example.test/x"} onCopy={onCopy} />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
-    expect(onCopy).toHaveBeenCalledTimes(1);
+    expect(window.prompt).toHaveBeenCalledWith(
+      expect.any(String),
+      "https://example.test/x",
+    );
+    expect(onCopy).not.toHaveBeenCalled();
   });
 });

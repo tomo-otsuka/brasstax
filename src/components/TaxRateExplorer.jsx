@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo } from "react";
+import { NumberField } from "./common/NumberField";
 import { Line } from "react-chartjs-2";
 import { SOCIAL_SECURITY_WAGE_BASE_LIMIT } from "../constants/taxRates";
 import {
@@ -12,12 +13,7 @@ import {
   marginalRateSeries,
   taxOnFirstDollars,
 } from "../utils/taxRateExplorer";
-import {
-  useUrlState,
-  numberParam,
-  enumParam,
-  handleNumberInput,
-} from "./common/useUrlState";
+import { useUrlState, numberParam, enumParam } from "./common/useUrlState";
 import { useCityTax } from "./common/useCityTax";
 import { CityTaxField } from "./common/CityTaxField";
 import { usePageMeta } from "./common/usePageMeta";
@@ -67,43 +63,37 @@ export const TaxRateExplorer = ({
   });
 
   const url = { searchParams, setSearchParams };
-  // Presets link to this page with new query params, so re-read on URL change.
   const [filingStatus, setFilingStatus] = useUrlState(
     url,
     "filingStatus",
     enumParam(FILING_STATUS_VALUES, FilingStatusEnum.SINGLE.name),
-    { syncFromUrl: true },
   );
   const [ordinaryIncome, setOrdinaryIncome] = useUrlState(
     url,
     "ordinaryIncome",
     numberParam(250000, { min: 0 }),
-    { syncFromUrl: true },
   );
   const [shortTermCapitalGains, setShortTermCapitalGains] = useUrlState(
     url,
     "shortTermCapitalGains",
     numberParam(0, { min: 0 }),
-    { syncFromUrl: true },
   );
   const [longTermCapitalGains, setLongTermCapitalGains] = useUrlState(
     url,
     "longTermCapitalGains",
     numberParam(50000, { min: 0 }),
-    { syncFromUrl: true },
   );
   const [selectedState, setSelectedState] = useUrlState(
     url,
     "selectedState",
     enumParam(STATE_VALUES, JurisdictionEnum.WASHINGTON.name),
-    { syncFromUrl: true },
   );
 
   const {
     city,
     hasCities,
     fieldProps: cityFieldProps,
-  } = useCityTax(url, selectedState, { syncFromUrl: true });
+  } = useCityTax(url, selectedState);
 
   const calculateTaxForChart = useCallback(
     (income) =>
@@ -149,7 +139,16 @@ export const TaxRateExplorer = ({
       {/* Tier 1: Header */}
       <Grid container spacing={2} alignItems="center" sx={{ mb: 4 }}>
         <Grid size="grow">
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1 }}>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              columnGap: 2,
+              rowGap: 1,
+              mb: 1,
+            }}
+          >
             <Typography
               variant="h4"
               component="h1"
@@ -242,11 +241,11 @@ export const TaxRateExplorer = ({
             </Grid>
           )}
           <Grid size={{ xs: 12, sm: 4, md: hasCities ? 4 : 2.3 }}>
-            <TextField
+            <NumberField
               label="Ordinary Income"
-              type="number"
               value={ordinaryIncome}
-              onChange={handleNumberInput(setOrdinaryIncome)}
+              onValueChange={setOrdinaryIncome}
+              min={0}
               fullWidth
               variant="filled"
               size="small"
@@ -254,11 +253,11 @@ export const TaxRateExplorer = ({
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 4, md: hasCities ? 4 : 2.3 }}>
-            <TextField
+            <NumberField
               label="Short Term Gains"
-              type="number"
               value={shortTermCapitalGains}
-              onChange={handleNumberInput(setShortTermCapitalGains)}
+              onValueChange={setShortTermCapitalGains}
+              min={0}
               fullWidth
               variant="filled"
               size="small"
@@ -266,11 +265,11 @@ export const TaxRateExplorer = ({
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 4, md: hasCities ? 4 : 2.4 }}>
-            <TextField
+            <NumberField
               label="Long Term Gains"
-              type="number"
               value={longTermCapitalGains}
-              onChange={handleNumberInput(setLongTermCapitalGains)}
+              onValueChange={setLongTermCapitalGains}
+              min={0}
               fullWidth
               variant="filled"
               size="small"

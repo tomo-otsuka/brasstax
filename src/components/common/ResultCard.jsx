@@ -9,6 +9,12 @@ import {
 } from "@mui/material";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 
+const formatAmount = (value) =>
+  value.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
 export function ResultCard({
   title,
   value,
@@ -21,6 +27,11 @@ export function ResultCard({
   subtitle,
   tooltip,
 }) {
+  const isNegative = typeof value === "number" && Math.round(value * 100) < 0;
+  const amount =
+    typeof value === "number" ? formatAmount(Math.abs(value)) : value;
+  const text = `${isNegative ? "-" : ""}${valuePrefix}${amount}${valueSuffix}`;
+
   return (
     <Card
       component="article"
@@ -81,28 +92,25 @@ export function ResultCard({
           </Typography>
         )}
         {!subtitle && <Divider sx={{ my: 2 }} />}
-        <Typography
-          variant="h3"
-          component="p"
-          textAlign="center"
-          sx={{
-            color: resultColor,
-            fontFamily: "'JetBrains Mono', 'Outfit', monospace",
-            fontVariantNumeric: "tabular-nums",
-            fontWeight: 700,
-            letterSpacing: "-0.02em",
-            mb: 1,
-          }}
-        >
-          {valuePrefix}
-          {typeof value === "number"
-            ? value.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })
-            : value}
-          {valueSuffix}
-        </Typography>
+        <Box sx={{ containerType: "inline-size" }}>
+          <Typography
+            variant="h3"
+            component="p"
+            textAlign="center"
+            sx={{
+              color: resultColor,
+              fontFamily: "'JetBrains Mono', 'Outfit', monospace",
+              // Shrink long amounts to fit; each mono character is ~0.6em wide.
+              fontSize: `min(3rem, ${(160 / text.length).toFixed(1)}cqi)`,
+              fontVariantNumeric: "tabular-nums",
+              fontWeight: 700,
+              letterSpacing: "-0.02em",
+              mb: 1,
+            }}
+          >
+            {text}
+          </Typography>
+        </Box>
         {label && (
           <Typography
             variant="body2"

@@ -13,6 +13,7 @@ import { TOOLS } from "./tools.jsx";
 import { LandingPage } from "./components/LandingPage.jsx";
 import { Disclaimer } from "./components/common/Disclaimer.jsx";
 import { useScrollToTopOnNavigate } from "./components/common/useScrollToTopOnNavigate.js";
+import { useVisitKey } from "./components/common/useVisitKey.js";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { ReactComponent as Logo } from "./brasstax-logo.svg";
 import {
@@ -92,6 +93,7 @@ const navItems = TOOLS.map((tool) => ({
 
 function App() {
   useScrollToTopOnNavigate();
+  const visitKey = useVisitKey();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -216,9 +218,6 @@ function App() {
           ) : (
             <Tabs
               value={activeTab}
-              onChange={(event, newValue) => {
-                navigate(newValue);
-              }}
               variant="scrollable"
               scrollButtons="auto"
               textColor="inherit"
@@ -297,6 +296,7 @@ function App() {
                     path={path}
                     element={
                       <Tool
+                        key={visitKey}
                         searchParams={searchParams}
                         setSearchParams={setSearchParams}
                         showSnackbar={showSnackbar}

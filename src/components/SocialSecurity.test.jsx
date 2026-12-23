@@ -19,7 +19,7 @@ describe("SocialSecurity Component", () => {
     );
 
     expect(screen.getByLabelText(/Monthly PIA at FRA/i)).toHaveValue(4152);
-    expect(screen.getByText(/\$4,152\/mo/)).toBeInTheDocument();
+    expect(screen.getByText(/^\$4,152/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: /Trust Fund Solvency/i }));
 

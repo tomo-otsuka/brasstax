@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import App from "./App";
 
 jest.mock("react-chartjs-2", () => ({
@@ -23,6 +23,11 @@ const renderAt = (hash) => {
   window.location.hash = hash;
   return render(<App />);
 };
+
+// Label and text lookups: role lookups are slow on whole pages in jsdom.
+// The slider and the text field share a label; the field comes second.
+const salaryField = () => screen.getAllByLabelText("Annual Salary")[1];
+const navTab = (label) => screen.getAllByText(label)[0];
 
 describe("App routing", () => {
   beforeEach(() => {
@@ -66,5 +71,32 @@ describe("App routing", () => {
   test("shows a navigation tab for every tool", () => {
     renderAt("#/bonus-truth");
     expect(screen.getAllByText("Bonus Truth").length).toBeGreaterThan(0);
+  });
+
+  test("opening the current page again resets its inputs with the URL", async () => {
+    renderAt("#/bonus-truth?annualSalary=300000");
+    await waitForToolTitle();
+    expect(salaryField()).toHaveValue(300000);
+    fireEvent.click(navTab("Bonus Truth"));
+    await waitFor(() => expect(salaryField()).toHaveValue(75000));
+  });
+
+  test("a navigation tab adds one history entry", async () => {
+    renderAt("#/");
+    const before = window.history.length;
+    fireEvent.click(navTab("Bonus Truth"));
+    await waitForToolTitle();
+    expect(window.history.length).toBe(before + 1);
+  });
+
+  test("typing keeps the field mounted while the URL updates", async () => {
+    renderAt("#/bonus-truth");
+    await waitForToolTitle();
+    const salary = salaryField();
+    fireEvent.change(salary, { target: { value: "90000" } });
+    await waitFor(() =>
+      expect(window.location.hash).toContain("annualSalary=90000"),
+    );
+    expect(salary).toBeInTheDocument();
   });
 });
