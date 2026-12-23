@@ -1,86 +1,120 @@
 import { calculateTax } from "../taxFunctions";
-import { marginalRateSeries, taxOnFirstDollars } from "./taxRateExplorer";
+import {
+  groupTaxes,
+  nextDollarRates,
+  roundRate,
+  taxRateSeries,
+} from "./taxRateExplorer";
 
-const mix = {
-  ordinaryIncome: 100000,
-  shortTermCapitalGains: 20000,
-  longTermCapitalGains: 30000,
-  filingStatus: "single",
-  selectedState: "washington",
-};
+const taxAtWages =
+  (options = {}) =>
+  (ordinaryIncome) =>
+    calculateTax({
+      jurisdiction: "federal",
+      filingStatus: "single",
+      ordinaryIncome,
+      stateJurisdiction: "california",
+      ...options,
+    });
 
-const taxFor = (ordinary, shortTerm, longTerm) =>
-  calculateTax({
-    jurisdiction: "federal",
-    filingStatus: "single",
-    ordinaryIncome: ordinary,
-    shortTermCapitalGains: shortTerm,
-    longTermCapitalGains: longTerm,
-    stateJurisdiction: "washington",
-  });
-
-describe("taxOnFirstDollars", () => {
-  test("fills ordinary income first", () => {
-    expect(taxOnFirstDollars({ ...mix, income: 60000 })).toEqual(
-      taxFor(60000, 0, 0),
-    );
-  });
-
-  test("then short-term gains, then long-term gains", () => {
-    expect(taxOnFirstDollars({ ...mix, income: 110000 })).toEqual(
-      taxFor(100000, 10000, 0),
-    );
-    expect(taxOnFirstDollars({ ...mix, income: 150000 })).toEqual(
-      taxFor(100000, 20000, 30000),
-    );
-  });
-
-  test("never exceeds the actual income mix", () => {
-    expect(taxOnFirstDollars({ ...mix, income: 1e9 })).toEqual(
-      taxFor(100000, 20000, 30000),
+describe("groupTaxes", () => {
+  test("puts every tax in one group, adding up to the total", () => {
+    const breakdown = calculateTax({
+      jurisdiction: "federal",
+      filingStatus: "single",
+      ordinaryIncome: 300000,
+      longTermCapitalGains: 50000,
+      stateJurisdiction: "new-york",
+      city: { id: "new-york-city" },
+    });
+    const groups = groupTaxes(breakdown, "New York");
+    expect(
+      groups.map(({ label, taxes }) => [label, taxes.map(([name]) => name)]),
+    ).toEqual([
+      ["Federal income", ["Federal Income Tax", "LTCG Tax", "NIIT"]],
+      [
+        "Payroll",
+        [
+          "Additional Medicare Tax",
+          "Medicare Tax",
+          "Social Security Tax",
+          "New York Payroll Tax",
+        ],
+      ],
+      [
+        "New York and city income",
+        ["New York Income Tax", "New York City Tax"],
+      ],
+    ]);
+    expect(groups.reduce((sum, { amount }) => sum + amount, 0)).toBeCloseTo(
+      breakdown["Total Tax"],
     );
   });
 });
 
-describe("marginalRateSeries", () => {
-  // A flat 10% tax on everything plus a $50 lump at $500.
-  const taxAt = (x) => {
-    const flat = x * 0.1;
-    const lump = x >= 500 ? 50 : 0;
-    return { Flat: flat, Lump: lump, "Total Tax": flat + lump };
-  };
+describe("nextDollarRates", () => {
+  test("gives each group's share of the next dollar of wages", () => {
+    // 22% bracket; 6.2% + 1.45% + 1.3% payroll; California's 9.3% bracket
+    expect(nextDollarRates(82000, taxAtWages())).toEqual([0.22, 0.09, 0.093]);
+  });
+
+  test("counts gains that the extra wages push into a higher rate", () => {
+    const withGains = taxAtWages({ longTermCapitalGains: 5000 });
+    // Each dollar pays 12% and moves a dollar of gains from 0% to 15%
+    expect(nextDollarRates(63000, withGains)[0]).toBe(0.27);
+    expect(nextDollarRates(63000, taxAtWages())[0]).toBe(0.12);
+  });
+});
+
+test("roundRate rounds halves up despite float noise", () => {
+  expect(roundRate(0.0765)).toBe(0.077);
+  expect(roundRate(0.07649999999999)).toBe(0.077);
+  expect(roundRate(0.0764)).toBe(0.076);
+});
+
+describe("taxRateSeries", () => {
+  const flat = (income) => ({
+    "Federal Income Tax": income * 0.1,
+    "Total Tax": income * 0.1 + 100,
+  });
 
   test.each([
-    [50, 1, 51],
-    [1053, 10, 107],
-    [87000, 500, 175],
-    [1000000, 5000, 201],
-  ])("samples %p of income in round steps of %p", (total, step, count) => {
-    const { labels } = marginalRateSeries(total, taxAt);
-    expect(labels[0]).toBe(0);
-    expect(labels[1]).toBe(step);
-    expect(labels[labels.length - 1]).toBe(total);
-    expect(labels.length).toBe(count);
+    [0, 100000, 201],
+    [82000, 164000, 165],
+    [82345, 165000, 167],
+    [1000000, 2000000, 201],
+  ])("from %p of wages runs to %p", (ordinaryIncome, end, count) => {
+    const { incomes, averageRates, groupRates } = taxRateSeries({
+      ordinaryIncome,
+      otherIncome: 0,
+      taxAt: flat,
+    });
+    expect(incomes[0]).toBe(0);
+    expect(incomes[incomes.length - 1]).toBe(end);
+    expect(incomes).toHaveLength(count);
+    expect(incomes).toContain(ordinaryIncome);
+    expect(averageRates).toHaveLength(count);
+    expect(groupRates).toHaveLength(3);
+    groupRates[0].forEach((rate) => expect(rate).toBeCloseTo(0.1));
+    expect(groupRates[0]).toHaveLength(count);
   });
 
-  test("computes effective and per-tax marginal rates", () => {
-    const { labels, effectiveRates, marginalRatesByTax } = marginalRateSeries(
-      1000,
-      taxAt,
-    );
-    expect(Object.keys(marginalRatesByTax)).toEqual(["Flat", "Lump"]);
-    marginalRatesByTax.Flat.slice(1).forEach((r) => expect(r).toBeCloseTo(0.1));
-    const jump = labels.indexOf(500);
-    expect(marginalRatesByTax.Lump[jump]).toBeCloseTo(50 / 5);
-    expect(marginalRatesByTax.Lump[jump + 1]).toBe(0);
-    expect(effectiveRates[0]).toBe(0);
-    expect(effectiveRates[labels.length - 1]).toBeCloseTo(150 / 1000);
+  test("averages tax over wages plus other income, and is zero with none", () => {
+    const rates = (otherIncome) =>
+      taxRateSeries({ ordinaryIncome: 50000, otherIncome, taxAt: flat })
+        .averageRates;
+    expect(rates(0)[0]).toBe(0);
+    expect(rates(1000)[0]).toBeCloseTo(0.1);
   });
 
-  test("zero income yields a single point", () => {
-    const r = marginalRateSeries(0, taxAt);
-    expect(r.labels).toEqual([0]);
-    expect(r.effectiveRates).toEqual([0]);
-    expect(r.marginalRatesByTax.Flat).toEqual([0]);
+  test("each rate covers the income up to the next point", () => {
+    const { incomes, groupRates } = taxRateSeries({
+      ordinaryIncome: 82000,
+      otherIncome: 0,
+      taxAt: taxAtWages({ stateJurisdiction: "texas" }),
+    });
+    // 16,100 deduction + 50,400 starts the 22% bracket at 66,500
+    expect(groupRates[0][incomes.indexOf(66000)]).toBeCloseTo(0.17);
+    expect(groupRates[0][incomes.indexOf(67000)]).toBeCloseTo(0.22);
   });
 });

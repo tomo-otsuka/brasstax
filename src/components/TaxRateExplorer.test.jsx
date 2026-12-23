@@ -26,7 +26,7 @@ describe("TaxRateExplorer Component", () => {
       />,
     );
 
-    expect(screen.getByText("0.00% effective rate")).toBeInTheDocument();
+    expect(screen.getByText("0.0% of income")).toBeInTheDocument();
     expect(screen.getByText(/\$184,500 in wages/i)).toBeInTheDocument();
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
   });

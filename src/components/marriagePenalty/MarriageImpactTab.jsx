@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { Bar } from "react-chartjs-2";
 import { DARK_CHART_THEME } from "../../utils/chartConfig";
-import { taxLayerColor } from "../taxRateExplorer/chart";
+import { taxLayerColor } from "../../utils/taxLayerColor";
 import { formatCurrency, formatSignedCurrency } from "../../utils/formatters";
 import {
   Grid,
