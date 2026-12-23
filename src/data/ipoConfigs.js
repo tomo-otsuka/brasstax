@@ -182,7 +182,7 @@ export const INDEX_BENCHMARKS = [
 const SPCX_ACTUALS = {
   ipoPrice: 135,
   isSample: false,
-  asOf: "2026-12-11",
+  asOf: "2026-12-22",
   closes: {
     "2026-06-12": 160.95,
     "2026-06-15": 192.5,
@@ -311,6 +311,13 @@ const SPCX_ACTUALS = {
     "2026-12-09": 137.98,
     "2026-12-10": 139.22,
     "2026-12-11": 144.76,
+    "2026-12-14": 146.95,
+    "2026-12-15": 149.25,
+    "2026-12-16": 147.21,
+    "2026-12-17": 152.41,
+    "2026-12-18": 154.0,
+    "2026-12-21": 151.77,
+    "2026-12-22": 150.35,
   },
 };
 
@@ -323,11 +330,11 @@ const SPCX_DISCLOSED_LOTS = {
 };
 
 // Anthropic recorded daily closes (source: Investing.com / Yahoo Finance
-// daily history from Nov 19, 2026 debut through Dec 11, 2026).
+// daily history from Nov 19, 2026 debut through Dec 22, 2026).
 const ANT_ACTUALS = {
   ipoPrice: 83,
   isSample: false,
-  asOf: "2026-12-11",
+  asOf: "2026-12-22",
   closes: {
     "2026-11-19": 97.17,
     "2026-11-20": 88.91,
@@ -345,6 +352,13 @@ const ANT_ACTUALS = {
     "2026-12-09": 118.47,
     "2026-12-10": 116.2,
     "2026-12-11": 121.64,
+    "2026-12-14": 123.21,
+    "2026-12-15": 129.22,
+    "2026-12-16": 131.4,
+    "2026-12-17": 137.5,
+    "2026-12-18": 155.07,
+    "2026-12-21": 148.5,
+    "2026-12-22": 137.85,
   },
 };
 
@@ -516,7 +530,7 @@ export const IPO_CONFIGS = {
         date: "2026-12-18",
         title: "Q4 Index Review — Float Update Implemented",
         description:
-          "Second reweighting lump: the 105-, 120-, 135-, and 180-day tranches all reach index books here, taking SPCX to full float.",
+          "Second reweighting lump: the 105-, 120-, 135-, and 180-day tranches all reached index books at the close, taking SPCX to full float. SPCX closed at $154.00 on 383.9M shares, roughly 3.5x its recent daily volume.",
         type: "upward",
       },
       {
@@ -662,7 +676,7 @@ export const IPO_CONFIGS = {
         date: "2026-12-18",
         title: "Nasdaq-100 & FTSE Global All Cap Inclusion",
         description:
-          "Nasdaq-100 fast-entry (announced Dec 3) and Thanksgiving-deferred FTSE Global fast-entry both execute at the December 18 close (effective Dec 21 open), with JPMorgan estimating ~$12.7B in QQQ passive demand.",
+          "Nasdaq-100 fast-entry (announced Dec 3) and Thanksgiving-deferred FTSE Global fast-entry both executed at the December 18 close (effective Dec 21 open). JPMorgan raised its passive-demand estimate from ~$12.7B to ~$19B. ANT closed at a record $155.07 (+12.8%) on ~566M shares (~$88B traded), then fell 4.2% on Dec 21, its first day in the index, and another 7.2% on Dec 22.",
         type: "upward",
       },
       {
