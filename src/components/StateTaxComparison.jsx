@@ -154,8 +154,10 @@ export function StateTaxComparison({
           <ul>
             <li>
               <Typography>
-                <strong>Income Tax:</strong> Based on each state's tax brackets
-                for your filing status.
+                <strong>Income Tax:</strong> Each state's 2026 brackets,
+                standard deduction, personal exemptions and credits for your
+                filing status, assuming wages, no dependents and an age under
+                65. State payroll taxes are left out.
               </Typography>
             </li>
             <li>

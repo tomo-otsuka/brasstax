@@ -20,11 +20,13 @@ const startAtFirstStep = (rates) =>
   rates.length > 1 ? [rates[1], ...rates.slice(1)] : rates;
 
 /** Fill for a tax by its breakdown label, e.g. "California Income Tax". */
-export const taxLayerColor = (name) =>
-  TAX_LAYER_COLORS[name] ||
-  TAX_LAYER_COLORS[
-    CITY_TAX_LABELS.has(name) ? "City Income Tax" : "State Income Tax"
+export const taxLayerColor = (name) => {
+  if (TAX_LAYER_COLORS[name]) return TAX_LAYER_COLORS[name];
+  if (CITY_TAX_LABELS.has(name)) return TAX_LAYER_COLORS["City Income Tax"];
+  return TAX_LAYER_COLORS[
+    name.endsWith("Payroll Tax") ? "State Payroll Tax" : "State Income Tax"
   ];
+};
 
 /**
  * Stacked, stepped areas of each tax's marginal rate plus a line for the

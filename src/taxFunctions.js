@@ -7,6 +7,8 @@ import {
   STATE_TAX_DATA,
   STATE_STANDARD_DEDUCTION_AMOUNTS,
 } from "./data/stateTaxData.js";
+import { STATE_PAYROLL_TAXES } from "./data/statePayrollTaxData.js";
+import { STATE_TAX_RULES } from "./data/stateTaxRules.js";
 import { calculateCityTax } from "./utils/cityTax";
 import {
   FilingStatusEnum,
@@ -48,10 +50,17 @@ function incomeTaxLabel(jurisdiction) {
   return `${JurisdictionNameToEnum[jurisdiction]?.readable || jurisdiction} Income Tax`;
 }
 
+const countFilers = (filingStatus) =>
+  filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name ? 2 : 1;
+
+const statePayrollTaxLabel = (jurisdiction) =>
+  `${JurisdictionNameToEnum[jurisdiction].readable} Payroll Tax`;
+
 /**
- * Income tax plus any separate LTCG tax (e.g. WA) for a state jurisdiction.
+ * The taxpayer's situation that state rules depend on (see `STATE_TAX_RULES`).
+ * Incomes are before deductions but after netting capital losses.
  */
-function calculateStateTax({
+function stateTaxContext({
   jurisdiction,
   filingStatus,
   ordinaryIncome,
@@ -60,32 +69,116 @@ function calculateStateTax({
   deductionType,
   itemizedDeduction,
 }) {
-  const [adjOrdinaryIncome, adjShortTermCapitalGains, adjLongTermCapitalGains] =
-    adjustIncomes({
-      jurisdiction,
-      filingStatus,
-      ordinaryIncome,
-      shortTermCapitalGains,
-      longTermCapitalGains,
-      deductionType,
-      itemizedDeduction,
-    });
-  const adjustedIncomes = {
+  const incomes = {
+    ordinaryIncome,
+    shortTermCapitalGains,
+    longTermCapitalGains,
+  };
+  const needsFederalTax = STATE_TAX_RULES[jurisdiction]?.federalTaxDeduction;
+  const federalTaxes = needsFederalTax
+    ? calculateTax({
+        jurisdiction: JurisdictionEnum.FEDERAL.name,
+        filingStatus,
+        ...incomes,
+        deductionType,
+        itemizedDeduction,
+      })
+    : {};
+  return {
+    ...incomes,
+    filingStatus,
+    people: countFilers(filingStatus),
+    income: ordinaryIncome + shortTermCapitalGains + longTermCapitalGains,
+    federalTax: needsFederalTax
+      ? federalTaxes["Federal Income Tax"] +
+        federalTaxes["LTCG Tax"] +
+        federalTaxes["NIIT"]
+      : 0,
+  };
+}
+
+/**
+ * A state's income tax after its credits, recapture and surtaxes. Leaves out
+ * any separate LTCG tax (e.g. WA).
+ */
+export function calculateStateIncomeTax({
+  jurisdiction,
+  filingStatus,
+  ordinaryIncome,
+  shortTermCapitalGains = 0,
+  longTermCapitalGains = 0,
+  deductionType = DeductionTypeEnum.STANDARD.name,
+  itemizedDeduction = 0,
+}) {
+  const incomes = {
     jurisdiction,
     filingStatus,
-    ordinaryIncome: adjOrdinaryIncome,
-    shortTermCapitalGains: adjShortTermCapitalGains,
-    longTermCapitalGains: adjLongTermCapitalGains,
+    ordinaryIncome,
+    shortTermCapitalGains,
+    longTermCapitalGains,
+    deductionType,
+    itemizedDeduction,
   };
-  return (
-    calculateIncomeTax(adjustedIncomes) +
-    calculateLongTermCapitalGainsTax(adjustedIncomes)
+  const [taxableOrdinary, taxableShortTerm, taxableLongTerm] =
+    adjustIncomes(incomes);
+  const taxableIncome = taxableOrdinary + taxableShortTerm + taxableLongTerm;
+  const taxOn = (income) =>
+    calculateIncomeTax({ jurisdiction, filingStatus, ordinaryIncome: income });
+
+  const tax = taxOn(taxableIncome);
+  const { adjustTax } = STATE_TAX_RULES[jurisdiction] || {};
+  if (!adjustTax) return tax;
+
+  const [ordinary, shortTerm, longTerm] = netCapitalLosses(incomes);
+  const context = stateTaxContext({
+    ...incomes,
+    ordinaryIncome: ordinary,
+    shortTermCapitalGains: shortTerm,
+    longTermCapitalGains: longTerm,
+  });
+  return Math.max(
+    0,
+    adjustTax(tax, {
+      ...context,
+      taxableIncome,
+      taxableShortTerm,
+      taxableLongTerm,
+      deduction: calculateDeduction({
+        jurisdiction,
+        filingStatus,
+        deductionType,
+        itemizedDeduction,
+        income: context.income,
+        ordinaryIncome: context.ordinaryIncome,
+      }),
+      brackets: STATE_TAX_DATA[jurisdiction].income_tax_brackets[filingStatus],
+      taxOn,
+    }),
+  );
+}
+
+/**
+ * State payroll taxes withheld from wages, such as disability insurance and
+ * paid leave. `earners` lists each earner's wages.
+ */
+export function calculateStatePayrollTax(jurisdiction, earners) {
+  const taxes = STATE_PAYROLL_TAXES[jurisdiction] || [];
+  return earners.reduce(
+    (total, wages) =>
+      taxes.reduce(
+        (sum, { rate, wageBase = Infinity, max = Infinity }) =>
+          sum + Math.min(max, Math.min(wages, wageBase) * rate),
+        total,
+      ),
+    0,
   );
 }
 
 /**
  * Main tax calculation entry point.
  * Uses Parameter Object pattern for extensibility.
+ * `stateJurisdiction` adds that state's income and payroll taxes to the federal
+ * ones; a state as the primary `jurisdiction` gives its income tax alone.
  * `city` (see `calculateCityTax`) adds a city tax in `stateJurisdiction`.
  */
 export function calculateTax({
@@ -133,8 +226,18 @@ export function calculateTax({
     longTermCapitalGains: adjLongTermCapitalGains,
   };
 
-  taxBreakdown[incomeTaxLabel(jurisdiction)] =
-    calculateIncomeTax(adjustedIncomes);
+  const stateIncomes = {
+    filingStatus,
+    ordinaryIncome: totalOrdinaryIncome,
+    shortTermCapitalGains: stcg,
+    longTermCapitalGains: ltcg,
+    deductionType,
+    itemizedDeduction,
+  };
+
+  taxBreakdown[incomeTaxLabel(jurisdiction)] = isFederal
+    ? calculateIncomeTax(adjustedIncomes)
+    : calculateStateIncomeTax({ jurisdiction, ...stateIncomes });
 
   // LTCG Tax (Federal preferential rates, or state-specific LTCG brackets such as WA)
   taxBreakdown["LTCG Tax"] = calculateLongTermCapitalGainsTax(adjustedIncomes);
@@ -171,15 +274,26 @@ export function calculateTax({
 
   // State Income Tax (and state LTCG tax, e.g. WA) if calculated ALONG with Federal
   if (stateJurisdiction) {
-    taxBreakdown[incomeTaxLabel(stateJurisdiction)] = calculateStateTax({
+    const [ordinary, shortTerm, longTerm] = adjustIncomes({
       jurisdiction: stateJurisdiction,
-      filingStatus,
-      ordinaryIncome: totalOrdinaryIncome,
-      shortTermCapitalGains: stcg,
-      longTermCapitalGains: ltcg,
-      deductionType,
-      itemizedDeduction,
+      ...stateIncomes,
     });
+    taxBreakdown[incomeTaxLabel(stateJurisdiction)] =
+      calculateStateIncomeTax({
+        jurisdiction: stateJurisdiction,
+        ...stateIncomes,
+      }) +
+      calculateLongTermCapitalGainsTax({
+        jurisdiction: stateJurisdiction,
+        filingStatus,
+        ordinaryIncome: ordinary,
+        shortTermCapitalGains: shortTerm,
+        longTermCapitalGains: longTerm,
+      });
+    if (STATE_PAYROLL_TAXES[stateJurisdiction]) {
+      taxBreakdown[statePayrollTaxLabel(stateJurisdiction)] =
+        calculateStatePayrollTax(stateJurisdiction, earners);
+    }
   }
 
   const cityTax = calculateCityTax({
@@ -207,7 +321,40 @@ export function calculateTax({
 }
 
 /**
- * Adjusts incomes for deductions and capital loss carryovers.
+ * Nets capital losses against gains, then up to the yearly limit against
+ * ordinary income. Returns [ordinary, short-term, long-term], none negative.
+ */
+export function netCapitalLosses({
+  filingStatus,
+  ordinaryIncome,
+  shortTermCapitalGains = 0,
+  longTermCapitalGains = 0,
+}) {
+  let netSTCG = shortTermCapitalGains;
+  let netLTCG = longTermCapitalGains;
+  if (netLTCG < 0) {
+    netSTCG += netLTCG;
+    netLTCG = 0;
+  } else if (netSTCG < 0) {
+    netLTCG += netSTCG;
+    netSTCG = 0;
+  }
+  const netLoss = Math.min(0, netSTCG, netLTCG);
+  const deductibleLoss = Math.max(
+    netLoss,
+    getMaxCapitalLossDeduction(filingStatus),
+  );
+  return [
+    Math.max(0, Math.max(0, ordinaryIncome) + deductibleLoss),
+    Math.max(0, netSTCG),
+    Math.max(0, netLTCG),
+  ];
+}
+
+/**
+ * Taxable [ordinary, short-term, long-term] income: nets capital losses, then
+ * takes deductions, plus state exemptions and untaxed gains, off ordinary
+ * income first and long-term gains last.
  */
 export function adjustIncomes({
   jurisdiction,
@@ -218,66 +365,75 @@ export function adjustIncomes({
   deductionType = DeductionTypeEnum.STANDARD.name,
   itemizedDeduction = 0,
 }) {
-  let adjSTCG = shortTermCapitalGains;
-  let adjLTCG = longTermCapitalGains;
-  let adjOrdinary = Math.max(0, ordinaryIncome);
-  const maxCapLossDeduction = getMaxCapitalLossDeduction(filingStatus);
-
-  if (adjSTCG < 0 && adjLTCG < 0) {
-    adjOrdinary += Math.max(adjSTCG + adjLTCG, maxCapLossDeduction);
-    adjSTCG = 0;
-    adjLTCG = 0;
-  } else if (adjLTCG < 0) {
-    adjSTCG += adjLTCG;
-    adjLTCG = 0;
-    if (adjSTCG < 0) {
-      adjOrdinary += Math.max(adjSTCG, maxCapLossDeduction);
-      adjSTCG = 0;
-    }
-  } else if (adjSTCG < 0) {
-    adjLTCG += adjSTCG;
-    adjSTCG = 0;
-    if (adjLTCG < 0) {
-      adjOrdinary += Math.max(adjLTCG, maxCapLossDeduction);
-      adjLTCG = 0;
-    }
-  }
-  adjOrdinary = Math.max(0, adjOrdinary);
-
+  const [ordinary, shortTerm, longTerm] = netCapitalLosses({
+    filingStatus,
+    ordinaryIncome,
+    shortTermCapitalGains,
+    longTermCapitalGains,
+  });
+  const rules = STATE_TAX_RULES[jurisdiction] || {};
+  const context = stateTaxContext({
+    jurisdiction,
+    filingStatus,
+    ordinaryIncome: ordinary,
+    shortTermCapitalGains: shortTerm,
+    longTermCapitalGains: longTerm,
+    deductionType,
+    itemizedDeduction,
+  });
   const deduction = calculateDeduction({
     jurisdiction,
     filingStatus,
     deductionType,
     itemizedDeduction,
+    income: context.income,
+    ordinaryIncome: context.ordinaryIncome,
   });
+  const subtractions =
+    (rules.deductionIsCredit ? 0 : deduction) +
+    (rules.exemption?.(context) || 0) +
+    (rules.federalTaxDeduction?.(context) || 0);
 
-  adjOrdinary -= deduction;
-  if (adjOrdinary < 0) {
-    adjSTCG += adjOrdinary;
-  }
-  if (adjSTCG < 0) {
-    adjLTCG += adjSTCG;
-  }
+  const adjOrdinary = ordinary - subtractions;
+  const adjSTCG =
+    shortTerm -
+    (rules.shortTermExclusion?.(context) || 0) +
+    Math.min(0, adjOrdinary);
+  const adjLTCG =
+    longTerm - (rules.longTermExclusion?.(context) || 0) + Math.min(0, adjSTCG);
 
   return [Math.max(0, adjOrdinary), Math.max(0, adjSTCG), Math.max(0, adjLTCG)];
 }
 
 /**
- * Calculates deduction based on type and jurisdiction data.
+ * Calculates deduction based on type and jurisdiction data. Some states change
+ * it with income (before deductions), of which `ordinaryIncome` is part.
  */
 export function calculateDeduction({
   jurisdiction,
   filingStatus,
   deductionType = DeductionTypeEnum.STANDARD.name,
   itemizedDeduction = 0,
+  income = 0,
+  ordinaryIncome = income,
 }) {
+  const { standardDeduction, maxDeduction } =
+    STATE_TAX_RULES[jurisdiction] || {};
+  const context = {
+    filingStatus,
+    people: countFilers(filingStatus),
+    income,
+    ordinaryIncome,
+  };
+
+  let deduction = 0;
   if (deductionType === DeductionTypeEnum.STANDARD.name) {
-    return _getStandardDeduction(jurisdiction, filingStatus);
+    deduction = _getStandardDeduction(jurisdiction, filingStatus);
+    if (standardDeduction) deduction = standardDeduction(deduction, context);
+  } else if (deductionType === DeductionTypeEnum.ITEMIZED.name) {
+    deduction = itemizedDeduction;
   }
-  if (deductionType === DeductionTypeEnum.ITEMIZED.name) {
-    return itemizedDeduction;
-  }
-  return 0;
+  return maxDeduction ? Math.min(deduction, maxDeduction(context)) : deduction;
 }
 
 function _getStandardDeduction(jurisdiction, filingStatus) {

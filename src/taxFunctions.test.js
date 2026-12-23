@@ -136,8 +136,9 @@ describe("Tax Functions - Comprehensive Tests", () => {
         taxCredits: 0,
       });
       // CA 2026 standard deduction = 5900 -> taxable = 54100
-      // 11456 * 0.01 + 15701 * 0.02 + 15704 * 0.04 + 11239 * 0.06 = 1731.08
-      expect(result["Total Tax"]).toBeCloseTo(1731.08);
+      // 11456 * 0.01 + 15701 * 0.02 + 15704 * 0.04 + 11239 * 0.06 = 1731.08,
+      // less the 158 exemption credit
+      expect(result["Total Tax"]).toBeCloseTo(1573.08);
     });
 
     test("should include Washington LTCG tax when stateJurisdiction is Washington", () => {

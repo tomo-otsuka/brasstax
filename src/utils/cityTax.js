@@ -2,8 +2,9 @@ import { FilingStatusEnum } from "../constants";
 import { getCityOptions } from "../data/cityTaxData";
 import {
   adjustIncomes,
-  calculateIncomeTax,
+  calculateStateIncomeTax,
   calculateTaxFromBrackets,
+  netCapitalLosses,
 } from "../taxFunctions";
 
 /** True when living in the city and only working there are taxed differently. */
@@ -36,32 +37,24 @@ export function calculateCityTax({
   );
   if (!data) return null;
 
-  const wages = earners.reduce((sum, income) => sum + income, 0);
-  const taxableIncomes = (deduction) => {
-    const [ordinaryIncome, shortTerm, longTerm] = adjustIncomes({
-      jurisdiction: stateJurisdiction,
-      filingStatus,
-      ordinaryIncome: wages,
-      shortTermCapitalGains,
-      longTermCapitalGains,
-      ...deduction,
-    });
-    return {
-      ordinaryIncome,
-      shortTermCapitalGains: shortTerm,
-      longTermCapitalGains: longTerm,
-    };
+  const sum = (amounts) => amounts.reduce((total, amount) => total + amount, 0);
+  const wages = sum(earners);
+  const incomes = {
+    jurisdiction: stateJurisdiction,
+    filingStatus,
+    ordinaryIncome: wages,
+    shortTermCapitalGains,
+    longTermCapitalGains,
+    deductionType,
+    itemizedDeduction,
   };
-  const sumIncomes = (incomes) =>
-    Object.values(incomes).reduce((sum, income) => sum + income, 0);
-  const stateDeduction = { deductionType, itemizedDeduction };
   const result = (amount) => ({ label: data.label, amount });
 
   if (data.isOther) return result(wages * Math.max(0, city.rate || 0));
   if (data.brackets) {
     return result(
       calculateTaxFromBrackets(
-        sumIncomes(taxableIncomes(stateDeduction)),
+        sum(adjustIncomes(incomes)),
         data.brackets[filingStatus],
       ),
     );
@@ -69,22 +62,16 @@ export function calculateCityTax({
 
   const rule = city.worksOnly ? data.nonresident : data.resident;
   if (rule.base === "stateTax") {
-    const stateTax = calculateIncomeTax({
-      jurisdiction: stateJurisdiction,
-      filingStatus,
-      ...taxableIncomes(stateDeduction),
-    });
-    return result(stateTax * rule.rate);
+    return result(calculateStateIncomeTax(incomes) * rule.rate);
   }
 
   const income =
     rule.base === "allIncome"
-      ? sumIncomes(taxableIncomes({ deductionType: null }))
-      : earners.reduce(
-          (sum, earned) =>
-            sum +
+      ? sum(netCapitalLosses(incomes))
+      : sum(
+          earners.map((earned) =>
             Math.max(0, earned - wageExclusion(earned, rule.wageExclusions)),
-          0,
+          ),
         );
   const people =
     filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name ? 2 : 1;
