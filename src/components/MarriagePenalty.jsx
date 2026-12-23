@@ -11,6 +11,8 @@ import {
   enumParam,
   handleNumberInput,
 } from "./common/useUrlState";
+import { useCityTax } from "./common/useCityTax";
+import { CityTaxField } from "./common/CityTaxField";
 import { usePageMeta } from "./common/usePageMeta";
 import { MarriageImpactTab } from "./marriagePenalty/MarriageImpactTab";
 import { FilingOptimizationTab } from "./marriagePenalty/FilingOptimizationTab";
@@ -100,6 +102,11 @@ export function MarriagePenalty({
     "selectedState",
     enumParam(STATE_VALUES, JurisdictionEnum.CALIFORNIA.name),
   );
+  const {
+    city,
+    hasCities,
+    fieldProps: cityFieldProps,
+  } = useCityTax(url, selectedState);
   const [tabValue, setTabValue] = useState(0);
 
   const handleTabChange = (event, newValue) => {
@@ -120,6 +127,7 @@ export function MarriagePenalty({
           longTermCapitalGains: longTermCapitalGains2,
         },
         selectedState,
+        city,
       ),
     [
       ordinaryIncome1,
@@ -129,6 +137,7 @@ export function MarriagePenalty({
       shortTermCapitalGains2,
       longTermCapitalGains2,
       selectedState,
+      city,
     ],
   );
 
@@ -159,7 +168,7 @@ export function MarriagePenalty({
         <Card variant="outlined" sx={{ bgcolor: "background.paper" }}>
           <CardContent sx={{ p: { xs: 2, md: 3 } }}>
             <Grid container spacing={3} alignItems="flex-start">
-              <Grid size={{ xs: 12, md: 2 }}>
+              <Grid size={{ xs: 12, md: hasCities ? 3 : 2 }}>
                 <Box
                   sx={{
                     display: "flex",
@@ -190,9 +199,14 @@ export function MarriagePenalty({
                     </MenuItem>
                   ))}
                 </TextField>
+                {hasCities && (
+                  <Box sx={{ mt: 1.5 }}>
+                    <CityTaxField {...cityFieldProps} />
+                  </Box>
+                )}
               </Grid>
 
-              <Grid size={{ xs: 12, md: 5 }}>
+              <Grid size={{ xs: 12, md: hasCities ? 4.5 : 5 }}>
                 <Box
                   sx={{
                     display: "flex",
@@ -241,7 +255,7 @@ export function MarriagePenalty({
                 </Grid>
               </Grid>
 
-              <Grid size={{ xs: 12, md: 5 }}>
+              <Grid size={{ xs: 12, md: hasCities ? 4.5 : 5 }}>
                 <Box
                   sx={{
                     display: "flex",
@@ -377,6 +391,10 @@ export function MarriagePenalty({
               >
                 Source: IRS Standard Deduction & Brackets
               </a>
+            </Typography>
+            <Typography variant="body2">
+              A city tax applies to both people. Living in one taxed city while
+              working in another isn't modeled.
             </Typography>
           </AccordionDetails>
         </Accordion>
