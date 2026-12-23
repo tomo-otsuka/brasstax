@@ -15,26 +15,26 @@ import {
 } from "./ipoConfigs";
 
 describe("IPO_CONFIGS actuals datasets", () => {
-  test("SPCX has 127 closes through Dec 11, 2026 and ipoPrice 135", () => {
+  test("SPCX has 134 closes through Dec 22, 2026 and ipoPrice 135", () => {
     const { actuals } = IPO_CONFIGS.spcx;
     expect(actuals.ipoPrice).toBe(135);
-    expect(actuals.asOf).toBe("2026-12-11");
-    expect(Object.keys(actuals.closes)).toHaveLength(127);
+    expect(actuals.asOf).toBe("2026-12-22");
+    expect(Object.keys(actuals.closes)).toHaveLength(134);
     expect(getLatestActual(actuals.closes)).toEqual({
-      date: "2026-12-11",
-      close: 144.76,
+      date: "2026-12-22",
+      close: 150.35,
     });
   });
 
-  test("ANT has 16 closes through Dec 11, 2026, skips Thanksgiving, and ipoPrice 83", () => {
+  test("ANT has 23 closes through Dec 22, 2026, skips Thanksgiving, and ipoPrice 83", () => {
     const { actuals } = IPO_CONFIGS.ant;
     expect(actuals.ipoPrice).toBe(83);
-    expect(actuals.asOf).toBe("2026-12-11");
-    expect(Object.keys(actuals.closes)).toHaveLength(16);
+    expect(actuals.asOf).toBe("2026-12-22");
+    expect(Object.keys(actuals.closes)).toHaveLength(23);
     expect(getActualClose("2026-11-26", actuals.closes)).toBeNull();
     expect(getLatestActual(actuals.closes)).toEqual({
-      date: "2026-12-11",
-      close: 121.64,
+      date: "2026-12-22",
+      close: 137.85,
     });
   });
 });
@@ -302,7 +302,7 @@ describe("ipoConfigs date & float lag mechanics", () => {
     expect(indexFloatPercentForDate(ant, "2027-03-19", false)).toBe(31.3);
   });
 
-  test("ANT VTI lot books on 2026-11-25 at $82.79 with positive MTM while VT/QQQ wait for Dec 18", () => {
+  test("ANT VTI lot books on 2026-11-25 at $82.79 with positive MTM; VT/QQQ book Dec 18 at $155.07", () => {
     const ant = IPO_CONFIGS.ant;
     const vtiBench = INDEX_BENCHMARKS.find((b) => b.id === "vti");
     const vtBench = INDEX_BENCHMARKS.find((b) => b.id === "vt");
@@ -339,7 +339,7 @@ describe("ipoConfigs date & float lag mechanics", () => {
     expect(vtiAgg.lots[0].buyPrice).toBe(82.79);
     expect(vtiAgg.totalMarkToMarketB).toBeGreaterThan(0);
 
-    // VT and QQQ execute at Dec 18 close (future), so no lots exist yet
+    // VT and QQQ executed at the Dec 18 close, buying at the $155.07 record
     const vtLots = buildLots({
       events: [
         {
@@ -364,8 +364,15 @@ describe("ipoConfigs date & float lag mechanics", () => {
       weightPct: vtiWeightPct,
       closes: ant.actuals.closes,
     });
-    expect(vtLots).toHaveLength(0);
-    expect(qqqLots).toHaveLength(0);
+    expect(vtLots).toHaveLength(1);
+    expect(qqqLots).toHaveLength(1);
+    expect(vtLots[0].date).toBe("2026-12-18");
+    expect(vtLots[0].buyPrice).toBe(155.07);
+    expect(qqqLots[0].buyPrice).toBe(155.07);
+    // Latest close (137.85) is below the Dec 18 buy, so these lots are underwater
+    expect(
+      aggregateLots(qqqLots, latest.close).totalMarkToMarketB,
+    ).toBeLessThan(0);
   });
 
   test("calendarDaysBetween is immune to DST transitions", () => {
