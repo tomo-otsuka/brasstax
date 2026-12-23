@@ -23,9 +23,10 @@ export const TAX_LAYER_COLORS = {
   "City Income Tax": "#e8d34a", // pale yellow
 };
 
-/** Fills for the Tax Rate Explorer's three groups of taxes. */
+/** Fills for the Tax Rate Explorer's groups of taxes. */
 export const TAX_GROUP_COLORS = {
   federal: "#2a89ef", // blue
   payroll: "#e3791a", // orange
+  gains: "#c264d6", // violet
   state: "#00a095", // teal
 };

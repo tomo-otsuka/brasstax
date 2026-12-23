@@ -1,6 +1,11 @@
 import { buildRateChartData, buildRateChartOptions } from "./chart";
 
-const OPTIONS = buildRateChartOptions({ income: 85000, rate: 0.4 });
+const OPTIONS = buildRateChartOptions({
+  marker: { income: 85000, rate: 0.4 },
+  jumps: [{ income: 85500, amount: 332, rate: 0.4 }],
+  incomeName: "wages",
+  axisTitle: "Ordinary income (wages)",
+});
 
 describe("buildRateChartData", () => {
   const { labels, datasets } = buildRateChartData({
@@ -40,14 +45,14 @@ describe("buildRateChartOptions", () => {
     expect(OPTIONS.scales.y.ticks.callback(0.35)).toBe("35%");
   });
 
-  test("cuts off spikes so they don't flatten the other rates", () => {
+  test("cuts off extreme rates so they don't flatten the others", () => {
     const limited = (max) => {
       const axis = { max };
       OPTIONS.scales.y.afterDataLimits(axis);
       return axis.max;
     };
     expect(limited(0.45)).toBe(0.45);
-    expect(limited(3.2)).toBe(0.7);
+    expect(limited(1.7)).toBe(0.7);
   });
 
   test.each([
@@ -70,9 +75,12 @@ describe("buildRateChartOptions", () => {
 
   test("tooltip names the income and totals the next-dollar rates", () => {
     const { callbacks } = OPTIONS.plugins.tooltip;
-    const item = (label, y) => ({
+    // One pixel per $100
+    const chart = { scales: { x: { getPixelForValue: (v) => v / 100 } } };
+    const item = (label, y, x = 85000) => ({
+      chart,
       dataset: { label },
-      parsed: { x: 85000, y },
+      parsed: { x, y },
     });
     const items = [
       item("Average rate", 0.2),
@@ -81,6 +89,13 @@ describe("buildRateChartOptions", () => {
     ];
     expect(callbacks.title(items)).toBe("At $85,000 of wages");
     expect(callbacks.label(items[1])).toBe("Ohio income: 9.3%");
-    expect(callbacks.footer(items)).toBe("Tax on the next dollar: 31.3%");
+    expect(callbacks.footer(items)).toEqual([
+      "Tax on the next dollar: 31.3%",
+      "One-time jump at $85,500: $332",
+    ]);
+    // Too far from the jump
+    expect(callbacks.footer([item("Payroll", 0.1, 80000)])).toEqual([
+      "Tax on the next dollar: 10.0%",
+    ]);
   });
 });

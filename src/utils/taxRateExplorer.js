@@ -1,19 +1,27 @@
 import { TAX_GROUP_COLORS } from "../constants/colors";
 import { CITY_TAX_LABELS } from "../data/cityTaxData";
 
-const FEDERAL_INCOME_TAXES = ["Federal Income Tax", "LTCG Tax", "NIIT"];
+// Washington taxes no income except long-term capital gains.
+const GAINS_TAXES = ["LTCG Tax", "NIIT", "Washington Income Tax"];
 const FEDERAL_PAYROLL_TAXES = [
   "Social Security Tax",
   "Medicare Tax",
   "Additional Medicare Tax",
 ];
 
-// Dollars added to measure a "next dollar" rate, which evens out cents.
-const NEXT_DOLLARS = 100;
 const MIN_CHART_INCOME = 100000;
+// Split a step of income until its tax is within this many dollars of a
+// straight line, which finds where each rate changes...
+const MAX_ERROR = 0.5;
+// ...or until it is this narrow. What is left then is a jump: tax that is all
+// due at one income, such as when a credit ends.
+const MIN_WIDTH = 1;
+// Smaller jumps are not worth pointing out.
+const MIN_JUMP = 25;
 
 const groupOf = (name) => {
-  if (FEDERAL_INCOME_TAXES.includes(name)) return "federal";
+  if (name === "Federal Income Tax") return "federal";
+  if (GAINS_TAXES.includes(name)) return "gains";
   if (FEDERAL_PAYROLL_TAXES.includes(name) || name.endsWith("Payroll Tax")) {
     return "payroll";
   }
@@ -21,8 +29,8 @@ const groupOf = (name) => {
 };
 
 /**
- * Fold a `calculateTax` breakdown into federal income, payroll, and state (and
- * city) income tax, as `{ id, label, color, amount, taxes: [[name, amount]] }`.
+ * Fold a `calculateTax` breakdown into federal income, payroll, capital gains, and
+ * state (and city) income tax, as `{ id, label, color, amount, taxes: [[name, amount]] }`.
  * `taxes` leaves out the ones that are zero.
  */
 export function groupTaxes(breakdown, stateName) {
@@ -32,6 +40,7 @@ export function groupTaxes(breakdown, stateName) {
   const labels = {
     federal: "Federal income",
     payroll: "Payroll",
+    gains: "Capital gains",
     state: hasCity ? `${stateName} and city income` : `${stateName} income`,
   };
   return Object.entries(labels).map(([id, label]) => {
@@ -64,17 +73,6 @@ const ratesBetween = (from, to, dollars) => {
 export const roundRate = (rate) =>
   Math.round(Number((rate * 1000).toFixed(6))) / 1000;
 
-/**
- * Rounded share of the next dollar of ordinary income that each group of taxes
- * takes, in `groupTaxes` order. `taxAt(ordinaryIncome)` returns a breakdown.
- */
-export const nextDollarRates = (ordinaryIncome, taxAt) =>
-  ratesBetween(
-    taxAt(ordinaryIncome),
-    taxAt(ordinaryIncome + NEXT_DOLLARS),
-    NEXT_DOLLARS,
-  ).map(roundRate);
-
 /** Smallest 1, 2 or 5 times a power of ten that is at least `value` (min 1). */
 function roundStepUp(value) {
   const magnitude = 10 ** Math.floor(Math.log10(Math.max(1, value)));
@@ -82,41 +80,86 @@ function roundStepUp(value) {
 }
 
 /**
- * Next-dollar and average tax rates as ordinary income goes from zero to about
- * twice `ordinaryIncome`, with `otherIncome` (gains) held fixed. Samples up to
- * about 200 round steps, plus `ordinaryIncome` itself.
- *
- * @returns {{incomes: number[], averageRates: number[],
- *   groupRates: number[][]}} `groupRates` holds a list per tax group, whose
- *   values each cover the income from that point to the next
+ * Cover the income between two `{ income, taxes }` points with segments of one
+ * rate each, as `{ from, to, rates }`.
  */
-export function taxRateSeries({ ordinaryIncome, otherIncome, taxAt }) {
-  const range = Math.max(MIN_CHART_INCOME, 2 * ordinaryIncome);
+function splitByRate(from, to, taxAt) {
+  const width = to.income - from.income;
+  const rates = ratesBetween(from.taxes, to.taxes, width);
+  if (width <= MIN_WIDTH) return [{ from, to, rates }];
+
+  const middle = (from.income + to.income) / 2;
+  const mid = { income: middle, taxes: taxAt(middle) };
+  const firstHalf = ratesBetween(from.taxes, mid.taxes, width / 2);
+  const isStraight = rates.every(
+    (rate, i) => (Math.abs(firstHalf[i] - rate) * width) / 2 < MAX_ERROR,
+  );
+  if (isStraight) return [{ from, to, rates }];
+  return [...splitByRate(from, mid, taxAt), ...splitByRate(mid, to, taxAt)];
+}
+
+const sum = (values) => values.reduce((total, value) => total + value, 0);
+
+/**
+ * Next-dollar and average tax rates as one kind of income goes from zero to
+ * about twice `income`, with `otherIncome` held fixed. `taxAt(income)` returns
+ * the breakdown for that much of it. Has a point at about 200 round steps, at
+ * `income` itself, and wherever a rate changes.
+ *
+ * @returns {{incomes: number[], averageRates: number[], groupRates: number[][],
+ *   nextRates: number[], jumps: {income: number, amount: number,
+ *   rate: number}[]}} `groupRates` holds a list per tax group, whose values each
+ *   cover the income from that point to the next. `nextRates` holds each group's
+ *   rounded rate at `income`. `jumps` are one-time taxes left out of the rates,
+ *   with the total rate they sit on.
+ */
+export function taxRateSeries({ income: current, otherIncome, taxAt }) {
+  const range = Math.max(MIN_CHART_INCOME, 2 * current);
   const step = roundStepUp(range / 200);
-  const incomes = Array.from(
+  const grid = Array.from(
     { length: Math.ceil(range / step) + 1 },
     (_, i) => i * step,
   );
-  if (!incomes.includes(ordinaryIncome)) {
-    incomes.push(ordinaryIncome);
-    incomes.sort((a, b) => a - b);
+  if (!grid.includes(current)) {
+    grid.push(current);
+    grid.sort((a, b) => a - b);
   }
 
-  const taxes = incomes.map(taxAt);
-  const averageRates = incomes.map((income, i) => {
-    const total = income + otherIncome;
-    return total > 0 ? taxes[i]["Total Tax"] / total : 0;
-  });
-  const ratesByPoint = incomes
+  const gridPoints = grid.map((income) => ({ income, taxes: taxAt(income) }));
+  const segments = gridPoints
     .slice(1)
-    .map((income, i) =>
-      ratesBetween(taxes[i], taxes[i + 1], income - incomes[i]),
-    );
-  // The last point only ends the last step, so it repeats that step's rates.
-  ratesByPoint.push(ratesByPoint[ratesByPoint.length - 1]);
-  const groupRates = ratesByPoint[0].map((_, group) =>
-    ratesByPoint.map((rates) => rates[group]),
-  );
+    .flatMap((to, i) => splitByRate(gridPoints[i], to, taxAt));
 
-  return { incomes, averageRates, groupRates };
+  const jumps = [];
+  const points = [];
+  segments.forEach(({ from, to, rates }, i) => {
+    const neighbor = points[points.length - 1] ?? segments[i + 1];
+    const width = to.income - from.income;
+    const amount = (sum(rates) - sum(neighbor.rates)) * width;
+    const isJump = width <= MIN_WIDTH && Math.abs(amount) > MAX_ERROR / 2;
+    if (isJump && Math.abs(amount) >= MIN_JUMP) {
+      jumps.push({ income: to.income, amount, rate: sum(neighbor.rates) });
+    }
+    points.push({ ...from, rates: isJump ? neighbor.rates : rates });
+  });
+  // The last point only ends the last step, so it repeats that step's rates.
+  points.push({
+    ...gridPoints[gridPoints.length - 1],
+    rates: points[points.length - 1].rates,
+  });
+
+  return {
+    incomes: points.map(({ income }) => income),
+    averageRates: points.map(({ income, taxes }) => {
+      const total = income + otherIncome;
+      return total > 0 ? taxes["Total Tax"] / total : 0;
+    }),
+    groupRates: points[0].rates.map((_, group) =>
+      points.map(({ rates }) => rates[group]),
+    ),
+    nextRates: points
+      .find(({ income }) => income === current)
+      .rates.map(roundRate),
+    jumps,
+  };
 }
