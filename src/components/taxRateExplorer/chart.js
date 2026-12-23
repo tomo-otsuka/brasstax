@@ -69,8 +69,9 @@ export function buildRateChartData({
 
 export const RATE_CHART_OPTIONS = {
   responsive: true,
-  maintainAspectRatio: true,
-  aspectRatio: 2,
+  // Fill the fixed-height container: at a 2:1 ratio the title and wrapped
+  // legend leave no room for the plot on phones.
+  maintainAspectRatio: false,
   interaction: {
     mode: "index",
     intersect: false,

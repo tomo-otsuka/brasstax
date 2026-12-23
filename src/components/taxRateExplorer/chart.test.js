@@ -36,6 +36,10 @@ describe("buildRateChartData", () => {
 });
 
 describe("RATE_CHART_OPTIONS", () => {
+  test("fills its container instead of shrinking with phone widths", () => {
+    expect(RATE_CHART_OPTIONS.maintainAspectRatio).toBe(false);
+  });
+
   test("formats rate ticks and tooltips as percentages", () => {
     expect(RATE_CHART_OPTIONS.scales.y.ticks.callback(0.35)).toBe("35%");
     expect(

@@ -278,7 +278,7 @@ export const TaxRateExplorer = ({
               justifyContent: "center",
             }}
           >
-            <Box sx={{ position: "relative", minHeight: 400 }}>
+            <Box sx={{ position: "relative", height: { xs: 500, sm: 400 } }}>
               <Chart type="bar" data={chartData} options={RATE_CHART_OPTIONS} />
             </Box>
           </Card>
