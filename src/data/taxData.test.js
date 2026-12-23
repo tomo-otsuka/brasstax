@@ -1,3 +1,4 @@
+import { CITY_TAX_DATA, getCityOptions } from "./cityTaxData";
 import { FILING_STATUS_VALUES, STATE_VALUES } from "../constants";
 import {
   FEDERAL_STANDARD_DEDUCTIONS,
@@ -82,4 +83,35 @@ describe("state tax data", () => {
       expectDeductionsForEveryStatus(STATE_STANDARD_DEDUCTION_AMOUNTS[state]);
     }
   });
+});
+
+describe("city tax data", () => {
+  const cities = Object.values(CITY_TAX_DATA).flat();
+
+  test("covers only known states, with an id per option unique across states", () => {
+    Object.keys(CITY_TAX_DATA).forEach((state) => {
+      expect(STATE_VALUES).toContain(state);
+    });
+    const ids = STATE_VALUES.flatMap((state) =>
+      getCityOptions(state).map(({ id }) => id),
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test.each(cities.map((city) => [city.readable, city]))(
+    "%s has either brackets or a resident rule",
+    (_, { brackets, resident, nonresident }) => {
+      if (brackets) {
+        FILING_STATUS_VALUES.forEach((status) =>
+          expectValidBrackets(brackets[status]),
+        );
+        return;
+      }
+      [resident, nonresident].forEach(({ rate, base }) => {
+        expect(rate).toBeGreaterThan(0);
+        expect(rate).toBeLessThan(0.2);
+        expect(["wages", "allIncome", "stateTax"]).toContain(base);
+      });
+    },
+  );
 });

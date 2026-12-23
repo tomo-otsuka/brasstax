@@ -2,9 +2,9 @@ import { calculateTax } from "../taxFunctions";
 import { DeductionTypeEnum, JurisdictionEnum } from "../constants";
 
 /**
- * Federal + state tax breakdown on the first `income` dollars of a mix of
- * ordinary income, short-term and long-term gains, stacked in that order
- * (ordinary income fills first, LTCG sits on top).
+ * Federal + state (and optional city) tax breakdown on the first `income`
+ * dollars of a mix of ordinary income, short-term and long-term gains, stacked
+ * in that order (ordinary income fills first, LTCG sits on top).
  */
 export function taxOnFirstDollars({
   income,
@@ -13,6 +13,7 @@ export function taxOnFirstDollars({
   longTermCapitalGains,
   filingStatus,
   selectedState,
+  city = null,
 }) {
   const ordinary = Math.min(income, ordinaryIncome);
   const shortTerm = Math.max(
@@ -34,6 +35,7 @@ export function taxOnFirstDollars({
     itemizedDeduction: 0,
     taxCredits: 0,
     stateJurisdiction: selectedState,
+    city,
   });
 }
 

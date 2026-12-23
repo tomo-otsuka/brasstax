@@ -7,6 +7,7 @@ import {
   STATE_TAX_DATA,
   STATE_STANDARD_DEDUCTION_AMOUNTS,
 } from "./data/stateTaxData.js";
+import { calculateCityTax } from "./utils/cityTax";
 import {
   FilingStatusEnum,
   DeductionTypeEnum,
@@ -85,6 +86,7 @@ function calculateStateTax({
 /**
  * Main tax calculation entry point.
  * Uses Parameter Object pattern for extensibility.
+ * `city` (see `calculateCityTax`) adds a city tax in `stateJurisdiction`.
  */
 export function calculateTax({
   jurisdiction,
@@ -96,6 +98,7 @@ export function calculateTax({
   itemizedDeduction = 0,
   taxCredits = 0,
   stateJurisdiction = null,
+  city = null,
 }) {
   // Handle ordinaryIncome as either a single number or an object of earners
   const earners = (
@@ -177,6 +180,20 @@ export function calculateTax({
       deductionType,
       itemizedDeduction,
     });
+  }
+
+  const cityTax = calculateCityTax({
+    city,
+    stateJurisdiction,
+    filingStatus,
+    earners,
+    shortTermCapitalGains: stcg,
+    longTermCapitalGains: ltcg,
+    deductionType,
+    itemizedDeduction,
+  });
+  if (cityTax) {
+    taxBreakdown[cityTax.label] = cityTax.amount;
   }
 
   // Calculate Finals

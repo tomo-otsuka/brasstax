@@ -19,4 +19,5 @@ export const TAX_LAYER_COLORS = {
   "Medicare Tax": "#e3791a", // orange
   "Social Security Tax": "#857ffd", // violet
   "State Income Tax": "#00a095", // teal
+  "City Income Tax": "#e8d34a", // pale yellow
 };

@@ -5,9 +5,9 @@
 ## Key Features
 
 - **Estimated Taxes:** Project quarterly federal and state tax payments using the annualized income method and prior-year safe harbor rules.
-- **Tax Rate Explorer:** Interactive stacked marginal and effective tax rate visualization across income levels and states.
+- **Tax Rate Explorer:** Interactive stacked marginal and effective tax rate visualization across income levels and states, with optional city income tax.
 - **Traditional vs Roth Analyzer:** Compare long-term net purchasing power of Traditional vs. Roth contributions, including reinvested tax savings.
-- **Marriage Penalty Calculator:** Compare tax liabilities filing jointly (MFJ) versus as two single filers or filing separately (MFS).
+- **Marriage Penalty Calculator:** Compare tax liabilities filing jointly (MFJ) versus as two single filers or filing separately (MFS), including city income tax where it applies.
 - **State Tax Comparison:** Compare estimated income, property, and sales tax burdens across all 50 US states and D.C.
 - **Bonus Tax Truth:** Compare flat supplemental bonus withholding (22% / 37%) against actual marginal federal income tax liability.
 - **Prop 13 Analysis:** Explore California property tax timing asymmetries, revenue-neutral rates, and the commercial transfer loophole.

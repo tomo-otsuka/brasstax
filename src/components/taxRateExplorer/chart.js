@@ -1,5 +1,6 @@
 import { Tooltip } from "chart.js";
 import { TAX_LAYER_COLORS } from "../../constants/colors";
+import { CITY_TAX_LABELS } from "../../data/cityTaxData";
 import { DARK_CHART_THEME } from "../../utils/chartConfig";
 import { formatCurrency } from "../../utils/formatters";
 
@@ -18,6 +19,12 @@ Tooltip.positioners.abovePlot = function (elements) {
 const startAtFirstStep = (rates) =>
   rates.length > 1 ? [rates[1], ...rates.slice(1)] : rates;
 
+const colorFor = (name) =>
+  TAX_LAYER_COLORS[name] ||
+  TAX_LAYER_COLORS[
+    CITY_TAX_LABELS.has(name) ? "City Income Tax" : "State Income Tax"
+  ];
+
 /**
  * Stacked, stepped areas of each tax's marginal rate plus a line for the
  * effective rate, from the series returned by `marginalRateSeries`. Taxes that
@@ -33,8 +40,7 @@ export function buildRateChartData({
     .map(([name, rates], i) => ({
       label: name,
       data: startAtFirstStep(rates),
-      backgroundColor:
-        TAX_LAYER_COLORS[name] || TAX_LAYER_COLORS["State Income Tax"],
+      backgroundColor: colorFor(name),
       // A thin surface-colored edge separates touching layers.
       borderColor: SURFACE_COLOR,
       borderWidth: 1,

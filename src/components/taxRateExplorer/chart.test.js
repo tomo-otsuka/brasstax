@@ -46,6 +46,20 @@ describe("buildRateChartData", () => {
   });
 });
 
+describe("city tax layer", () => {
+  test("is colored differently from the state's", () => {
+    const { datasets } = buildRateChartData({
+      labels: [0, 1],
+      effectiveRates: [0, 0.1],
+      marginalRatesByTax: {
+        "New York Income Tax": [0, 0.06],
+        "New York City Tax": [0, 0.04],
+      },
+    });
+    expect(datasets[0].backgroundColor).not.toBe(datasets[1].backgroundColor);
+  });
+});
+
 describe("RATE_CHART_OPTIONS", () => {
   test("fills its container instead of shrinking with phone widths", () => {
     expect(RATE_CHART_OPTIONS.maintainAspectRatio).toBe(false);
