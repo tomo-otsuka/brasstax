@@ -19,7 +19,8 @@ Tooltip.positioners.abovePlot = function (elements) {
 const startAtFirstStep = (rates) =>
   rates.length > 1 ? [rates[1], ...rates.slice(1)] : rates;
 
-const colorFor = (name) =>
+/** Fill for a tax by its breakdown label, e.g. "California Income Tax". */
+export const taxLayerColor = (name) =>
   TAX_LAYER_COLORS[name] ||
   TAX_LAYER_COLORS[
     CITY_TAX_LABELS.has(name) ? "City Income Tax" : "State Income Tax"
@@ -40,7 +41,7 @@ export function buildRateChartData({
     .map(([name, rates], i) => ({
       label: name,
       data: startAtFirstStep(rates),
-      backgroundColor: colorFor(name),
+      backgroundColor: taxLayerColor(name),
       // A thin surface-colored edge separates touching layers.
       borderColor: SURFACE_COLOR,
       borderWidth: 1,

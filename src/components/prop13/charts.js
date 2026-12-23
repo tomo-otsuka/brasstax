@@ -34,8 +34,7 @@ export const buildSavingsChartData = (timeSeriesData) => ({
 
 export const SAVINGS_CHART_OPTIONS = {
   responsive: true,
-  maintainAspectRatio: true,
-  aspectRatio: 2,
+  maintainAspectRatio: false,
   plugins: {
     legend: {
       display: true,

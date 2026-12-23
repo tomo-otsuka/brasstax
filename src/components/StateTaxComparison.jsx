@@ -1,18 +1,15 @@
 import React, { useMemo, useState } from "react";
+import { NumberField } from "./common/NumberField";
 import { FilingStatusEnum, FILING_STATUS_VALUES } from "../constants";
 import { Bar } from "react-chartjs-2";
+import { formatCurrency } from "../utils/formatters";
 import { DARK_CHART_THEME } from "../utils/chartConfig";
 import {
   getEnumParam,
   updateSearchParams as applySearchParams,
 } from "../utils/urlParams";
 import { compareStateTaxes, sortStateRows } from "../utils/stateComparison";
-import {
-  useUrlState,
-  numberParam,
-  enumParam,
-  handleNumberInput,
-} from "./common/useUrlState";
+import { useUrlState, numberParam, enumParam } from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
 import {
   Grid,
@@ -29,7 +26,6 @@ import {
   MenuItem,
   FormControl,
   InputLabel,
-  TextField,
   Card,
   CardContent,
   TableSortLabel,
@@ -118,7 +114,16 @@ export function StateTaxComparison({
     <Box sx={{ flexGrow: 1, padding: 2 }}>
       <Grid container spacing={2} alignItems="center" sx={{ mb: 2 }}>
         <Grid size="grow">
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1 }}>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              columnGap: 2,
+              rowGap: 1,
+              mb: 1,
+            }}
+          >
             <Typography variant="h4" component="h1">
               State Tax Comparison
             </Typography>
@@ -176,31 +181,31 @@ export function StateTaxComparison({
           </Box>
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, sm: 3 }}>
-              <TextField
+              <NumberField
                 label="Annual Income"
-                type="number"
                 value={income}
-                onChange={handleNumberInput(setIncome)}
+                onValueChange={setIncome}
+                min={0}
                 fullWidth
                 inputProps={{ step: 1000 }}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 3 }}>
-              <TextField
+              <NumberField
                 label="Home Value"
-                type="number"
                 value={homeValue}
-                onChange={handleNumberInput(setHomeValue)}
+                onValueChange={setHomeValue}
+                min={0}
                 fullWidth
                 inputProps={{ step: 1000 }}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 3 }}>
-              <TextField
+              <NumberField
                 label="Annual Spending (Goods)"
-                type="number"
                 value={spending}
-                onChange={handleNumberInput(setSpending)}
+                onValueChange={setSpending}
+                min={0}
                 fullWidth
                 inputProps={{ step: 1000 }}
               />
@@ -257,6 +262,12 @@ export function StateTaxComparison({
               legend: {
                 labels: {
                   color: DARK_CHART_THEME.textColor,
+                },
+              },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) =>
+                    `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.x)}`,
                 },
               },
             },

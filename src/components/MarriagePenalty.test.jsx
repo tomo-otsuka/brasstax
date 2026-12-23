@@ -62,4 +62,22 @@ describe("MarriagePenalty Component", () => {
 
     expect(screen.getByText(/Important MFS Warnings/i)).toBeInTheDocument();
   });
+
+  test("reports no difference when both ways of filing cost the same", () => {
+    render(
+      <MarriagePenalty
+        searchParams={
+          new URLSearchParams(
+            "ordinaryIncome1=50000&ordinaryIncome2=50000&shortTermCapitalGains1=0&longTermCapitalGains1=0&selectedState=texas",
+          )
+        }
+        setSearchParams={jest.fn()}
+      />,
+    );
+    expect(screen.getByText("No Penalty or Bonus")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /Filing Optimization/ }));
+    expect(
+      screen.getByText("Both ways of filing cost the same"),
+    ).toBeInTheDocument();
+  });
 });

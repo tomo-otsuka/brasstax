@@ -50,4 +50,17 @@ describe("TradVsRoth Component", () => {
       screen.getByText(/Mathematically Higher Result: Traditional/i),
     ).toBeInTheDocument();
   });
+
+  test("reads directly entered tax rates from a shared link", () => {
+    render(
+      <TradVsRoth
+        searchParams={
+          new URLSearchParams("taxInputMode=rate&currentRate=35&futureRate=12")
+        }
+        setSearchParams={jest.fn()}
+      />,
+    );
+    expect(screen.getByLabelText("Current Tax Rate (%)")).toHaveValue(35);
+    expect(screen.getByLabelText("Future Tax Rate (%)")).toHaveValue(12);
+  });
 });

@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { NumberField } from "./common/NumberField";
 import {
   FilingStatusEnum,
   DeductionTypeEnum,
@@ -15,7 +16,6 @@ import {
   integerParam,
   enumParam,
   booleanParam,
-  handleNumberInput,
 } from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
 import { PaymentSummary } from "./estimatedTaxes/PaymentSummary";
@@ -155,7 +155,16 @@ export const EstimatedTaxes = ({
     <Box sx={{ flexGrow: 1, padding: 2 }}>
       <Grid container spacing={2} alignItems="center" sx={{ mb: 2 }}>
         <Grid size="grow">
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1 }}>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              columnGap: 2,
+              rowGap: 1,
+              mb: 1,
+            }}
+          >
             <Typography variant="h4" component="h1">
               Estimated Taxes
             </Typography>
@@ -268,31 +277,29 @@ export const EstimatedTaxes = ({
               <InputSection title="Income & Deductions" icon={<IncomeIcon />}>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <NumberField
                       label="Ordinary Income"
-                      type="number"
                       value={ordinaryIncome}
-                      onChange={handleNumberInput(setOrdinaryIncome)}
+                      onValueChange={setOrdinaryIncome}
+                      min={0}
                       fullWidth
                       inputProps={{ step: 1000 }}
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <NumberField
                       label="Short Term Capital Gains"
-                      type="number"
                       value={shortTermCapitalGains}
-                      onChange={handleNumberInput(setShortTermCapitalGains)}
+                      onValueChange={setShortTermCapitalGains}
                       fullWidth
                       inputProps={{ step: 1000 }}
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <NumberField
                       label="Long Term Capital Gains"
-                      type="number"
                       value={longTermCapitalGains}
-                      onChange={handleNumberInput(setLongTermCapitalGains)}
+                      onValueChange={setLongTermCapitalGains}
                       fullWidth
                       inputProps={{ step: 1000 }}
                     />
@@ -314,11 +321,11 @@ export const EstimatedTaxes = ({
                   </Grid>
                   {deductionType === DeductionTypeEnum.ITEMIZED.name && (
                     <Grid size={{ xs: 12, sm: 6 }}>
-                      <TextField
+                      <NumberField
                         label="Itemized Deductions"
-                        type="number"
                         value={itemizedDeductions}
-                        onChange={handleNumberInput(setItemizedDeductions)}
+                        onValueChange={setItemizedDeductions}
+                        min={0}
                         fullWidth
                         inputProps={{ step: 1000 }}
                       />
@@ -334,11 +341,11 @@ export const EstimatedTaxes = ({
               >
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <NumberField
                       label="Tax Credits (Annual)"
-                      type="number"
                       value={taxCreditsAnnual}
-                      onChange={handleNumberInput(setTaxCreditsAnnual)}
+                      onValueChange={setTaxCreditsAnnual}
+                      min={0}
                       fullWidth
                       inputProps={{ step: 1000 }}
                     />
@@ -352,6 +359,7 @@ export const EstimatedTaxes = ({
                 icon={<PriorYearIcon />}
               >
                 <FormControlLabel
+                  sx={{ mb: 2 }}
                   control={
                     <Checkbox
                       checked={includePriorYearCalculation}
@@ -364,22 +372,22 @@ export const EstimatedTaxes = ({
                 />
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <NumberField
                       label="Prior Year AGI"
-                      type="number"
                       value={priorYearAgi}
-                      onChange={handleNumberInput(setPriorYearAgi)}
+                      onValueChange={setPriorYearAgi}
+                      min={0}
                       disabled={!includePriorYearCalculation}
                       fullWidth
                       inputProps={{ step: 1000 }}
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
+                    <NumberField
                       label="Prior Year Tax"
-                      type="number"
                       value={priorYearTax}
-                      onChange={handleNumberInput(setPriorYearTax)}
+                      onValueChange={setPriorYearTax}
+                      min={0}
                       disabled={!includePriorYearCalculation}
                       fullWidth
                       inputProps={{ step: 1000 }}

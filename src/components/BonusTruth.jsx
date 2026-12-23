@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { NumberField } from "./common/NumberField";
 import {
   Box,
   Typography,
@@ -16,15 +17,12 @@ import {
   SUPPLEMENTAL_THRESHOLD,
 } from "../utils/bonusWithholding";
 import { FilingStatusEnum, FILING_STATUS_VALUES } from "../constants";
-import {
-  useUrlState,
-  numberParam,
-  enumParam,
-  handleNumberInput,
-} from "./common/useUrlState";
+import { useUrlState, numberParam, enumParam } from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
+
+const CENTS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 
 export function BonusTruth({
   searchParams,
@@ -59,6 +57,10 @@ export function BonusTruth({
     [annualSalary, bonusAmount, filingStatus],
   );
 
+  const hasBonus = bonusAmount > 0;
+  const withheldRate = hasBonus
+    ? ((results.withheldOnBonus / bonusAmount) * 100).toFixed(1)
+    : null;
   const isExact = Math.abs(results.difference) < 0.01;
   const isRefund = !isExact && results.difference > 0;
   const absDifference = Math.abs(results.difference);
@@ -88,6 +90,7 @@ export function BonusTruth({
   const chartOptions = useMemo(
     () => ({
       responsive: true,
+      maintainAspectRatio: false,
       plugins: {
         legend: {
           position: "top",
@@ -108,10 +111,7 @@ export function BonusTruth({
                 label += ": ";
               }
               if (context.parsed.y !== null) {
-                label += formatCurrency(context.parsed.y, {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                });
+                label += formatCurrency(context.parsed.y, CENTS);
               }
               return label;
             },
@@ -228,10 +228,10 @@ export function BonusTruth({
                   }}
                   sx={{ color: "primary.main" }}
                 />
-                <TextField
-                  type="number"
+                <NumberField
                   value={annualSalary}
-                  onChange={handleNumberInput(setAnnualSalary)}
+                  onValueChange={setAnnualSalary}
+                  min={0}
                   size="small"
                   fullWidth
                   inputProps={{ "aria-label": "Annual Salary" }}
@@ -261,10 +261,10 @@ export function BonusTruth({
                   }}
                   sx={{ color: "secondary.main" }}
                 />
-                <TextField
-                  type="number"
+                <NumberField
                   value={bonusAmount}
-                  onChange={handleNumberInput(setBonusAmount)}
+                  onValueChange={setBonusAmount}
+                  min={0}
                   size="small"
                   fullWidth
                   inputProps={{ "aria-label": "Bonus Amount" }}
@@ -308,11 +308,13 @@ export function BonusTruth({
                           : "#ffb74d",
                     }}
                   >
-                    {isExact
-                      ? "EXACT WITHHOLDING MATCH"
-                      : isRefund
-                        ? "ESTIMATED REFUND"
-                        : "POTENTIAL TAX BILL"}
+                    {!hasBonus
+                      ? "NO BONUS ENTERED"
+                      : isExact
+                        ? "EXACT WITHHOLDING MATCH"
+                        : isRefund
+                          ? "ESTIMATED REFUND"
+                          : "POTENTIAL TAX BILL"}
                   </Typography>
                   <Typography
                     variant="h3"
@@ -326,20 +328,19 @@ export function BonusTruth({
                           : "#ffcc80",
                     }}
                   >
-                    {new Intl.NumberFormat("en-US", {
-                      style: "currency",
-                      currency: "USD",
-                    }).format(absDifference)}
+                    {formatCurrency(absDifference, CENTS)}
                   </Typography>
                   <Typography
                     variant="body1"
                     sx={{ color: "text.secondary", maxWidth: "90%" }}
                   >
-                    {isExact
-                      ? `Your marginal federal income tax rate (${results.marginalRate.toFixed(1)}%) matches the 22% supplemental withholding rate.`
-                      : isRefund
-                        ? "Your effective marginal tax rate is lower than the 22% flat withholding. This difference is typically refunded when you file."
-                        : `The 22% flat withholding is below your actual marginal rate of ${results.marginalRate.toFixed(1)}%. This indicates a potential estimated tax underpayment.`}
+                    {!hasBonus
+                      ? "Enter a bonus amount to compare its withholding with the tax it adds."
+                      : isExact
+                        ? `Your marginal federal income tax rate (${results.marginalRate.toFixed(1)}%) matches the ${withheldRate}% supplemental withholding rate.`
+                        : isRefund
+                          ? `Your effective marginal tax rate is lower than the ${withheldRate}% flat withholding. This difference is typically refunded when you file.`
+                          : `The ${withheldRate}% flat withholding is below your actual marginal rate of ${results.marginalRate.toFixed(1)}%. This indicates a potential estimated tax underpayment.`}
                   </Typography>
                 </Box>
                 {/* Subtle background glow */}
@@ -405,7 +406,7 @@ export function BonusTruth({
                       )}
                       {" = "}
                       <strong>
-                        ${results.withheldOnBonus.toLocaleString()}
+                        {formatCurrency(results.withheldOnBonus, CENTS)}
                       </strong>
                     </Typography>
                   </Grid>
@@ -414,12 +415,12 @@ export function BonusTruth({
                       ACTUAL MARGINAL TAX (FINAL COST)
                     </Typography>
                     <Typography variant="h6">
-                      {results.marginalRate.toFixed(2)}% Bracket
+                      {results.marginalRate.toFixed(2)}% Marginal Rate
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                       of ${bonusAmount.toLocaleString()} ={" "}
                       <strong>
-                        ${results.actualTaxOnBonus.toLocaleString()}
+                        {formatCurrency(results.actualTaxOnBonus, CENTS)}
                       </strong>
                     </Typography>
                   </Grid>

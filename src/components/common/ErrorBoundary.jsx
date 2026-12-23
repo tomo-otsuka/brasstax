@@ -2,6 +2,10 @@ import React from "react";
 import { Box, Button, Card, CardContent, Typography } from "@mui/material";
 import { ErrorOutline, Home, Refresh } from "@mui/icons-material";
 
+// A page's code fails to load when the connection drops, or when a new version
+// of the site has replaced the files that an already open tab still points to.
+const isChunkLoadError = (error) => error?.name === "ChunkLoadError";
+
 /**
  * Route-aware React error boundary that displays a recovery UI instead of a blank screen.
  */
@@ -27,6 +31,15 @@ export class ErrorBoundary extends React.Component {
     }
   }
 
+  handleRetry = () => {
+    // A failed page load is remembered, so only a fresh load can recover.
+    if (isChunkLoadError(this.state.error)) {
+      (this.props.onReload || (() => window.location.reload()))();
+      return;
+    }
+    this.handleReset();
+  };
+
   handleReset = () => {
     this.setState({ hasError: false, error: null });
   };
@@ -42,6 +55,7 @@ export class ErrorBoundary extends React.Component {
 
   render() {
     if (this.state.hasError) {
+      const needsReload = isChunkLoadError(this.state.error);
       return (
         <Box sx={{ py: 6, px: 2, maxWidth: 560, mx: "auto" }}>
           <Card
@@ -55,13 +69,16 @@ export class ErrorBoundary extends React.Component {
             <CardContent sx={{ textAlign: "center", p: 4 }}>
               <ErrorOutline sx={{ fontSize: 48, color: "error.main", mb: 2 }} />
               <Typography variant="h5" gutterBottom sx={{ fontWeight: 700 }}>
-                Something went wrong
+                {needsReload
+                  ? "This page needs a refresh"
+                  : "Something went wrong"}
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                This tool encountered an unexpected error while rendering. You
-                can retry or return to the home page.
+                {needsReload
+                  ? "It couldn't load, most likely because the site was updated since you opened it or your connection dropped."
+                  : "This tool encountered an unexpected error while rendering. You can retry or return to the home page."}
               </Typography>
-              {this.state.error?.message && (
+              {!needsReload && this.state.error?.message && (
                 <Typography
                   variant="caption"
                   color="text.disabled"
@@ -81,9 +98,9 @@ export class ErrorBoundary extends React.Component {
                 <Button
                   variant="contained"
                   startIcon={<Refresh />}
-                  onClick={this.handleReset}
+                  onClick={this.handleRetry}
                 >
-                  Try Again
+                  {needsReload ? "Reload Page" : "Try Again"}
                 </Button>
                 <Button
                   variant="outlined"

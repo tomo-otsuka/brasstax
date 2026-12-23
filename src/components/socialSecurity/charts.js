@@ -3,9 +3,16 @@ import {
   historicalProjections,
 } from "../../data/socialSecurityData";
 
+/** Breaks a long label into two lines so narrow charts don't cut it off. */
+export const splitLabel = (label) => {
+  const words = label.split(" ");
+  const middle = Math.ceil(words.length / 2);
+  return [words.slice(0, middle).join(" "), words.slice(middle).join(" ")];
+};
+
 // Static chart data and options for the reference tabs.
 export const roiChartData = {
-  labels: roiComparison.map((r) => r.group),
+  labels: roiComparison.map((r) => splitLabel(r.group)),
   datasets: [
     {
       label: "Lifetime Benefit to Tax Ratio (Multiplier)",
@@ -38,6 +45,7 @@ export const roiChartOptions = {
     legend: { display: false },
     tooltip: {
       callbacks: {
+        title: ([item]) => roiComparison[item.dataIndex].group,
         label: (ctx) => `${ctx.raw}x Return on Taxes Paid`,
         afterLabel: (ctx) => {
           const idx = ctx.dataIndex;
@@ -198,7 +206,11 @@ export const historicalProjectionOptions = {
       reverse: true,
       min: 2010,
       max: 2090,
-      ticks: { stepSize: 10, color: "rgba(255, 255, 255, 0.6)" },
+      ticks: {
+        stepSize: 10,
+        color: "rgba(255, 255, 255, 0.6)",
+        callback: (value) => value.toString(),
+      },
       title: {
         display: true,
         text: "Projected Depletion Year",

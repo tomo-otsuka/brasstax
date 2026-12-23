@@ -56,4 +56,17 @@ describe("EstimatedTaxes Component", () => {
     const [nextParams] = setSearchParams.mock.calls[0];
     expect(nextParams.get("includePriorYearCalculation")).toBe("true");
   });
+
+  test("shows nothing due when withholding exceeds the requirement", () => {
+    render(
+      <EstimatedTaxes
+        searchParams={
+          new URLSearchParams("ordinaryIncome=10000&withholding=9000")
+        }
+        setSearchParams={jest.fn()}
+      />,
+    );
+    expect(screen.getByText("$0.00")).toBeInTheDocument();
+    expect(screen.getByText(/^Nothing due/)).toBeInTheDocument();
+  });
 });

@@ -1,7 +1,8 @@
 import React, { useMemo } from "react";
 import { Bar } from "react-chartjs-2";
 import { DARK_CHART_THEME } from "../../utils/chartConfig";
-import { formatSignedCurrency } from "../../utils/formatters";
+import { taxLayerColor } from "../taxRateExplorer/chart";
+import { formatCurrency, formatSignedCurrency } from "../../utils/formatters";
 import {
   Grid,
   Box,
@@ -41,7 +42,7 @@ const CHART_OPTIONS = {
         label: (context) => {
           const label = context.dataset.label || "";
           const value = context.parsed.y || 0;
-          return `${label}: $${value.toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+          return `${label}: ${formatCurrency(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         },
       },
     },
@@ -68,32 +69,47 @@ const CHART_OPTIONS = {
   },
 };
 
+// Keyed by the sign of the joint-minus-single difference in whole dollars.
+const OUTCOMES = {
+  1: {
+    title: "Marriage Penalty",
+    detail:
+      "Estimated combined tax liability is higher filing Jointly than as Single individuals.",
+    color: "error.main",
+    rgb: "244, 63, 94",
+  },
+  [-1]: {
+    title: "Marriage Bonus",
+    detail:
+      "Estimated combined tax liability is lower filing Jointly than as Single individuals.",
+    color: "success.main",
+    rgb: "16, 185, 129",
+  },
+  0: {
+    title: "No Penalty or Bonus",
+    detail:
+      "Estimated combined tax liability is the same filing Jointly as it is for two Single individuals.",
+    color: "text.primary",
+    rgb: "161, 161, 170",
+  },
+};
+
 export function MarriageImpactTab({ tax1, tax2, taxMarried, taxDifference }) {
   const totalDifference = taxDifference["Total Tax"];
-  const resultText =
-    totalDifference >= 0 ? "Marriage Penalty" : "Marriage Bonus";
-  const resultColor = totalDifference >= 0 ? "error.main" : "success.main";
+  const outcome =
+    OUTCOMES[Math.sign(Math.round(totalDifference))] || OUTCOMES[0];
 
   const chartData = useMemo(
     () => ({
       labels: ["Individually (Single)", "Jointly (MFJ)"],
       datasets: Object.keys(taxMarried)
         .filter((key) => key !== "Total Tax")
-        .map((key, index) => {
-          const colors = [
-            "rgba(96, 165, 250, 0.85)", // Steel Blue
-            "rgba(212, 175, 87, 0.85)", // Brushed Brass
-            "rgba(251, 113, 133, 0.8)", // Soft Coral
-            "rgba(79, 209, 197, 0.8)", // Slate Teal
-            "rgba(52, 211, 153, 0.8)", // Emerald
-          ];
-          return {
-            label: key,
-            data: [(tax1[key] || 0) + (tax2[key] || 0), taxMarried[key] || 0],
-            backgroundColor: colors[index % colors.length],
-            borderRadius: 4,
-          };
-        }),
+        .map((key) => ({
+          label: key,
+          data: [(tax1[key] || 0) + (tax2[key] || 0), taxMarried[key] || 0],
+          backgroundColor: taxLayerColor(key),
+          borderRadius: 4,
+        })),
     }),
     [tax1, tax2, taxMarried],
   );
@@ -112,15 +128,8 @@ export function MarriageImpactTab({ tax1, tax2, taxMarried, taxDifference }) {
               p: 3,
               borderRadius: 1,
               textAlign: "center",
-              bgcolor:
-                totalDifference >= 0
-                  ? "rgba(244, 63, 94, 0.05)"
-                  : "rgba(16, 185, 129, 0.05)",
-              border: "1px solid",
-              borderColor:
-                totalDifference >= 0
-                  ? "rgba(244, 63, 94, 0.2)"
-                  : "rgba(16, 185, 129, 0.2)",
+              bgcolor: `rgba(${outcome.rgb}, 0.05)`,
+              border: `1px solid rgba(${outcome.rgb}, 0.2)`,
             }}
           >
             <ResultIcon
@@ -128,7 +137,7 @@ export function MarriageImpactTab({ tax1, tax2, taxMarried, taxDifference }) {
                 fontSize: 48,
                 mb: 2,
                 mx: "auto",
-                color: resultColor,
+                color: outcome.color,
                 filter: "drop-shadow(0 0 8px rgba(0,0,0,0.1))",
               }}
             />
@@ -148,7 +157,7 @@ export function MarriageImpactTab({ tax1, tax2, taxMarried, taxDifference }) {
             <Typography
               variant="h3"
               component="div"
-              sx={{ fontWeight: 800, color: resultColor, mb: 1 }}
+              sx={{ fontWeight: 800, color: outcome.color, mb: 1 }}
             >
               $
               {Math.abs(totalDifference).toLocaleString(undefined, {
@@ -159,12 +168,10 @@ export function MarriageImpactTab({ tax1, tax2, taxMarried, taxDifference }) {
               variant="h5"
               sx={{ fontWeight: 600, color: "text.primary" }}
             >
-              {resultText}
+              {outcome.title}
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-              {totalDifference >= 0
-                ? "Estimated combined tax liability is higher filing Jointly than as Single individuals."
-                : "Estimated combined tax liability is lower filing Jointly than as Single individuals."}
+              {outcome.detail}
             </Typography>
           </Box>
         </Grid>
@@ -204,7 +211,7 @@ export function MarriageImpactTab({ tax1, tax2, taxMarried, taxDifference }) {
           component={Paper}
           elevation={0}
           variant="outlined"
-          sx={{ borderRadius: 1, overflow: "hidden" }}
+          sx={{ borderRadius: 1, overflowX: "auto" }}
         >
           <Table aria-label="tax comparison table" size="medium">
             <TableHead>
@@ -265,9 +272,8 @@ export function MarriageImpactTab({ tax1, tax2, taxMarried, taxDifference }) {
                       align="right"
                       sx={{
                         color:
-                          taxDifference[key] > 0
-                            ? "error.main"
-                            : "success.main",
+                          OUTCOMES[Math.sign(Math.round(taxDifference[key]))]
+                            ?.color,
                         fontWeight: isTotal ? 700 : 600,
                       }}
                     >

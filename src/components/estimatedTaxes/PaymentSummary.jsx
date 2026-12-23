@@ -1,12 +1,13 @@
 import React from "react";
-import { Box, TextField, Typography, Divider, Paper } from "@mui/material";
+import { NumberField } from "../common/NumberField";
+import { Box, Typography, Divider, Paper } from "@mui/material";
 import {
   Settings as SettingsIcon,
   History as PriorYearIcon,
   Calculate as CalculateIcon,
 } from "@mui/icons-material";
 import { JurisdictionEnum } from "../../constants";
-import { handleNumberInput } from "../common/useUrlState";
+import { formatCurrency } from "../../utils/formatters";
 import { ResultCard } from "../common/ResultCard";
 
 const SectionHeader = ({ icon, title }) => (
@@ -102,15 +103,19 @@ export function PaymentSummary({
       <ResultCard
         title="Payment Summary"
         icon={<CalculateIcon />}
-        value={taxesOwed}
-        label="Estimated Payment Due"
+        value={Math.max(0, taxesOwed)}
+        label={
+          taxesOwed < 0
+            ? `Nothing due: withholding is ${formatCurrency(-taxesOwed)} more than required so far`
+            : "Estimated Payment Due"
+        }
       >
-        <Box sx={{ mt: 1 }}>
-          <TextField
+        <Box sx={{ mt: 2.5 }}>
+          <NumberField
             label="Withholding for Period"
-            type="number"
             value={withholding}
-            onChange={handleNumberInput(setWithholding)}
+            onValueChange={setWithholding}
+            min={0}
             fullWidth
             size="small"
             variant="outlined"
@@ -143,7 +148,7 @@ export function PaymentSummary({
               <ResultRow
                 label={
                   caPriorYearDisallowed
-                    ? "Prior Year Safe Harbor (N/A >= $1M CA)"
+                    ? "Prior Year Safe Harbor (N/A)"
                     : "Prior Year Safe Harbor"
                 }
                 value={obligationBasedOnPriorYear}
