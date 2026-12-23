@@ -84,6 +84,8 @@ export function calculateEstimatedTaxes({
     filingStatus,
     deductionType,
     itemizedDeduction: annualizedItemizedDeductions,
+    income: annualizedIncome,
+    ordinaryIncome: annualizedOrdinaryIncome,
   });
 
   const obligationBasedOnAnnualizedIncome =
