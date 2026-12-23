@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from "react";
-import { Chart } from "react-chartjs-2";
+import { Line } from "react-chartjs-2";
 import { SOCIAL_SECURITY_WAGE_BASE_LIMIT } from "../constants/taxRates";
 import {
   FilingStatusEnum,
@@ -21,6 +21,7 @@ import {
 import { usePageMeta } from "./common/usePageMeta";
 import {
   RATE_CHART_OPTIONS,
+  RATE_CHART_PLUGINS,
   buildRateChartData,
 } from "./taxRateExplorer/chart";
 import { TAX_CHART_PRESETS } from "../data/presetData.js";
@@ -279,7 +280,13 @@ export const TaxRateExplorer = ({
             }}
           >
             <Box sx={{ position: "relative", height: { xs: 500, sm: 400 } }}>
-              <Chart type="bar" data={chartData} options={RATE_CHART_OPTIONS} />
+              <Line
+                data={chartData}
+                options={RATE_CHART_OPTIONS}
+                plugins={RATE_CHART_PLUGINS}
+                role="img"
+                aria-label="Marginal rate of each tax, stacked, and overall effective rate by income"
+              />
             </Box>
           </Card>
         </Grid>
@@ -390,7 +397,7 @@ export const TaxRateExplorer = ({
                 Reading the Chart
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                <strong>Stacked Bars</strong> represent your{" "}
+                <strong>Stacked Layers</strong> represent your{" "}
                 <strong>marginal rate</strong>—the tax on your next dollar.
                 Watch for jumps as you cross brackets. Each color corresponds to
                 a different tax level (Federal, SS, State, etc.).

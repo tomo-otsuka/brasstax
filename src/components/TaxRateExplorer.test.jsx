@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { TaxRateExplorer } from "./TaxRateExplorer";
 
 jest.mock("react-chartjs-2", () => ({
-  Chart: () => null,
+  Line: () => null,
 }));
 
 jest.mock("./PresetList", () => ({

@@ -1,71 +1,73 @@
-import { CHART_COLORS } from "../../constants/colors";
+import { Tooltip } from "chart.js";
+import { TAX_LAYER_COLORS } from "../../constants/colors";
 import { DARK_CHART_THEME } from "../../utils/chartConfig";
+import { formatCurrency } from "../../utils/formatters";
+
+const EFFECTIVE_RATE_LABEL = "Effective Tax Rate";
+const SURFACE_COLOR = "#0f1012";
+
+// Sit above the plot, over the legend, so the tooltip never hides the layers
+// it describes (on phones it is nearly as wide as the chart).
+Tooltip.positioners.abovePlot = function (elements) {
+  if (!elements.length) return false;
+  return { x: elements[0].element.x, y: this.chart.chartArea.top };
+};
+
+// The series' first point has no income before it to measure a rate over, so
+// start each line at the rate of the first step instead of at zero.
+const startAtFirstStep = (rates) =>
+  rates.length > 1 ? [rates[1], ...rates.slice(1)] : rates;
 
 /**
- * Stacked bars of each tax's marginal rate plus a line for the effective
- * rate, from the series returned by `marginalRateSeries`.
+ * Stacked, stepped areas of each tax's marginal rate plus a line for the
+ * effective rate, from the series returned by `marginalRateSeries`. Taxes that
+ * never apply at these incomes are left out.
  */
 export function buildRateChartData({
   labels,
   effectiveRates,
   marginalRatesByTax,
 }) {
-  const datasets = Object.entries(marginalRatesByTax).map(([name, data]) => {
-    const color = CHART_COLORS[name] || CHART_COLORS["State Income Tax"];
-    return {
-      type: "bar",
+  const datasets = Object.entries(marginalRatesByTax)
+    .filter(([, rates]) => rates.some((rate) => rate > 0))
+    .map(([name, rates], i) => ({
       label: name,
-      backgroundColor: `rgba(${color}, 0.7)`,
-      borderColor: `rgba(${color}, 1)`,
-      borderWidth: 0,
-      borderRadius: 2,
-      pointRadius: 0,
-      yAxisID: "y",
-      xAxisID: "x",
-      data,
+      data: startAtFirstStep(rates),
+      backgroundColor:
+        TAX_LAYER_COLORS[name] || TAX_LAYER_COLORS["State Income Tax"],
+      // A thin surface-colored edge separates touching layers.
+      borderColor: SURFACE_COLOR,
+      borderWidth: 1,
+      pointStyle: "rectRounded",
+      // Each rate covers the step of income that ends at its label.
+      stepped: "after",
+      fill: i === 0 ? "origin" : "-1",
       stack: "tax-layers",
-      barPercentage: 1.0,
-      categoryPercentage: 1.0,
       order: 1,
-    };
-  });
+    }));
 
   datasets.push({
-    type: "line",
-    label: "Effective Tax Rate",
-    yAxisID: "y",
-    xAxisID: "x",
-    data: effectiveRates,
-    borderColor: "rgba(255, 255, 255, 1)",
-    backgroundColor: (context) => {
-      const chart = context.chart;
-      const { ctx, chartArea } = chart;
-      if (!chartArea) return "rgba(255, 255, 255, 0.1)";
-      const gradient = ctx.createLinearGradient(
-        0,
-        chartArea.bottom,
-        0,
-        chartArea.top,
-      );
-      gradient.addColorStop(0, "rgba(255, 255, 255, 0)");
-      gradient.addColorStop(1, "rgba(255, 255, 255, 0.15)");
-      return gradient;
-    },
-    fill: "origin",
-    borderDash: [],
+    label: EFFECTIVE_RATE_LABEL,
+    data: startAtFirstStep(effectiveRates),
+    borderColor: "#fff",
+    backgroundColor: "#fff",
     borderWidth: 3,
-    pointRadius: 0,
-    pointHitRadius: 10,
-    pointHoverRadius: 0,
-    pointHoverBackgroundColor: "transparent",
-    tension: 0.4,
-    spanGaps: true,
+    pointStyle: "line",
+    fill: false,
     stack: "line-layer",
     order: 0,
   });
 
   return { labels, datasets };
 }
+
+const formatRate = (rate) => `${(rate * 100).toFixed(1)}%`;
+
+const formatIncomeTick = (income) => {
+  if (income >= 1000000) return `$${Number((income / 1000000).toFixed(2))}M`;
+  if (income >= 1000) return `$${Number((income / 1000).toFixed(1))}k`;
+  return `$${income}`;
+};
 
 export const RATE_CHART_OPTIONS = {
   responsive: true,
@@ -79,25 +81,17 @@ export const RATE_CHART_OPTIONS = {
   elements: {
     point: {
       radius: 0,
-    },
-    line: {
-      borderWidth: 3,
+      hoverRadius: 0,
     },
   },
   scales: {
     y: {
-      type: "linear",
-      position: "left",
       min: 0,
-      max: 0.6,
-      title: {
-        display: true,
-        text: "Tax Rate",
-        color: DARK_CHART_THEME.textColor,
-        font: { size: 14, weight: "500" },
-      },
+      // Keeps low rates in proportion; the axis grows when rates exceed it.
+      suggestedMax: 0.4,
       ticks: {
         color: DARK_CHART_THEME.tickColor,
+        stepSize: 0.1,
         callback: (value) => `${(value * 100).toFixed(0)}%`,
       },
       grid: {
@@ -106,7 +100,17 @@ export const RATE_CHART_OPTIONS = {
       stacked: true,
     },
     x: {
-      type: "category",
+      type: "linear",
+      min: 0,
+      // End the axis at the actual income, but only label round numbers.
+      bounds: "data",
+      afterBuildTicks: (axis) => {
+        const step = axis.ticks[1]?.value;
+        if (!step) return;
+        axis.ticks = axis.ticks.filter(({ value }) =>
+          Number.isInteger(value / step),
+        );
+      },
       title: {
         display: true,
         text: "Income",
@@ -115,19 +119,15 @@ export const RATE_CHART_OPTIONS = {
       },
       ticks: {
         color: DARK_CHART_THEME.tickColor,
-        callback: function (value) {
-          const label = Number(this.getLabelForValue(value));
-          return label >= 1000000
-            ? `$${(label / 1000000).toFixed(1)}M`
-            : `$${(label / 1000).toFixed(0)}k`;
-        },
+        precision: 0,
+        autoSkipPadding: 12,
+        maxRotation: 0,
         maxTicksLimit: 10,
+        callback: formatIncomeTick,
       },
       grid: {
-        color: "rgba(255, 255, 255, 0.05)",
+        display: false,
       },
-      stacked: true,
-      offset: false,
     },
   },
   plugins: {
@@ -136,29 +136,65 @@ export const RATE_CHART_OPTIONS = {
       text: "Marginal and Effective Tax Rates",
       color: DARK_CHART_THEME.titleColor,
       font: { size: 18, weight: "600" },
-      padding: { bottom: 20 },
+      padding: { bottom: 12 },
     },
     legend: {
       labels: {
         color: DARK_CHART_THEME.textColor,
         usePointStyle: true,
-        padding: 20,
+        boxHeight: 8,
+        padding: 12,
       },
     },
     tooltip: {
       backgroundColor: DARK_CHART_THEME.tooltipBg,
       titleColor: "#fff",
       bodyColor: DARK_CHART_THEME.textColor,
+      footerColor: "#fff",
       borderColor: DARK_CHART_THEME.tooltipBorder,
       borderWidth: 1,
       cornerRadius: 8,
       padding: 12,
+      usePointStyle: true,
+      boxHeight: 8,
+      position: "abovePlot",
+      yAlign: "bottom",
+      caretSize: 0,
+      // Skip taxes that don't apply here, and list the rest top to bottom.
+      filter: (item) => item.parsed.y > 0,
+      itemSort: (a, b) => b.datasetIndex - a.datasetIndex,
       callbacks: {
-        label: (context) => {
-          const value = context.parsed.y;
-          return `${context.dataset.label}: ${(value * 100).toFixed(1)}%`;
+        title: (items) =>
+          items.length ? `At ${formatCurrency(items[0].parsed.x)} income` : "",
+        label: (context) =>
+          `${context.dataset.label}: ${formatRate(context.parsed.y)}`,
+        footer: (items) => {
+          const marginal = items
+            .filter((item) => item.dataset.label !== EFFECTIVE_RATE_LABEL)
+            .reduce((sum, item) => sum + item.parsed.y, 0);
+          return `Total marginal rate: ${formatRate(marginal)}`;
         },
       },
     },
   },
 };
+
+/** Vertical guide at the income the tooltip describes. */
+export const hoverGuidePlugin = {
+  id: "hoverGuide",
+  afterDatasetsDraw: (chart) => {
+    const [active] = chart.tooltip?.getActiveElements() ?? [];
+    if (!active) return;
+    const { ctx, chartArea } = chart;
+    ctx.save();
+    ctx.beginPath();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
+    ctx.lineWidth = 1;
+    ctx.moveTo(active.element.x, chartArea.top);
+    ctx.lineTo(active.element.x, chartArea.bottom);
+    ctx.stroke();
+    ctx.restore();
+  },
+};
+
+export const RATE_CHART_PLUGINS = [hoverGuidePlugin];
