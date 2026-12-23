@@ -2,21 +2,22 @@
 // Uses a harmonious, accessible color scheme
 
 export const CHART_COLORS = {
-  // Federal taxes - steel blue & brushed brass
   "Federal Income Tax": "96, 165, 250", // blue-400
-  "LTCG Tax": "212, 175, 87", // brass
-
-  // Payroll taxes - green family
   "Social Security Tax": "34, 197, 94", // green-500
-  "Medicare Tax": "16, 185, 129", // emerald-500
-  "Additional Medicare Tax": "20, 184, 166", // teal-500
+};
 
-  // Investment & other - slate-violet/amber
-  NIIT: "167, 139, 250", // violet-400
-
-  // State tax - warm accent
-  "State Income Tax": "249, 115, 22", // orange-500
-
-  // City tax - pink, distinct from the state's orange
-  "City Income Tax": "244, 114, 182", // pink-400
+/**
+ * Fills for the Tax Rate Explorer's stacked taxes. Chosen so that any two
+ * taxes that can touch in the stack stay distinct on the dark surface, with
+ * color vision deficiency too.
+ */
+export const TAX_LAYER_COLORS = {
+  "Federal Income Tax": "#2a89ef", // blue
+  "LTCG Tax": "#d28e05", // brass
+  "Additional Medicare Tax": "#e63a9f", // magenta
+  NIIT: "#eb5e75", // red
+  "Medicare Tax": "#e3791a", // orange
+  "Social Security Tax": "#857ffd", // violet
+  "State Income Tax": "#00a095", // teal
+  "City Income Tax": "#e8d34a", // pale yellow
 };

@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { TaxRateExplorer } from "../TaxRateExplorer";
 import { MarriagePenalty } from "../MarriagePenalty";
 
-jest.mock("react-chartjs-2", () => ({ Chart: () => null, Bar: () => null }));
+jest.mock("react-chartjs-2", () => ({ Line: () => null, Bar: () => null }));
 
 const renderPage = (Page, query) => {
   const Wrapper = () => {

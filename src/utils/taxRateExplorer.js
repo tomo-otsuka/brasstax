@@ -39,8 +39,14 @@ export function taxOnFirstDollars({
   });
 }
 
+/** Smallest 1, 2 or 5 times a power of ten that is at least `value` (min 1). */
+function roundStepUp(value) {
+  const magnitude = 10 ** Math.floor(Math.log10(Math.max(1, value)));
+  return [1, 2, 5, 10].map((m) => m * magnitude).find((s) => s >= value) || 1;
+}
+
 /**
- * Sample `taxAt(income)` at about 100 points from 0 to `totalIncome` and
+ * Sample `taxAt(income)` every round step of income (up to 200) from 0 to `totalIncome` and
  * return, per point, the effective tax rate and each tax's marginal rate
  * over the preceding step.
  *
@@ -50,7 +56,7 @@ export function taxOnFirstDollars({
  *   marginalRatesByTax: Object<string, number[]>}}
  */
 export function marginalRateSeries(totalIncome, taxAt) {
-  const stepSize = Math.max(1, Math.ceil(totalIncome / 100));
+  const stepSize = roundStepUp(totalIncome / 200);
   const steps = totalIncome > 0 ? Math.ceil(totalIncome / stepSize) : 0;
   const labels = Array.from({ length: steps + 1 }, (_, x) =>
     Math.min(totalIncome, x * stepSize),

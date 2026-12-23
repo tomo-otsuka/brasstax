@@ -50,12 +50,17 @@ describe("marginalRateSeries", () => {
     return { Flat: flat, Lump: lump, "Total Tax": flat + lump };
   };
 
-  test("samples ~100 points ending exactly at total income", () => {
-    const { labels } = marginalRateSeries(1050, taxAt);
+  test.each([
+    [50, 1, 51],
+    [1053, 10, 107],
+    [87000, 500, 175],
+    [1000000, 5000, 201],
+  ])("samples %p of income in round steps of %p", (total, step, count) => {
+    const { labels } = marginalRateSeries(total, taxAt);
     expect(labels[0]).toBe(0);
-    expect(labels[1]).toBe(11);
-    expect(labels[labels.length - 1]).toBe(1050);
-    expect(labels.length).toBe(97);
+    expect(labels[1]).toBe(step);
+    expect(labels[labels.length - 1]).toBe(total);
+    expect(labels.length).toBe(count);
   });
 
   test("computes effective and per-tax marginal rates", () => {
@@ -66,7 +71,7 @@ describe("marginalRateSeries", () => {
     expect(Object.keys(marginalRatesByTax)).toEqual(["Flat", "Lump"]);
     marginalRatesByTax.Flat.slice(1).forEach((r) => expect(r).toBeCloseTo(0.1));
     const jump = labels.indexOf(500);
-    expect(marginalRatesByTax.Lump[jump]).toBeCloseTo(50 / 10);
+    expect(marginalRatesByTax.Lump[jump]).toBeCloseTo(50 / 5);
     expect(marginalRatesByTax.Lump[jump + 1]).toBe(0);
     expect(effectiveRates[0]).toBe(0);
     expect(effectiveRates[labels.length - 1]).toBeCloseTo(150 / 1000);
