@@ -1,63 +1,61 @@
 import { Tooltip } from "chart.js";
-import { TAX_LAYER_COLORS } from "../../constants/colors";
-import { CITY_TAX_LABELS } from "../../data/cityTaxData";
 import { DARK_CHART_THEME } from "../../utils/chartConfig";
 import { formatCurrency } from "../../utils/formatters";
+import { roundRate } from "../../utils/taxRateExplorer";
 
-const EFFECTIVE_RATE_LABEL = "Effective Tax Rate";
+const AVERAGE_RATE_LABEL = "Average rate";
 const SURFACE_COLOR = "#0f1012";
+const LABEL_FONT = "Inter, -apple-system, sans-serif";
+// A tax that jumps at one income can take several times a step's dollars. Cut
+// those spikes off rather than flatten the rest; the tooltip has the figure.
+const MAX_RATE_SHOWN = 0.7;
 
-// Sit above the plot, over the legend, so the tooltip never hides the layers
-// it describes (on phones it is nearly as wide as the chart).
-Tooltip.positioners.abovePlot = function (elements) {
+// Sit in the half of the plot away from the pointer, so the tooltip never
+// hides the layers it describes.
+Tooltip.positioners.oppositeHalf = function (elements) {
   if (!elements.length) return false;
-  return { x: elements[0].element.x, y: this.chart.chartArea.top };
-};
-
-// The series' first point has no income before it to measure a rate over, so
-// start each line at the rate of the first step instead of at zero.
-const startAtFirstStep = (rates) =>
-  rates.length > 1 ? [rates[1], ...rates.slice(1)] : rates;
-
-/** Fill for a tax by its breakdown label, e.g. "California Income Tax". */
-export const taxLayerColor = (name) => {
-  if (TAX_LAYER_COLORS[name]) return TAX_LAYER_COLORS[name];
-  if (CITY_TAX_LABELS.has(name)) return TAX_LAYER_COLORS["City Income Tax"];
-  return TAX_LAYER_COLORS[
-    name.endsWith("Payroll Tax") ? "State Payroll Tax" : "State Income Tax"
-  ];
+  const { left, right, top } = this.chart.chartArea;
+  const isLeftHalf = elements[0].element.x < (left + right) / 2;
+  return {
+    x: isLeftHalf ? right : left,
+    y: top,
+    xAlign: isLeftHalf ? "right" : "left",
+    yAlign: "top",
+  };
 };
 
 /**
- * Stacked, stepped areas of each tax's marginal rate plus a line for the
- * effective rate, from the series returned by `marginalRateSeries`. Taxes that
- * never apply at these incomes are left out.
+ * Stacked, stepped areas of each tax group's next-dollar rate plus a line for
+ * the average rate, from `taxRateSeries` and the `groupTaxes` groups it covers.
+ * Groups that never apply at these incomes are left out.
  */
 export function buildRateChartData({
-  labels,
-  effectiveRates,
-  marginalRatesByTax,
+  incomes,
+  averageRates,
+  groupRates,
+  groups,
 }) {
-  const datasets = Object.entries(marginalRatesByTax)
-    .filter(([, rates]) => rates.some((rate) => rate > 0))
-    .map(([name, rates], i) => ({
-      label: name,
-      data: startAtFirstStep(rates),
-      backgroundColor: taxLayerColor(name),
+  const datasets = groups
+    .map(({ label, color }, i) => ({ label, color, rates: groupRates[i] }))
+    .filter(({ rates }) => rates.some((rate) => rate > 0))
+    .map(({ label, color, rates }, i) => ({
+      label,
+      data: rates,
+      backgroundColor: color,
       // A thin surface-colored edge separates touching layers.
       borderColor: SURFACE_COLOR,
       borderWidth: 1,
       pointStyle: "rectRounded",
-      // Each rate covers the step of income that ends at its label.
-      stepped: "after",
+      // Each rate covers the step of income that starts at its point.
+      stepped: "before",
       fill: i === 0 ? "origin" : "-1",
       stack: "tax-layers",
       order: 1,
     }));
 
   datasets.push({
-    label: EFFECTIVE_RATE_LABEL,
-    data: startAtFirstStep(effectiveRates),
+    label: AVERAGE_RATE_LABEL,
+    data: averageRates,
     borderColor: "#fff",
     backgroundColor: "#fff",
     borderWidth: 3,
@@ -67,10 +65,10 @@ export function buildRateChartData({
     order: 0,
   });
 
-  return { labels, datasets };
+  return { labels: incomes, datasets };
 }
 
-const formatRate = (rate) => `${(rate * 100).toFixed(1)}%`;
+const formatRate = (rate) => `${(roundRate(rate) * 100).toFixed(1)}%`;
 
 const formatIncomeTick = (income) => {
   if (income >= 1000000) return `$${Number((income / 1000000).toFixed(2))}M`;
@@ -78,11 +76,13 @@ const formatIncomeTick = (income) => {
   return `$${income}`;
 };
 
-export const RATE_CHART_OPTIONS = {
+/** Chart options, with `marker` (`{ income, rate }`) as the user's position. */
+export const buildRateChartOptions = (marker) => ({
   responsive: true,
-  // Fill the fixed-height container: at a 2:1 ratio the title and wrapped
-  // legend leave no room for the plot on phones.
+  // Fill the fixed-height container instead of shrinking with phone widths.
   maintainAspectRatio: false,
+  // Room above the plot for the marker's label.
+  layout: { padding: { top: 26, right: 4 } },
   interaction: {
     mode: "index",
     intersect: false,
@@ -98,6 +98,9 @@ export const RATE_CHART_OPTIONS = {
       min: 0,
       // Keeps low rates in proportion; the axis grows when rates exceed it.
       suggestedMax: 0.4,
+      afterDataLimits: (axis) => {
+        axis.max = Math.min(axis.max, MAX_RATE_SHOWN);
+      },
       ticks: {
         color: DARK_CHART_THEME.tickColor,
         stepSize: 0.1,
@@ -111,7 +114,7 @@ export const RATE_CHART_OPTIONS = {
     x: {
       type: "linear",
       min: 0,
-      // End the axis at the actual income, but only label round numbers.
+      // End the axis at the last income, but only label round numbers.
       bounds: "data",
       afterBuildTicks: (axis) => {
         const step = axis.ticks[1]?.value;
@@ -122,9 +125,9 @@ export const RATE_CHART_OPTIONS = {
       },
       title: {
         display: true,
-        text: "Income",
+        text: "Ordinary income (wages)",
         color: DARK_CHART_THEME.textColor,
-        font: { size: 14, weight: "500" },
+        font: { size: 13, weight: "500" },
       },
       ticks: {
         color: DARK_CHART_THEME.tickColor,
@@ -140,21 +143,9 @@ export const RATE_CHART_OPTIONS = {
     },
   },
   plugins: {
-    title: {
-      display: true,
-      text: "Marginal and Effective Tax Rates",
-      color: DARK_CHART_THEME.titleColor,
-      font: { size: 18, weight: "600" },
-      padding: { bottom: 12 },
-    },
-    legend: {
-      labels: {
-        color: DARK_CHART_THEME.textColor,
-        usePointStyle: true,
-        boxHeight: 8,
-        padding: 12,
-      },
-    },
+    youMarker: marker,
+    // The summary beside the chart names each color.
+    legend: { display: false },
     tooltip: {
       backgroundColor: DARK_CHART_THEME.tooltipBg,
       titleColor: "#fff",
@@ -166,25 +157,95 @@ export const RATE_CHART_OPTIONS = {
       padding: 12,
       usePointStyle: true,
       boxHeight: 8,
-      position: "abovePlot",
-      yAlign: "bottom",
+      position: "oppositeHalf",
       caretSize: 0,
       // Skip taxes that don't apply here, and list the rest top to bottom.
       filter: (item) => item.parsed.y > 0,
       itemSort: (a, b) => b.datasetIndex - a.datasetIndex,
       callbacks: {
         title: (items) =>
-          items.length ? `At ${formatCurrency(items[0].parsed.x)} income` : "",
+          items.length
+            ? `At ${formatCurrency(items[0].parsed.x)} of wages`
+            : "",
         label: (context) =>
           `${context.dataset.label}: ${formatRate(context.parsed.y)}`,
         footer: (items) => {
-          const marginal = items
-            .filter((item) => item.dataset.label !== EFFECTIVE_RATE_LABEL)
-            .reduce((sum, item) => sum + item.parsed.y, 0);
-          return `Total marginal rate: ${formatRate(marginal)}`;
+          const nextDollar = items
+            .filter((item) => item.dataset.label !== AVERAGE_RATE_LABEL)
+            .reduce((sum, item) => sum + roundRate(item.parsed.y), 0);
+          return `Tax on the next dollar: ${formatRate(nextDollar)}`;
         },
       },
     },
+  },
+});
+
+const drawLabel = (ctx, text, x, y, align) => {
+  ctx.textAlign = align;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = SURFACE_COLOR;
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = "#fff";
+  ctx.fillText(text, x, y);
+};
+
+/**
+ * Marks the user's income with a line, a dot at their next-dollar rate and a
+ * label, dims the incomes past it, and names the average rate line.
+ */
+export const youMarkerPlugin = {
+  id: "youMarker",
+  // Under the average line, over the layers: datasets draw from last to first
+  // `order`, so this runs just before the line.
+  beforeDatasetDraw: (chart, { index }, { income }) => {
+    if (chart.data.datasets[index].label !== AVERAGE_RATE_LABEL) return;
+    const { ctx, chartArea, scales } = chart;
+    const x = scales.x.getPixelForValue(income);
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 16, 18, 0.4)";
+    ctx.fillRect(x, chartArea.top, chartArea.right - x, chartArea.height);
+    ctx.restore();
+  },
+  afterDatasetsDraw: (chart, _, { income, rate }) => {
+    const { ctx, chartArea, scales, data } = chart;
+    const { left, right, top, bottom } = chartArea;
+    const x = scales.x.getPixelForValue(income);
+    const y = Math.max(top, scales.y.getPixelForValue(rate));
+    ctx.save();
+
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(x, top - 6);
+    ctx.lineTo(x, bottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, 2 * Math.PI);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.strokeStyle = SURFACE_COLOR;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.font = `600 13px ${LABEL_FONT}`;
+    const text = `You: ${formatRate(rate)} on the next dollar`;
+    const half = ctx.measureText(text).width / 2;
+    const textX = Math.min(right - half, Math.max(left + half, x));
+    drawLabel(ctx, text, textX, top - 13, "center");
+
+    const averages = data.datasets.find(
+      ({ label }) => label === AVERAGE_RATE_LABEL,
+    ).data;
+    const lineY = scales.y.getPixelForValue(averages[averages.length - 1]);
+    ctx.font = `500 12px ${LABEL_FONT}`;
+    // Below the line's end, or above it when there is no room below.
+    const labelY = lineY + 30 > bottom ? lineY - 12 : lineY + 24;
+    drawLabel(ctx, AVERAGE_RATE_LABEL, right - 6, labelY, "right");
+    ctx.restore();
   },
 };
 
@@ -206,4 +267,4 @@ export const hoverGuidePlugin = {
   },
 };
 
-export const RATE_CHART_PLUGINS = [hoverGuidePlugin];
+export const RATE_CHART_PLUGINS = [youMarkerPlugin, hoverGuidePlugin];

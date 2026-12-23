@@ -7,7 +7,7 @@ export const CHART_COLORS = {
 };
 
 /**
- * Fills for the Tax Rate Explorer's stacked taxes. Chosen so that any two
+ * Fills for the Marriage Penalty chart's stacked taxes. Chosen so that any two
  * taxes that can touch in the stack stay distinct on the dark surface, with
  * color vision deficiency too.
  */
@@ -21,4 +21,11 @@ export const TAX_LAYER_COLORS = {
   "State Income Tax": "#00a095", // teal
   "State Payroll Tax": "#c2185b", // crimson
   "City Income Tax": "#e8d34a", // pale yellow
+};
+
+/** Fills for the Tax Rate Explorer's three groups of taxes. */
+export const TAX_GROUP_COLORS = {
+  federal: "#2a89ef", // blue
+  payroll: "#e3791a", // orange
+  state: "#00a095", // teal
 };
