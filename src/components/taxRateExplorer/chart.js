@@ -1,5 +1,12 @@
 import { CHART_COLORS } from "../../constants/colors";
 import { DARK_CHART_THEME } from "../../utils/chartConfig";
+import { CITY_TAX_LABELS } from "../../data/cityTaxData";
+
+const colorFor = (name) =>
+  CHART_COLORS[name] ||
+  CHART_COLORS[
+    CITY_TAX_LABELS.has(name) ? "City Income Tax" : "State Income Tax"
+  ];
 
 /**
  * Stacked bars of each tax's marginal rate plus a line for the effective
@@ -11,7 +18,7 @@ export function buildRateChartData({
   marginalRatesByTax,
 }) {
   const datasets = Object.entries(marginalRatesByTax).map(([name, data]) => {
-    const color = CHART_COLORS[name] || CHART_COLORS["State Income Tax"];
+    const color = colorFor(name);
     return {
       type: "bar",
       label: name,

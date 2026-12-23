@@ -5,7 +5,7 @@ import {
 } from "../constants";
 import { calculateTax } from "../taxFunctions";
 
-const federalPlusState = (filingStatus, stateJurisdiction, incomes) =>
+const federalPlusState = (filingStatus, location, incomes) =>
   calculateTax({
     jurisdiction: JurisdictionEnum.FEDERAL.name,
     filingStatus,
@@ -13,7 +13,7 @@ const federalPlusState = (filingStatus, stateJurisdiction, incomes) =>
     deductionType: DeductionTypeEnum.STANDARD.name,
     itemizedDeduction: 0,
     taxCredits: 0,
-    stateJurisdiction,
+    ...location,
   });
 
 /** Sum two tax breakdowns key by key. */
@@ -28,39 +28,42 @@ export const sumBreakdowns = (a, b) => {
 
 /**
  * Compare a couple's taxes filing as two singles, jointly (MFJ) and
- * separately (MFS), all with standard deductions plus the given state.
+ * separately (MFS), all with standard deductions plus the given state
+ * and optional city.
  *
  * Each person is { ordinaryIncome, shortTermCapitalGains, longTermCapitalGains }.
  * taxDifference is MFJ minus the two single returns: positive is a penalty.
  */
-export function calculateMarriagePenalty(person1, person2, stateJurisdiction) {
+export function calculateMarriagePenalty(
+  person1,
+  person2,
+  stateJurisdiction,
+  city = null,
+) {
+  const location = { stateJurisdiction, city };
   const { SINGLE, MARRIED_FILING_JOINTLY, MARRIED_FILING_SEPARATELY } =
     FilingStatusEnum;
 
-  const tax1 = federalPlusState(SINGLE.name, stateJurisdiction, person1);
-  const tax2 = federalPlusState(SINGLE.name, stateJurisdiction, person2);
-  const taxMarried = federalPlusState(
-    MARRIED_FILING_JOINTLY.name,
-    stateJurisdiction,
-    {
-      ordinaryIncome: {
-        p1: person1.ordinaryIncome,
-        p2: person2.ordinaryIncome,
-      },
-      shortTermCapitalGains:
-        person1.shortTermCapitalGains + person2.shortTermCapitalGains,
-      longTermCapitalGains:
-        person1.longTermCapitalGains + person2.longTermCapitalGains,
+  const tax1 = federalPlusState(SINGLE.name, location, person1);
+  const tax2 = federalPlusState(SINGLE.name, location, person2);
+  const taxMarried = federalPlusState(MARRIED_FILING_JOINTLY.name, location, {
+    ordinaryIncome: {
+      p1: person1.ordinaryIncome,
+      p2: person2.ordinaryIncome,
     },
-  );
+    shortTermCapitalGains:
+      person1.shortTermCapitalGains + person2.shortTermCapitalGains,
+    longTermCapitalGains:
+      person1.longTermCapitalGains + person2.longTermCapitalGains,
+  });
   const taxMFS1 = federalPlusState(
     MARRIED_FILING_SEPARATELY.name,
-    stateJurisdiction,
+    location,
     person1,
   );
   const taxMFS2 = federalPlusState(
     MARRIED_FILING_SEPARATELY.name,
-    stateJurisdiction,
+    location,
     person2,
   );
 

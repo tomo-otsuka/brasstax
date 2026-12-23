@@ -57,4 +57,15 @@ describe("calculateMarriagePenalty", () => {
       r.taxMFS1["Total Tax"] + r.taxMFS2["Total Tax"],
     );
   });
+
+  test("NYC's joint brackets add a penalty for two equal earners", () => {
+    const r = calculateMarriagePenalty(
+      person(100000),
+      person(100000),
+      "new-york",
+      { id: "new-york-city" },
+    );
+    expect(r.taxDifference["New York City Tax"]).toBeGreaterThan(0);
+    expect(r.taxMFSCombined["New York City Tax"]).toBeGreaterThan(0);
+  });
 });

@@ -18,6 +18,8 @@ import {
   enumParam,
   handleNumberInput,
 } from "./common/useUrlState";
+import { useCityTax } from "./common/useCityTax";
+import { CityTaxField } from "./common/CityTaxField";
 import { usePageMeta } from "./common/usePageMeta";
 import {
   RATE_CHART_OPTIONS,
@@ -96,6 +98,12 @@ export const TaxRateExplorer = ({
     { syncFromUrl: true },
   );
 
+  const {
+    city,
+    hasCities,
+    fieldProps: cityFieldProps,
+  } = useCityTax(url, selectedState, { syncFromUrl: true });
+
   const calculateTaxForChart = useCallback(
     (income) =>
       taxOnFirstDollars({
@@ -105,6 +113,7 @@ export const TaxRateExplorer = ({
         longTermCapitalGains,
         filingStatus,
         selectedState,
+        city,
       }),
     [
       ordinaryIncome,
@@ -112,6 +121,7 @@ export const TaxRateExplorer = ({
       longTermCapitalGains,
       filingStatus,
       selectedState,
+      city,
     ],
   );
 
@@ -190,8 +200,8 @@ export const TaxRateExplorer = ({
             basePath="/tax-rate-explorer"
           />
         </Box>
-        <Grid container spacing={2} alignItems="center">
-          <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
+        <Grid container spacing={2} alignItems="flex-start">
+          <Grid size={{ xs: 12, sm: 6, md: hasCities ? 4 : 2.5 }}>
             <TextField
               select
               label="Filing Status"
@@ -208,7 +218,7 @@ export const TaxRateExplorer = ({
               ))}
             </TextField>
           </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
+          <Grid size={{ xs: 12, sm: 6, md: hasCities ? 4 : 2.5 }}>
             <TextField
               select
               label="State Jurisdiction"
@@ -225,7 +235,12 @@ export const TaxRateExplorer = ({
               ))}
             </TextField>
           </Grid>
-          <Grid size={{ xs: 12, sm: 4, md: 2.3 }}>
+          {hasCities && (
+            <Grid size={{ xs: 12, md: 4 }}>
+              <CityTaxField {...cityFieldProps} />
+            </Grid>
+          )}
+          <Grid size={{ xs: 12, sm: 4, md: hasCities ? 4 : 2.3 }}>
             <TextField
               label="Ordinary Income"
               type="number"
@@ -237,7 +252,7 @@ export const TaxRateExplorer = ({
               inputProps={{ step: 1000 }}
             />
           </Grid>
-          <Grid size={{ xs: 12, sm: 4, md: 2.3 }}>
+          <Grid size={{ xs: 12, sm: 4, md: hasCities ? 4 : 2.3 }}>
             <TextField
               label="Short Term Gains"
               type="number"
@@ -249,7 +264,7 @@ export const TaxRateExplorer = ({
               inputProps={{ step: 1000 }}
             />
           </Grid>
-          <Grid size={{ xs: 12, sm: 4, md: 2.4 }}>
+          <Grid size={{ xs: 12, sm: 4, md: hasCities ? 4 : 2.4 }}>
             <TextField
               label="Long Term Gains"
               type="number"
@@ -393,7 +408,7 @@ export const TaxRateExplorer = ({
                 <strong>Stacked Bars</strong> represent your{" "}
                 <strong>marginal rate</strong>—the tax on your next dollar.
                 Watch for jumps as you cross brackets. Each color corresponds to
-                a different tax level (Federal, SS, State, etc.).
+                a different tax level (Federal, SS, State, City, etc.).
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                 <strong>The White Line</strong> represents your{" "}
@@ -440,6 +455,11 @@ export const TaxRateExplorer = ({
                   <li>
                     <strong>Capital Gains:</strong> Long-term gains benefit from
                     significantly lower preferential rates.
+                  </li>
+                  <li>
+                    <strong>City Taxes:</strong> Some cities tax residents,
+                    commuters or both. Living in one taxed city while working in
+                    another isn't modeled.
                   </li>
                 </ul>
               </Typography>
