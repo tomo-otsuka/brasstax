@@ -16,4 +16,7 @@ export const CHART_COLORS = {
 
   // State tax - warm accent
   "State Income Tax": "249, 115, 22", // orange-500
+
+  // City tax - pink, distinct from the state's orange
+  "City Income Tax": "244, 114, 182", // pink-400
 };
