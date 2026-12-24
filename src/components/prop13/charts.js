@@ -3,14 +3,14 @@ import { formatCompactCurrency } from "../../utils/formatters";
 import { DARK_CHART_THEME } from "../../utils/chartConfig";
 
 /**
- * Cumulative taxes under Prop 13 vs the revenue-neutral "fair tax".
+ * The assessed value a property is taxed on vs its market value, by year.
  */
-export const buildSavingsChartData = (timeSeriesData) => ({
+export const buildValueChartData = (timeSeriesData) => ({
   labels: timeSeriesData.labels,
   datasets: [
     {
-      label: "What you've paid",
-      data: timeSeriesData.actualCumulative,
+      label: "Assessed value (what you're taxed on)",
+      data: timeSeriesData.assessedValues,
       borderColor: "#d4af57",
       backgroundColor: "rgba(212, 175, 87, 0.12)",
       fill: true,
@@ -19,10 +19,10 @@ export const buildSavingsChartData = (timeSeriesData) => ({
       pointHoverRadius: 6,
     },
     {
-      label: "Without Prop 13",
-      data: timeSeriesData.fairTaxCumulative,
-      borderColor: "#ef4444",
-      backgroundColor: "rgba(239, 68, 68, 0.05)",
+      label: "Market value",
+      data: timeSeriesData.marketValues,
+      borderColor: "#8b5cf6",
+      backgroundColor: "rgba(139, 92, 246, 0.08)",
       fill: true,
       tension: 0.3,
       pointRadius: 3,
@@ -32,7 +32,7 @@ export const buildSavingsChartData = (timeSeriesData) => ({
   ],
 });
 
-export const SAVINGS_CHART_OPTIONS = {
+export const VALUE_CHART_OPTIONS = {
   responsive: true,
   maintainAspectRatio: false,
   plugins: {
@@ -49,6 +49,7 @@ export const SAVINGS_CHART_OPTIONS = {
   },
   scales: {
     y: {
+      beginAtZero: true,
       ticks: {
         color: DARK_CHART_THEME.tickColor,
         callback: (v) => formatCompactCurrency(v),

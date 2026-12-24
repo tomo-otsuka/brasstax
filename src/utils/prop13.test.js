@@ -32,15 +32,15 @@ describe("calculateProp13Results", () => {
     });
   });
 
-  test("builds a yearly time series whose last point matches the totals", () => {
-    const { timeSeriesData: ts, totalPaid, totalFairTaxPaid } = run();
+  test("builds a yearly time series ending at today's values", () => {
+    const { timeSeriesData: ts, assessedValue } = run();
     expect(ts.labels).toEqual([
       2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026,
     ]);
-    expect(ts.actualCumulative[0]).toBe(0);
-    expect(ts.actualCumulative[ts.actualCumulative.length - 1]).toBe(totalPaid);
-    expect(ts.fairTaxCumulative[ts.fairTaxCumulative.length - 1]).toBe(
-      totalFairTaxPaid,
+    expect(ts.assessedValues[0]).toBe(100000);
+    expect(ts.marketValues[0]).toBe(100000);
+    expect(ts.assessedValues[ts.assessedValues.length - 1]).toBeCloseTo(
+      assessedValue,
     );
     expect(ts.marketValues[ts.marketValues.length - 1]).toBeCloseTo(500000);
   });
@@ -49,7 +49,6 @@ describe("calculateProp13Results", () => {
     expect(run({ loopholeClosed: true }).loopholeAnnualTax).toEqual({
       annualTax: 500000 * CA_PROPERTY_TAX_RATE,
       assessedValue: 500000,
-      totalPaid: null,
     });
     const open = run();
     expect(open.loopholeAnnualTax.annualTax).toBe(open.annualTax);
@@ -58,7 +57,6 @@ describe("calculateProp13Results", () => {
   test("handles a purchase this year", () => {
     const r = run({ purchaseYear: 2026 });
     expect(r.yearsSincePurchase).toBe(0);
-    expect(r.totalPaid).toBe(0);
     expect(r.timeSeriesData.labels).toEqual([2026]);
   });
 });
