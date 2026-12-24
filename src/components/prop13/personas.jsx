@@ -29,9 +29,9 @@ export const PERSONAS = {
   recentCommercialBuyer: {
     name: "Recent commercial buyer",
     icon: <Business />,
-    purchasePrice: 2000000,
+    purchasePrice: 10000000,
     purchaseYear: new Date().getFullYear() - 2,
-    currentValue: 2000000,
+    currentValue: 10000000,
     description: "Bought 2 years ago, taxed on full market value",
   },
   corporateEntityOwner: {
