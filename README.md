@@ -8,7 +8,7 @@
 - **Tax Rate Explorer:** Total tax by federal, payroll, capital gains and state, and the tax on your next dollar of wages or long-term gains at and around your income, including the alternative minimum tax and optional city income tax.
 - **Trad vs Roth:** Which account leaves you with more to spend in retirement, with optional state tax now and in retirement.
 - **Marriage Penalty:** Tax filing jointly compared with two single people or two separate returns, with optional city income tax.
-- **State Tax Comparison:** Estimated income, property and sales tax in all 50 states and D.C.
+- **State Tax Comparison:** Estimated income, payroll, property and sales tax in all 50 states and D.C.
 - **Bonus Truth:** Federal income tax withheld from a bonus (22%, then 37% over $1M) compared with what you actually owe on it.
 - **Prop 13 Analysis:** How California property tax depends on when you bought, what the rate would be without Prop 13, and the commercial loophole.
 - **Social Security:** Claiming at 62, full retirement age or 70, who gets the most back, and when the trust funds are projected to run out.
