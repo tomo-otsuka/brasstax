@@ -4,7 +4,7 @@ const OPTIONS = buildRateChartOptions({
   marker: { income: 85000, rate: 0.4 },
   jumps: [{ income: 85500, amount: 332, rate: 0.4 }],
   incomeName: "wages",
-  axisTitle: "Ordinary income (wages)",
+  axisTitle: "Wages",
 });
 
 describe("buildRateChartData", () => {
@@ -34,6 +34,21 @@ describe("buildRateChartData", () => {
     ]);
     expect(datasets[1].data).toEqual([0.01, 0.02, 0.02]);
   });
+});
+
+test("a group that lowers tax is drawn as zero but keeps its rate", () => {
+  const { datasets } = buildRateChartData({
+    incomes: [0, 10000],
+    averageRates: [0, 0],
+    groupRates: [[-0.001, -0.001]],
+    groups: [{ label: "Missouri income", color: "teal" }],
+  });
+  expect(datasets[0].data).toEqual([0, 0]);
+
+  const { callbacks, filter } = OPTIONS.plugins.tooltip;
+  const item = { dataset: datasets[0], dataIndex: 0, parsed: { y: 0 } };
+  expect(filter(item)).toBe(true);
+  expect(callbacks.label(item)).toBe("Missouri income: -0.1%");
 });
 
 describe("buildRateChartOptions", () => {

@@ -84,4 +84,33 @@ describe("MarriagePenalty Component", () => {
       screen.getByText("Both ways of filing cost the same"),
     ).toBeInTheDocument();
   });
+
+  test("opens the tab named in the link and explains shared income", () => {
+    const setSearchParams = jest.fn();
+    render(
+      <MarriagePenalty
+        searchParams={new URLSearchParams("tab=separate&selectedState=texas")}
+        setSearchParams={setSearchParams}
+      />,
+    );
+    expect(
+      screen.getByText(/Yours is a community property state/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Married vs single" }));
+    expect(setSearchParams.mock.lastCall[0].get("tab")).toBe("single");
+  });
+
+  test("leaves taxes that are $0 both ways out of the table", () => {
+    render(
+      <MarriagePenalty
+        searchParams={new URLSearchParams("selectedState=florida")}
+        setSearchParams={jest.fn()}
+      />,
+    );
+    expect(screen.getByText("Federal Income Tax")).toBeInTheDocument();
+    expect(screen.queryByText("Florida Income Tax")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Net Investment Income Tax"),
+    ).not.toBeInTheDocument();
+  });
 });
