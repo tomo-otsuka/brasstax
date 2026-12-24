@@ -34,7 +34,6 @@ import {
 import { NumberField } from "./common/NumberField";
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
-import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
 import { useUrlState, integerParam } from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
@@ -309,7 +308,6 @@ export function SocialSecurity({
               >
                 Social Security
               </Typography>
-              <TaxYearBadge />
             </Box>
             <Typography variant="body2" color="text.secondary">
               See when to claim, who gets the most back, and how long the money

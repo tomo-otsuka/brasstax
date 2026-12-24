@@ -108,9 +108,9 @@ const tools = TOOLS.map((tool) => ({
 }));
 
 const highlights = [
-  `${TOOLS.length} free tools`,
+  "Free, no ads or tracking",
+  "Runs in your browser",
   `${TAX_YEAR} federal and state taxes`,
-  "No tracking or ads",
 ];
 
 export const LandingPage = () => {
@@ -132,42 +132,6 @@ export const LandingPage = () => {
     >
       {/* Hero Section */}
       <Box sx={{ maxWidth: 820, mx: "auto", mb: { xs: 6, md: 8 } }}>
-        <Box
-          sx={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 1.25,
-            px: 1.75,
-            py: 0.6,
-            mb: 3,
-            borderRadius: 99,
-            bgcolor: "rgba(212, 175, 87, 0.08)",
-            border: "1px solid rgba(212, 175, 87, 0.28)",
-          }}
-        >
-          <Box
-            sx={{
-              width: 7,
-              height: 7,
-              borderRadius: "50%",
-              bgcolor: "primary.main",
-              boxShadow: "0 0 8px rgba(212, 175, 87, 0.8)",
-            }}
-          />
-          <Typography
-            variant="caption"
-            sx={{
-              fontFamily: "'JetBrains Mono', monospace",
-              fontWeight: 600,
-              letterSpacing: "0.08em",
-              color: "primary.light",
-              fontSize: "0.72rem",
-            }}
-          >
-            RUNS ENTIRELY IN YOUR BROWSER
-          </Typography>
-        </Box>
-
         <Typography
           variant="h1"
           sx={{
@@ -459,25 +423,11 @@ export const LandingPage = () => {
             maxWidth: "660px",
             mx: "auto",
             lineHeight: 1.7,
-            mb: 3,
           }}
         >
           Getting down to brass tacks means getting to the facts that matter.
           This is a side project that does that for taxes, to make the tax code
           a little less of a black box.
-        </Typography>
-        <Typography
-          variant="caption"
-          sx={{
-            fontFamily: "'JetBrains Mono', monospace",
-            fontSize: "0.78rem",
-            color: "primary.main",
-            fontWeight: 600,
-            letterSpacing: 3,
-            opacity: 0.85,
-          }}
-        >
-          - MEANDERING MATH -
         </Typography>
       </Box>
     </Box>

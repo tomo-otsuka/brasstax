@@ -628,12 +628,6 @@ export const MegaCapIpoVisualizer = ({
               <Typography id="timeline-slider" gutterBottom>
                 Date: <strong>{selectedDateStr}</strong>{" "}
                 <Chip
-                  label={`Trading day ${safeDayIndex + 1}`}
-                  size="small"
-                  variant="outlined"
-                  sx={{ ml: 0.5, verticalAlign: "middle" }}
-                />
-                <Chip
                   label={`${calendarDaysSelected} ${calendarDaysSelected === 1 ? "day" : "days"} since IPO`}
                   size="small"
                   variant="outlined"
