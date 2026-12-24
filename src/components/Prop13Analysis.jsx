@@ -40,7 +40,6 @@ import {
 import { NumberField } from "./common/NumberField";
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
-import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
 import { usePageMeta } from "./common/usePageMeta";
 import { PERSONAS, PERSONA_KEYS } from "./prop13/personas";
@@ -185,23 +184,22 @@ export const Prop13Analysis = ({
           flexWrap: "wrap",
         }}
       >
-        <TaxYearBadge />
         <Chip
           label="California only"
           size="small"
           sx={{
             backgroundColor: "rgba(139, 92, 246, 0.15)",
-            color: "#8b5cf6",
+            color: "#a78bfa",
             fontWeight: 600,
           }}
         />
         <MuiTooltip title="Without Prop 13, this rate on full market value would raise about the same total property tax">
           <Chip
-            label={`Compared with ${(REVENUE_NEUTRAL_RATE * 100).toFixed(2)}% of market value`}
+            label={`Rate without Prop 13: about ${(REVENUE_NEUTRAL_RATE * 100).toFixed(2)}%`}
             size="small"
             sx={{
               backgroundColor: "rgba(139, 92, 246, 0.15)",
-              color: "#8b5cf6",
+              color: "#a78bfa",
               fontWeight: 600,
               cursor: "help",
             }}
