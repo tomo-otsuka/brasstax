@@ -2,71 +2,92 @@ import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { EstimatedTaxes } from "./EstimatedTaxes";
 
+const renderPage = (query, setSearchParams = jest.fn()) => {
+  render(
+    <EstimatedTaxes
+      searchParams={new URLSearchParams(query)}
+      setSearchParams={setSearchParams}
+      showSnackbar={jest.fn()}
+    />,
+  );
+  return { setSearchParams };
+};
+
 describe("EstimatedTaxes Component", () => {
-  test("computes Q1 annualized tax payment and handles California $1M safe harbor rule", () => {
-    const searchParams = new URLSearchParams({
-      jurisdiction: "california",
-      filingStatus: "single",
-      timePeriod: "0",
-      ordinaryIncome: "300000",
-      includePriorYearCalculation: "true",
-      priorYearAgi: "100000",
-      priorYearTax: "5000",
-    });
-
-    render(
-      <EstimatedTaxes
-        searchParams={searchParams}
-        setSearchParams={jest.fn()}
-        showSnackbar={jest.fn()}
-      />,
+  test("explains California's $1M safe harbor rule", () => {
+    // 300k * 4 = $1.2M annualized income >= $1M CA threshold
+    renderPage(
+      "jurisdiction=california&timePeriod=0&ordinaryIncome=300000&includePriorYearCalculation=true&priorYearAgi=100000&priorYearTax=5000",
     );
-
-    // 300k * 4 = $1.2M annualized income >= $1M CA threshold -> prior-year safe harbor disallowed
     expect(
       screen.getByText(/California doesn't allow the prior-year safe harbor/i),
     ).toBeInTheDocument();
   });
 
-  test("toggles prior year safe harbor and resists invalid URL parameters", () => {
-    const searchParams = new URLSearchParams({
-      timePeriod: "99",
-      ordinaryIncome: "abc",
-      filingStatus: "invalid",
-    });
-    const setSearchParams = jest.fn();
-
-    render(
-      <EstimatedTaxes
-        searchParams={searchParams}
-        setSearchParams={setSearchParams}
-        showSnackbar={jest.fn()}
-      />,
+  test("asks for last year's numbers and resists invalid URL parameters", () => {
+    const { setSearchParams } = renderPage(
+      "timePeriod=99&ordinaryIncome=abc&filingStatus=invalid",
     );
-
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
     expect(screen.getByText("0.00%")).toBeInTheDocument();
 
-    const checkbox = screen.getByRole("checkbox", {
-      name: /Compare with last year's tax/i,
-    });
-    fireEvent.click(checkbox);
-
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: /Compare with last year's tax/i }),
+    );
     expect(setSearchParams).toHaveBeenCalledTimes(1);
-    const [nextParams] = setSearchParams.mock.calls[0];
-    expect(nextParams.get("includePriorYearCalculation")).toBe("true");
+    expect(
+      setSearchParams.mock.calls[0][0].get("includePriorYearCalculation"),
+    ).toBe("true");
+    expect(
+      screen.getByText("Enter last year's AGI and total tax to compare them."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Last year's total tax")).toHaveValue(null);
   });
 
-  test("shows nothing due when withholding exceeds the requirement", () => {
-    render(
-      <EstimatedTaxes
-        searchParams={
-          new URLSearchParams("ordinaryIncome=10000&withholding=9000")
-        }
-        setSearchParams={jest.fn()}
-      />,
-    );
+  test("shows nothing due when payments exceed the requirement", () => {
+    renderPage("ordinaryIncome=10000&withholding=9000");
     expect(screen.getByText("$0.00")).toBeInTheDocument();
-    expect(screen.getByText(/^Nothing due/)).toBeInTheDocument();
+    expect(screen.getAllByText(/^Nothing due: you've paid/)).not.toHaveLength(
+      0,
+    );
+  });
+
+  test("shows the state's due date", () => {
+    renderPage("jurisdiction=virginia&timePeriod=0&ordinaryIncome=50000");
+    expect(screen.getByText("Payment due May 1, 2026")).toBeInTheDocument();
+  });
+
+  test("says why nothing is due in a state with no income tax", () => {
+    renderPage("jurisdiction=texas&ordinaryIncome=50000");
+    expect(
+      screen.getByText(/Texas has no state income tax/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Payment due/)).not.toBeInTheDocument();
+  });
+
+  describe("on December 24, 2026", () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date(2026, 11, 24));
+    });
+    afterEach(() => jest.useRealTimers());
+
+    test("opens on the next payment and keeps it in links", () => {
+      const { setSearchParams } = renderPage("");
+      expect(
+        screen.getByText("Payment due January 15, 2027"),
+      ).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Wages"), {
+        target: { value: "5000" },
+      });
+      expect(setSearchParams.mock.calls[0][0].get("timePeriod")).toBe("3");
+    });
+
+    test("opens older links without a period on the first one", () => {
+      renderPage("ordinaryIncome=50000");
+      expect(
+        screen.getByText("Payment due April 15, 2026"),
+      ).toBeInTheDocument();
+    });
   });
 });

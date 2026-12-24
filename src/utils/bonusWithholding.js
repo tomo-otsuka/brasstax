@@ -1,6 +1,11 @@
+import {
+  FEDERAL_INCOME_TAX_BRACKETS,
+  FEDERAL_STANDARD_DEDUCTIONS,
+} from "../data/federalTaxData";
 import { calculateFederalIncomeTax as federalIncomeTax } from "../taxFunctions";
 
-// IRS supplemental wage withholding: 22% up to $1M, 37% above.
+// IRS supplemental wage withholding: 22% up to $1M, 37% above. The $1M counts
+// all supplemental wages from one employer in the calendar year.
 export const SUPPLEMENTAL_RATE = 0.22;
 export const SUPPLEMENTAL_RATE_OVER_THRESHOLD = 0.37;
 export const SUPPLEMENTAL_THRESHOLD = 1000000;
@@ -37,4 +42,33 @@ export function analyzeBonus({ annualSalary, bonusAmount, filingStatus }) {
     marginalRate: bonus > 0 ? (actualTaxOnBonus / bonus) * 100 : 0,
     difference: withheldOnBonus - actualTaxOnBonus,
   };
+}
+
+/**
+ * Split a bonus across the federal brackets it falls in, lowest rate first.
+ * A rate of 0 is the part covered by the standard deduction.
+ *
+ * @returns {{rate: number, amount: number, tax: number}[]}
+ */
+export function bonusTaxByBracket({ annualSalary, bonusAmount, filingStatus }) {
+  const salary = Math.max(0, annualSalary);
+  const total = salary + Math.max(0, bonusAmount);
+  const deduction = FEDERAL_STANDARD_DEDUCTIONS[filingStatus];
+  const bands = [
+    { start: 0, rate: 0 },
+    ...FEDERAL_INCOME_TAX_BRACKETS[filingStatus]
+      .map(({ bracketStart, rate }) => ({
+        start: bracketStart + deduction,
+        rate,
+      }))
+      .sort((a, b) => a.start - b.start),
+  ];
+
+  return bands
+    .map(({ start, rate }, i) => {
+      const end = bands[i + 1]?.start ?? Infinity;
+      const amount = Math.min(total, end) - Math.max(salary, start);
+      return { rate, amount, tax: amount * rate };
+    })
+    .filter(({ amount }) => amount > 0);
 }

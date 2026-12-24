@@ -46,6 +46,39 @@ export const FEDERAL_INCOME_TAX_BRACKETS = {
   ],
 };
 
+/**
+ * 2026 alternative minimum tax (irs.gov: Form 6251). The exemption shrinks by
+ * `AMT_PHASEOUT_RATE` for each dollar of income over `phaseoutStart`, down to
+ * `minExemption`. Below zero it adds to income, a rule only for separate filers.
+ */
+export const AMT_PHASEOUT_RATE = 0.5;
+export const AMT_PARAMETERS = {
+  [FilingStatusEnum.SINGLE.name]: {
+    exemption: 90100,
+    minExemption: 0,
+    phaseoutStart: 500000,
+    highRateStart: 244500,
+  },
+  [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: {
+    exemption: 140200,
+    minExemption: 0,
+    phaseoutStart: 1000000,
+    highRateStart: 244500,
+  },
+  [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: {
+    exemption: 70100,
+    minExemption: -70100,
+    phaseoutStart: 500000,
+    highRateStart: 122250,
+  },
+  [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: {
+    exemption: 90100,
+    minExemption: 0,
+    phaseoutStart: 500000,
+    highRateStart: 244500,
+  },
+};
+
 export const FILING_STATUS_TO_LONG_TERM_BRACKETS = {
   [FilingStatusEnum.SINGLE.name]: [
     { bracketEnd: 49450, rate: 0 },

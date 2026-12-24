@@ -62,7 +62,7 @@ const TOOL_CARDS = {
   "/state-tax-comparison": {
     category: "Taxes",
     description:
-      "Compare what you’d pay in income, property and sales tax in all 50 states and D.C.",
+      "Compare what you’d pay in income, payroll, property and sales tax in all 50 states and D.C.",
     buttonText: "Compare states",
     delay: "0.25s",
     color: "#34d399", // Emerald

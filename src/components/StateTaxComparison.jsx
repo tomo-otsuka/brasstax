@@ -26,6 +26,7 @@ import {
   MenuItem,
   FormControl,
   InputLabel,
+  Link,
   Card,
   CardContent,
   TableSortLabel,
@@ -35,18 +36,95 @@ import {
 } from "@mui/material";
 import {
   ExpandMore as ExpandMoreIcon,
-  Leaderboard as ResultsIcon,
+  Tune as InputsIcon,
 } from "@mui/icons-material";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
 
-const SORTABLE_COLUMNS = new Set([
-  "stateName",
-  "incomeTax",
-  "propertyTax",
-  "salesTax",
-  "totalTax",
-]);
+// Total comes second so it shows without scrolling on a phone.
+const COLUMNS = [
+  { key: "stateName", label: "State" },
+  { key: "totalTax", label: "Total tax" },
+  { key: "incomeTax", label: "Income tax" },
+  { key: "payrollTax", label: "Payroll tax" },
+  { key: "propertyTax", label: "Property tax" },
+  { key: "salesTax", label: "Sales tax" },
+];
+/** A newly picked column starts with its highest tax, or state names from A. */
+const firstOrderFor = (key) => (key === "stateName" ? "asc" : "desc");
+const COLUMN_KEYS = COLUMNS.map(({ key }) => key);
+
+// Keeps the state in view while the taxes scroll on a phone.
+const STATE_CELL_SX = {
+  position: "sticky",
+  left: 0,
+  zIndex: 1,
+  bgcolor: "#181b21",
+};
+
+const CHART_TAXES = [
+  { key: "incomeTax", label: "Income tax", color: "rgba(255, 99, 132, 0.5)" },
+  { key: "payrollTax", label: "Payroll tax", color: "rgba(212, 175, 87, 0.7)" },
+  {
+    key: "propertyTax",
+    label: "Property tax",
+    color: "rgba(53, 162, 235, 0.5)",
+  },
+  { key: "salesTax", label: "Sales tax", color: "rgba(75, 192, 192, 0.5)" },
+];
+
+const CHART_OPTIONS = {
+  maintainAspectRatio: false,
+  responsive: true,
+  indexAxis: "y",
+  interaction: { mode: "index", axis: "y", intersect: false },
+  plugins: {
+    legend: { labels: { color: DARK_CHART_THEME.textColor } },
+    tooltip: {
+      callbacks: {
+        label: (ctx) => `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.x)}`,
+        footer: (items) =>
+          `Total: ${formatCurrency(
+            items.reduce((sum, item) => sum + item.parsed.x, 0),
+          )}`,
+      },
+    },
+  },
+  scales: {
+    x: {
+      stacked: true,
+      ticks: {
+        color: DARK_CHART_THEME.tickColor,
+        maxRotation: 0,
+        autoSkipPadding: 16,
+        callback: (value) => `$${value.toLocaleString("en-US")}`,
+      },
+      grid: { color: DARK_CHART_THEME.gridColor },
+    },
+    y: {
+      stacked: true,
+      ticks: {
+        autoSkip: false,
+        color: DARK_CHART_THEME.textColor,
+        font: { size: 10 },
+      },
+      grid: { color: DARK_CHART_THEME.gridColor },
+    },
+  },
+};
+
+const SOURCE_LINKS = {
+  property:
+    "https://taxfoundation.org/wp-content/uploads/2026/05/TaxFoundation_FactsFigures26-5-28.pdf",
+  sales:
+    "https://taxfoundation.org/data/all/state/2026-sales-tax-rates-midyear/",
+};
+
+const SourceLink = ({ href, children }) => (
+  <Link href={href} target="_blank" rel="noopener noreferrer">
+    {children}
+  </Link>
+);
 
 export function StateTaxComparison({
   searchParams,
@@ -56,7 +134,7 @@ export function StateTaxComparison({
   usePageMeta({
     title: "State Tax Comparison",
     description:
-      "Compare estimated income, property and sales tax in all 50 states and D.C.",
+      "Compare estimated income, payroll, property and sales tax in all 50 states and D.C.",
   });
 
   const url = { searchParams, setSearchParams };
@@ -83,15 +161,16 @@ export function StateTaxComparison({
   // Sort order is kept in plain state: both keys are written to the URL at
   // once in handleRequestSort.
   const [orderBy, setOrderBy] = useState(
-    getEnumParam(searchParams, "orderBy", SORTABLE_COLUMNS, "totalTax"),
+    getEnumParam(searchParams, "orderBy", COLUMN_KEYS, "totalTax"),
   );
   const [order, setOrder] = useState(
     getEnumParam(searchParams, "order", ["asc", "desc"], "desc"),
   );
 
   const handleRequestSort = (property) => {
-    const isAsc = orderBy === property && order === "asc";
-    const newOrder = isAsc ? "desc" : "asc";
+    const otherOrder = order === "asc" ? "desc" : "asc";
+    const newOrder =
+      orderBy === property ? otherOrder : firstOrderFor(property);
     setOrder(newOrder);
     setOrderBy(property);
     applySearchParams(searchParams, setSearchParams, {
@@ -130,7 +209,8 @@ export function StateTaxComparison({
             <TaxYearBadge />
           </Box>
           <Typography variant="body2" color="text.secondary">
-            See what you'd pay in income, property and sales tax in each state
+            See what you'd pay in income, payroll, property and sales tax in
+            each state
           </Typography>
         </Grid>
         <Grid>
@@ -148,8 +228,8 @@ export function StateTaxComparison({
         <AccordionDetails>
           <Typography sx={{ mb: 2 }}>
             These are rough estimates for comparing states, not for planning a
-            budget. City and county income taxes and state payroll taxes are
-            left out.
+            budget. City income taxes are left out, and so are county ones
+            outside Maryland and Indiana.
           </Typography>
           <Typography variant="h6" gutterBottom>
             How each tax is estimated
@@ -160,19 +240,35 @@ export function StateTaxComparison({
                 <strong>Income tax:</strong> Uses each state's 2026 brackets,
                 standard deduction, personal exemptions and credits for your
                 filing status, assuming wages, no dependents and an age under
-                65.{" "}
+                65. In Maryland and Indiana, where every county charges its own
+                income tax, it adds a typical county rate: 3.2% in Maryland, and
+                Indianapolis's 2.02% in Indiana.
+              </Typography>
+            </li>
+            <li>
+              <Typography>
+                <strong>Payroll tax:</strong> Adds 2026 state taxes taken out of
+                paychecks, such as disability insurance and paid leave. It
+                treats your income as one person's wages and leaves out federal
+                Social Security and Medicare, which are the same everywhere.
               </Typography>
             </li>
             <li>
               <Typography>
                 <strong>Property tax:</strong> Applies the statewide average
-                rate to your home value. Actual rates vary by county.
+                rate homeowners paid in 2024, the latest in the{" "}
+                <SourceLink href={SOURCE_LINKS.property}>
+                  Tax Foundation's 2026 tables
+                </SourceLink>
+                , to your home value. Actual rates vary by county.
               </Typography>
             </li>
             <li>
               <Typography>
-                <strong>Sales tax:</strong> Applies the statewide average rate
-                to your taxable spending.
+                <strong>Sales tax:</strong> Applies the state rate plus the
+                average local rate, as of{" "}
+                <SourceLink href={SOURCE_LINKS.sales}>July 2026</SourceLink>, to
+                your taxable spending.
               </Typography>
             </li>
           </ul>
@@ -181,7 +277,7 @@ export function StateTaxComparison({
       <Card sx={{ mb: 2 }}>
         <CardContent>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
-            <ResultsIcon sx={{ color: "primary.main" }} />
+            <InputsIcon sx={{ color: "primary.main" }} />
             <Typography variant="h6">Your numbers</Typography>
           </Box>
           <Grid container spacing={2}>
@@ -201,6 +297,7 @@ export function StateTaxComparison({
                 value={homeValue}
                 onValueChange={setHomeValue}
                 min={0}
+                helperText="Enter 0 if you rent"
                 fullWidth
                 inputProps={{ step: 1000 }}
               />
@@ -217,8 +314,10 @@ export function StateTaxComparison({
             </Grid>
             <Grid size={{ xs: 12, sm: 3 }}>
               <FormControl fullWidth>
-                <InputLabel>Filing status</InputLabel>
+                <InputLabel id="filing-status-label">Filing status</InputLabel>
                 <Select
+                  labelId="filing-status-label"
+                  id="filing-status"
                   value={filingStatus}
                   onChange={(e) => setFilingStatus(e.target.value)}
                   label="Filing status"
@@ -234,171 +333,84 @@ export function StateTaxComparison({
           </Grid>
         </CardContent>
       </Card>
-      <TableContainer
-        component={Paper}
-        sx={{ marginTop: 2, height: "800px", borderRadius: 1 }}
-      >
+      <Paper sx={{ mt: 2, height: 800, borderRadius: 1 }}>
         <Bar
           data={{
             labels: results.map((r) => r.stateName),
-            datasets: [
-              {
-                label: "Income tax",
-                data: results.map((r) => r.incomeTax),
-                backgroundColor: "rgba(255, 99, 132, 0.5)",
-              },
-              {
-                label: "Property tax",
-                data: results.map((r) => r.propertyTax),
-                backgroundColor: "rgba(53, 162, 235, 0.5)",
-              },
-              {
-                label: "Sales tax",
-                data: results.map((r) => r.salesTax),
-                backgroundColor: "rgba(75, 192, 192, 0.5)",
-              },
-            ],
+            datasets: CHART_TAXES.map(({ key, label, color }) => ({
+              label,
+              data: results.map((r) => r[key]),
+              backgroundColor: color,
+            })),
           }}
-          options={{
-            maintainAspectRatio: false,
-            responsive: true,
-            indexAxis: "y",
-            plugins: {
-              legend: {
-                labels: {
-                  color: DARK_CHART_THEME.textColor,
-                },
-              },
-              tooltip: {
-                callbacks: {
-                  label: (ctx) =>
-                    `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.x)}`,
-                },
-              },
-            },
-            scales: {
-              x: {
-                stacked: true,
-                ticks: {
-                  color: DARK_CHART_THEME.tickColor,
-                  callback: (value) => `$${value.toLocaleString()}`,
-                },
-                grid: { color: DARK_CHART_THEME.gridColor },
-              },
-              y: {
-                stacked: true,
-                ticks: {
-                  autoSkip: false,
-                  color: DARK_CHART_THEME.textColor,
-                  font: {
-                    size: 10,
-                  },
-                },
-                grid: { color: DARK_CHART_THEME.gridColor },
-              },
-            },
-          }}
+          options={CHART_OPTIONS}
+          role="img"
+          aria-label="Bar chart of estimated income, payroll, property and sales tax in each state. The table below has the same numbers."
         />
-      </TableContainer>
-      <TableContainer component={Paper} sx={{ marginTop: 2, borderRadius: 1 }}>
-        <Table>
+      </Paper>
+      <Typography
+        variant="caption"
+        component="p"
+        color="text.secondary"
+        sx={{ mt: 2 }}
+      >
+        Property tax uses 2024 average rates. The other taxes use 2026 rates.
+        <Box component="span" sx={{ display: { sm: "none" } }}>
+          {" "}
+          Swipe the table sideways to see each tax.
+        </Box>
+      </Typography>
+      <TableContainer component={Paper} sx={{ mt: 1, borderRadius: 1 }}>
+        <Table
+          aria-label="Estimated taxes by state"
+          sx={{
+            "& .MuiTableCell-root": { px: { xs: 1.25, sm: 2 } },
+          }}
+        >
           <TableHead>
             <TableRow>
-              <TableCell
-                sortDirection={orderBy === "stateName" ? order : false}
-              >
-                <TableSortLabel
-                  active={orderBy === "stateName"}
-                  direction={orderBy === "stateName" ? order : "asc"}
-                  onClick={() => handleRequestSort("stateName")}
+              {COLUMNS.map(({ key, label }) => (
+                <TableCell
+                  key={key}
+                  align={key === "stateName" ? "left" : "right"}
+                  sx={key === "stateName" ? STATE_CELL_SX : undefined}
+                  sortDirection={orderBy === key ? order : false}
                 >
-                  State
-                </TableSortLabel>
-              </TableCell>
-              <TableCell
-                align="right"
-                sortDirection={orderBy === "incomeTax" ? order : false}
-              >
-                <TableSortLabel
-                  active={orderBy === "incomeTax"}
-                  direction={orderBy === "incomeTax" ? order : "asc"}
-                  onClick={() => handleRequestSort("incomeTax")}
-                >
-                  Income tax
-                </TableSortLabel>
-              </TableCell>
-              <TableCell
-                align="right"
-                sortDirection={orderBy === "propertyTax" ? order : false}
-              >
-                <TableSortLabel
-                  active={orderBy === "propertyTax"}
-                  direction={orderBy === "propertyTax" ? order : "asc"}
-                  onClick={() => handleRequestSort("propertyTax")}
-                >
-                  Property tax
-                </TableSortLabel>
-              </TableCell>
-              <TableCell
-                align="right"
-                sortDirection={orderBy === "salesTax" ? order : false}
-              >
-                <TableSortLabel
-                  active={orderBy === "salesTax"}
-                  direction={orderBy === "salesTax" ? order : "asc"}
-                  onClick={() => handleRequestSort("salesTax")}
-                >
-                  Sales tax
-                </TableSortLabel>
-              </TableCell>
-              <TableCell
-                align="right"
-                sortDirection={orderBy === "totalTax" ? order : false}
-              >
-                <TableSortLabel
-                  active={orderBy === "totalTax"}
-                  direction={orderBy === "totalTax" ? order : "asc"}
-                  onClick={() => handleRequestSort("totalTax")}
-                >
-                  Total tax
-                </TableSortLabel>
-              </TableCell>
+                  <TableSortLabel
+                    active={orderBy === key}
+                    direction={orderBy === key ? order : firstOrderFor(key)}
+                    onClick={() => handleRequestSort(key)}
+                  >
+                    {label}
+                  </TableSortLabel>
+                </TableCell>
+              ))}
             </TableRow>
           </TableHead>
           <TableBody>
             {results.map((result) => (
               <TableRow key={result.stateName}>
-                <TableCell component="th" scope="row">
+                <TableCell component="th" scope="row" sx={STATE_CELL_SX}>
                   {result.stateName}
+                  {result.hasCountyTax && (
+                    <Typography
+                      variant="caption"
+                      component="div"
+                      color="text.secondary"
+                    >
+                      with county tax
+                    </Typography>
+                  )}
                 </TableCell>
-                <TableCell align="right">
-                  {result.incomeTax.toLocaleString("en-US", {
-                    style: "currency",
-                    currency: "USD",
-                    maximumFractionDigits: 0,
-                  })}
-                </TableCell>
-                <TableCell align="right">
-                  {result.propertyTax.toLocaleString("en-US", {
-                    style: "currency",
-                    currency: "USD",
-                    maximumFractionDigits: 0,
-                  })}
-                </TableCell>
-                <TableCell align="right">
-                  {result.salesTax.toLocaleString("en-US", {
-                    style: "currency",
-                    currency: "USD",
-                    maximumFractionDigits: 0,
-                  })}
-                </TableCell>
-                <TableCell align="right">
-                  {result.totalTax.toLocaleString("en-US", {
-                    style: "currency",
-                    currency: "USD",
-                    maximumFractionDigits: 0,
-                  })}
-                </TableCell>
+                {COLUMNS.slice(1).map(({ key }) => (
+                  <TableCell
+                    key={key}
+                    align="right"
+                    sx={key === "totalTax" ? { fontWeight: 700 } : undefined}
+                  >
+                    {formatCurrency(result[key])}
+                  </TableCell>
+                ))}
               </TableRow>
             ))}
           </TableBody>

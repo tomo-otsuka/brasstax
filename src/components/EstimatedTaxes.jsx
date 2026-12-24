@@ -1,15 +1,22 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { NumberField } from "./common/NumberField";
 import {
   FilingStatusEnum,
   DeductionTypeEnum,
   JurisdictionEnum,
+  JurisdictionNameToEnum,
   TimePeriodEnum,
   JURISDICTION_VALUES,
   FILING_STATUS_VALUES,
   DEDUCTION_TYPE_VALUES,
+  TAX_YEAR,
 } from "../constants";
-import { calculateEstimatedTaxes } from "../utils/estimatedTaxes";
+import { getEstimatedPaymentRules } from "../data/estimatedPaymentRules";
+import {
+  calculateEstimatedTaxes,
+  nextPaymentPeriod,
+} from "../utils/estimatedTaxes";
+import { formatLongDate } from "../utils/formatters";
 import {
   useUrlState,
   numberParam,
@@ -18,6 +25,7 @@ import {
   booleanParam,
 } from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
+import { PaymentBar } from "./estimatedTaxes/PaymentBar";
 import { PaymentSummary } from "./estimatedTaxes/PaymentSummary";
 import {
   Box,
@@ -42,6 +50,8 @@ import { InputSection } from "./common/InputSection";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
 
+const AMOUNT_PROPS = { fullWidth: true, inputProps: { step: 1000 } };
+
 export const EstimatedTaxes = ({
   searchParams,
   setSearchParams,
@@ -53,7 +63,21 @@ export const EstimatedTaxes = ({
       "Estimate your quarterly federal or state tax payments and check how much avoids an underpayment penalty.",
   });
 
-  const url = { searchParams, setSearchParams };
+  // Open on the next payment. Links made before the page did that leave out the
+  // period when it is the first one.
+  const [defaultTimePeriod] = useState(() =>
+    searchParams?.toString()
+      ? TimePeriodEnum.FIRST.name
+      : nextPaymentPeriod(new Date()),
+  );
+  const url = {
+    searchParams,
+    // Keep the period in every link, because the default changes with the date.
+    setSearchParams: (next, options) => {
+      if (!next.has("timePeriod")) next.set("timePeriod", defaultTimePeriod);
+      setSearchParams?.(next, options);
+    },
+  };
   const [jurisdiction, setJurisdiction] = useUrlState(
     url,
     "jurisdiction",
@@ -67,12 +91,38 @@ export const EstimatedTaxes = ({
   const [timePeriod, setTimePeriod] = useUrlState(
     url,
     "timePeriod",
-    integerParam(TimePeriodEnum.FIRST.name, { min: 0, max: 3 }),
+    integerParam(defaultTimePeriod, { min: 0, max: 3 }),
   );
-  const [ordinaryIncome, setOrdinaryIncome] = useUrlState(
+  const [selfEmploymentIncome, setSelfEmploymentIncome] = useUrlState(
+    url,
+    "selfEmploymentIncome",
+    numberParam(0, { min: 0 }),
+  );
+  // Older links have one "ordinaryIncome", which was taxed as wages.
+  const [wages, setWages] = useUrlState(
     url,
     "ordinaryIncome",
     numberParam(0, { min: 0 }),
+  );
+  const [sameEarner, setSameEarner] = useUrlState(
+    url,
+    "sameEarner",
+    booleanParam(false),
+  );
+  const [investmentIncome, setInvestmentIncome] = useUrlState(
+    url,
+    "investmentIncome",
+    numberParam(0, { min: 0 }),
+  );
+  const [otherIncome, setOtherIncome] = useUrlState(
+    url,
+    "otherIncome",
+    numberParam(0, { min: 0 }),
+  );
+  const [expectedIncome, setExpectedIncome] = useUrlState(
+    url,
+    "expectedIncome",
+    numberParam(null, { min: 0 }),
   );
   const [shortTermCapitalGains, setShortTermCapitalGains] = useUrlState(
     url,
@@ -104,12 +154,12 @@ export const EstimatedTaxes = ({
   const [priorYearAgi, setPriorYearAgi] = useUrlState(
     url,
     "priorYearAgi",
-    numberParam(0, { min: 0 }),
+    numberParam(null, { min: 0 }),
   );
   const [priorYearTax, setPriorYearTax] = useUrlState(
     url,
     "priorYearTax",
-    numberParam(0, { min: 0 }),
+    numberParam(null, { min: 0 }),
   );
   const [withholding, setWithholding] = useUrlState(
     url,
@@ -123,9 +173,14 @@ export const EstimatedTaxes = ({
         jurisdiction,
         filingStatus,
         timePeriod,
-        ordinaryIncome,
+        selfEmploymentIncome,
+        wages,
+        sameEarner,
+        investmentIncome,
+        otherIncome,
         shortTermCapitalGains,
         longTermCapitalGains,
+        expectedIncome,
         deductionType,
         itemizedDeductions,
         taxCreditsAnnual,
@@ -138,9 +193,14 @@ export const EstimatedTaxes = ({
       jurisdiction,
       filingStatus,
       timePeriod,
-      ordinaryIncome,
+      selfEmploymentIncome,
+      wages,
+      sameEarner,
+      investmentIncome,
+      otherIncome,
       shortTermCapitalGains,
       longTermCapitalGains,
+      expectedIncome,
       deductionType,
       itemizedDeductions,
       taxCreditsAnnual,
@@ -150,6 +210,20 @@ export const EstimatedTaxes = ({
       withholding,
     ],
   );
+
+  const summaryRef = useRef(null);
+  const { readable: place } = JurisdictionNameToEnum[jurisdiction];
+  const rules = getEstimatedPaymentRules(jurisdiction);
+  const period = Object.values(TimePeriodEnum).find(
+    ({ name }) => name === timePeriod,
+  );
+  const isFederal = jurisdiction === JurisdictionEnum.FEDERAL.name;
+  const isLastPeriod = timePeriod === TimePeriodEnum.FOURTH.name;
+  const showsSameEarner =
+    filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name &&
+    isFederal &&
+    selfEmploymentIncome > 0 &&
+    wages > 0;
 
   return (
     <Box sx={{ flexGrow: 1, padding: 2 }}>
@@ -190,8 +264,8 @@ export const EstimatedTaxes = ({
           <Typography sx={{ mb: 2 }}>
             If you're self-employed or have other income with no tax withheld,
             you usually have to pay tax during the year instead of all at once
-            when you file. This tool estimates how much is due by the end of
-            each payment period.
+            when you file. This tool estimates how much is due by each payment
+            date.
           </Typography>
           <Typography variant="h6" gutterBottom>
             How the payment is estimated
@@ -199,10 +273,18 @@ export const EstimatedTaxes = ({
           <Typography sx={{ mb: 2 }}>
             It uses the <strong>annualized income method</strong>: your income
             so far is projected to a full year, the tax is worked out on that
-            projection, and the payment is the share of that tax due by the end
-            of the period you pick.
-            <br />
-            <br />
+            projection, and the payment is the share of that tax due by the
+            payment date. A one-time gain is projected too, so if you enter the
+            income you expect for the whole year, the tool also works out the
+            tax on that and uses the lower amount.
+          </Typography>
+          <Typography sx={{ mb: 2 }}>
+            Federal tax includes self-employment tax on your profit, and takes
+            off half of it and the 20% deduction for business income (assuming
+            you have no employees). Social Security and Medicare tax withheld
+            from wages isn't part of estimated tax, so it's left out.
+          </Typography>
+          <Typography sx={{ mb: 2 }}>
             <a
               href="https://www.irs.gov/publications/p505"
               target="_blank"
@@ -216,12 +298,14 @@ export const EstimatedTaxes = ({
             How to avoid a penalty
           </Typography>
           <Typography sx={{ mb: 2 }}>
-            You generally avoid a penalty by paying at least 90% of this year's
-            tax. Paying 100% of last year's tax also works, or 110% if last
-            year's adjusted gross income (AGI) was over $150,000 ($75,000 if
-            married filing separately). This is called the{" "}
-            <strong>prior-year safe harbor</strong>. Turn it on below and the
-            tool uses whichever amount is lower.
+            You generally avoid a federal penalty by paying at least 90% of this
+            year's tax. Paying 100% of last year's tax also works, or 110% if
+            last year's adjusted gross income (AGI) was over $150,000 ($75,000
+            if married filing separately). This is called the{" "}
+            <strong>prior-year safe harbor</strong>. There's usually no penalty
+            if you owe less than $1,000 after withholding. States set their own
+            percentages, limits and due dates, and the tool uses the ones for
+            the state you pick.
           </Typography>
         </AccordionDetails>
       </Accordion>
@@ -268,6 +352,10 @@ export const EstimatedTaxes = ({
                       value={timePeriod}
                       onChange={(e) => setTimePeriod(e.target.value)}
                       fullWidth
+                      helperText={
+                        !rules.notRequired &&
+                        `Payment due ${formatLongDate(rules.dueDates[timePeriod])}`
+                      }
                     >
                       {Object.values(TimePeriodEnum).map((option) => (
                         <MenuItem key={option.name} value={option.name}>
@@ -281,36 +369,76 @@ export const EstimatedTaxes = ({
             </Grid>
             <Grid size={{ xs: 12 }}>
               <InputSection
-                title="Income and deductions this period"
+                title={`Income and deductions, ${period.readable}`}
                 icon={<IncomeIcon />}
               >
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
-                      label="Ordinary income"
-                      value={ordinaryIncome}
-                      onValueChange={setOrdinaryIncome}
+                      {...AMOUNT_PROPS}
+                      label="Self-employment profit"
+                      value={selfEmploymentIncome}
+                      onValueChange={setSelfEmploymentIncome}
                       min={0}
-                      fullWidth
-                      inputProps={{ step: 1000 }}
+                      helperText="After business expenses"
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
+                      {...AMOUNT_PROPS}
+                      label="Wages"
+                      value={wages}
+                      onValueChange={setWages}
+                      min={0}
+                      helperText="Before taxes are withheld"
+                    />
+                  </Grid>
+                  {showsSameEarner && (
+                    <Grid size={{ xs: 12 }}>
+                      <FormControlLabel
+                        control={
+                          <Checkbox
+                            checked={sameEarner}
+                            onChange={(e) => setSameEarner(e.target.checked)}
+                          />
+                        }
+                        label="The same spouse earned the wages and the self-employment profit"
+                      />
+                    </Grid>
+                  )}
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <NumberField
+                      {...AMOUNT_PROPS}
+                      label="Interest, dividends and rent"
+                      value={investmentIncome}
+                      onValueChange={setInvestmentIncome}
+                      min={0}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <NumberField
+                      {...AMOUNT_PROPS}
+                      label="Other income"
+                      value={otherIncome}
+                      onValueChange={setOtherIncome}
+                      min={0}
+                      helperText="Such as pensions and IRA withdrawals"
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <NumberField
+                      {...AMOUNT_PROPS}
                       label="Short-term capital gains"
                       value={shortTermCapitalGains}
                       onValueChange={setShortTermCapitalGains}
-                      fullWidth
-                      inputProps={{ step: 1000 }}
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
+                      {...AMOUNT_PROPS}
                       label="Long-term capital gains"
                       value={longTermCapitalGains}
                       onValueChange={setLongTermCapitalGains}
-                      fullWidth
-                      inputProps={{ step: 1000 }}
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
@@ -340,11 +468,27 @@ export const EstimatedTaxes = ({
                       />
                     </Grid>
                   )}
+                  {!isLastPeriod && (
+                    <Grid size={{ xs: 12 }}>
+                      <NumberField
+                        {...AMOUNT_PROPS}
+                        label="Expected income for the full year (optional)"
+                        value={expectedIncome}
+                        onValueChange={setExpectedIncome}
+                        min={0}
+                        allowEmpty
+                        helperText="Fill this in if your income is uneven, such as after a one-time gain. Count everything, including gains so far. Assumes no more gains this year."
+                      />
+                    </Grid>
+                  )}
                 </Grid>
               </InputSection>
             </Grid>
             <Grid size={{ xs: 12 }}>
-              <InputSection title="Tax credits" icon={<AdjustmentsIcon />}>
+              <InputSection
+                title="Credits and payments"
+                icon={<AdjustmentsIcon />}
+              >
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
@@ -354,6 +498,17 @@ export const EstimatedTaxes = ({
                       min={0}
                       fullWidth
                       inputProps={{ step: 1000 }}
+                      helperText="Leave out refundable credits, which can also cover other taxes"
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <NumberField
+                      {...AMOUNT_PROPS}
+                      label="Already paid this year"
+                      value={withholding}
+                      onValueChange={setWithholding}
+                      min={0}
+                      helperText={`${place} income tax withheld plus any earlier estimated payments`}
                     />
                   </Grid>
                 </Grid>
@@ -365,7 +520,7 @@ export const EstimatedTaxes = ({
                 icon={<PriorYearIcon />}
               >
                 <FormControlLabel
-                  sx={{ mb: 2 }}
+                  sx={{ mb: includePriorYearCalculation ? 2 : 0 }}
                   control={
                     <Checkbox
                       checked={includePriorYearCalculation}
@@ -376,41 +531,54 @@ export const EstimatedTaxes = ({
                   }
                   label="Compare with last year's tax"
                 />
-                <Grid container spacing={2}>
-                  <Grid size={{ xs: 12, sm: 6 }}>
-                    <NumberField
-                      label="Last year's AGI"
-                      value={priorYearAgi}
-                      onValueChange={setPriorYearAgi}
-                      min={0}
-                      disabled={!includePriorYearCalculation}
-                      fullWidth
-                      inputProps={{ step: 1000 }}
-                    />
+                {includePriorYearCalculation && (
+                  <Grid container spacing={2}>
+                    {rules.highIncome && (
+                      <Grid size={{ xs: 12, sm: 6 }}>
+                        <NumberField
+                          {...AMOUNT_PROPS}
+                          label="Last year's AGI"
+                          value={priorYearAgi}
+                          onValueChange={setPriorYearAgi}
+                          min={0}
+                          allowEmpty
+                          helperText="Adjusted gross income"
+                        />
+                      </Grid>
+                    )}
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <NumberField
+                        {...AMOUNT_PROPS}
+                        label="Last year's total tax"
+                        value={priorYearTax}
+                        onValueChange={setPriorYearTax}
+                        min={0}
+                        allowEmpty
+                        helperText={`From your ${TAX_YEAR - 1} ${isFederal ? "federal" : place} return, not the balance you paid`}
+                      />
+                    </Grid>
                   </Grid>
-                  <Grid size={{ xs: 12, sm: 6 }}>
-                    <NumberField
-                      label="Last year's total tax"
-                      value={priorYearTax}
-                      onValueChange={setPriorYearTax}
-                      min={0}
-                      disabled={!includePriorYearCalculation}
-                      fullWidth
-                      inputProps={{ step: 1000 }}
-                    />
-                  </Grid>
-                </Grid>
+                )}
               </InputSection>
             </Grid>
           </Grid>
+          <PaymentBar
+            results={results}
+            onShowDetails={() =>
+              summaryRef.current?.scrollIntoView({ behavior: "smooth" })
+            }
+          />
         </Grid>
-        <Grid size={{ xs: 12, md: 5 }}>
+        <Grid
+          size={{ xs: 12, md: 5 }}
+          ref={summaryRef}
+          sx={{ scrollMarginTop: 80 }}
+        >
           <PaymentSummary
             results={results}
             jurisdiction={jurisdiction}
+            timePeriod={timePeriod}
             includePriorYearCalculation={includePriorYearCalculation}
-            withholding={withholding}
-            setWithholding={setWithholding}
           />
         </Grid>
       </Grid>
