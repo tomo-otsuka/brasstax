@@ -1,4 +1,9 @@
-import { analyzeBonus, supplementalWithholding } from "./bonusWithholding";
+import {
+  analyzeBonus,
+  bonusTaxByBracket,
+  supplementalWithholding,
+} from "./bonusWithholding";
+import { FILING_STATUS_VALUES } from "../constants";
 
 describe("supplementalWithholding", () => {
   test("withholds 22% up to $1M", () => {
@@ -60,5 +65,40 @@ describe("analyzeBonus", () => {
       marginalRate: 0,
       difference: 0,
     });
+  });
+});
+
+describe("bonusTaxByBracket", () => {
+  test("splits a bonus that starts below the standard deduction", () => {
+    expect(
+      bonusTaxByBracket({
+        annualSalary: 10000,
+        bonusAmount: 10000,
+        filingStatus: "single",
+      }),
+    ).toEqual([
+      { rate: 0, amount: 6100, tax: 0 },
+      { rate: 0.1, amount: 3900, tax: 390 },
+    ]);
+  });
+
+  test.each(FILING_STATUS_VALUES)("adds up to the bonus tax for %s", (s) => {
+    [0, 20000, 60000, 250000, 900000].forEach((annualSalary) => {
+      const input = { annualSalary, bonusAmount: 700000, filingStatus: s };
+      const parts = bonusTaxByBracket(input);
+      const sum = (key) => parts.reduce((total, p) => total + p[key], 0);
+      expect(sum("amount")).toBeCloseTo(700000);
+      expect(sum("tax")).toBeCloseTo(analyzeBonus(input).actualTaxOnBonus);
+    });
+  });
+
+  test("returns nothing for a zero bonus", () => {
+    expect(
+      bonusTaxByBracket({
+        annualSalary: 50000,
+        bonusAmount: 0,
+        filingStatus: "single",
+      }),
+    ).toEqual([]);
   });
 });

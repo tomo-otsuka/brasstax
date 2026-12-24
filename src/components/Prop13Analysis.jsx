@@ -453,7 +453,7 @@ export const Prop13Analysis = ({
 
           {/* Share Button */}
           <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>
-            <ShareButton onCopy={showSnackbar} />
+            <ShareButton onCopy={showSnackbar} iconOnlyOnPhones={false} />
           </Box>
         </Box>
       )}
