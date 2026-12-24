@@ -70,6 +70,7 @@ function stateTaxContext({
   longTermCapitalGains,
   deductionType,
   itemizedDeduction,
+  spouses,
 }) {
   const incomes = {
     ordinaryIncome,
@@ -90,6 +91,7 @@ function stateTaxContext({
     ...incomes,
     filingStatus,
     people: countFilers(filingStatus),
+    spouses,
     income: ordinaryIncome + shortTermCapitalGains + longTermCapitalGains,
     federalTax: needsFederalTax
       ? federalTaxes["Federal Income Tax"] +
@@ -103,6 +105,10 @@ function stateTaxContext({
 /**
  * A state's income tax after its credits, recapture and surtaxes. Leaves out
  * any separate LTCG tax (e.g. WA).
+ *
+ * `spouses` is each spouse's own `{ ordinaryIncome, shortTermCapitalGains,
+ * longTermCapitalGains }` on a joint return, for states that tax spouses
+ * separately or give two-earner credits. Without it, one earner is assumed.
  */
 export function calculateStateIncomeTax({
   jurisdiction,
@@ -112,6 +118,7 @@ export function calculateStateIncomeTax({
   longTermCapitalGains = 0,
   deductionType = DeductionTypeEnum.STANDARD.name,
   itemizedDeduction = 0,
+  spouses = null,
 }) {
   const incomes = {
     jurisdiction,
@@ -121,16 +128,40 @@ export function calculateStateIncomeTax({
     longTermCapitalGains,
     deductionType,
     itemizedDeduction,
+    spouses,
   };
   const [taxableOrdinary, taxableShortTerm, taxableLongTerm] =
     adjustIncomes(incomes);
   const taxableIncome = taxableOrdinary + taxableShortTerm + taxableLongTerm;
-  const taxOn = (income) =>
-    calculateIncomeTax({ jurisdiction, filingStatus, ordinaryIncome: income });
+  const taxOn = (income, status = filingStatus) =>
+    calculateIncomeTax({
+      jurisdiction,
+      filingStatus: status,
+      ordinaryIncome: income,
+    });
+  const { adjustTax, separateOnSameReturn } =
+    STATE_TAX_RULES[jurisdiction] || {};
+
+  // What the couple would pay by splitting a joint return into two columns.
+  // Itemized deductions are left joint, as we don't know whose they are.
+  const separateTax =
+    separateOnSameReturn &&
+    spouses &&
+    deductionType === DeductionTypeEnum.STANDARD.name
+      ? spouses.reduce(
+          (sum, spouse) =>
+            sum +
+            calculateStateIncomeTax({
+              jurisdiction,
+              filingStatus: FilingStatusEnum.MARRIED_FILING_SEPARATELY.name,
+              ...spouse,
+            }),
+          0,
+        )
+      : Infinity;
 
   const tax = taxOn(taxableIncome);
-  const { adjustTax } = STATE_TAX_RULES[jurisdiction] || {};
-  if (!adjustTax) return tax;
+  if (!adjustTax) return Math.min(tax, separateTax);
 
   const [ordinary, shortTerm, longTerm] = netCapitalLosses(incomes);
   const context = stateTaxContext({
@@ -139,7 +170,7 @@ export function calculateStateIncomeTax({
     shortTermCapitalGains: shortTerm,
     longTermCapitalGains: longTerm,
   });
-  return Math.max(
+  const adjusted = Math.max(
     0,
     adjustTax(tax, {
       ...context,
@@ -153,11 +184,13 @@ export function calculateStateIncomeTax({
         itemizedDeduction,
         income: context.income,
         ordinaryIncome: context.ordinaryIncome,
+        spouses,
       }),
       brackets: STATE_TAX_DATA[jurisdiction].income_tax_brackets[filingStatus],
       taxOn,
     }),
   );
+  return Math.min(adjusted, separateTax);
 }
 
 /**
@@ -183,6 +216,11 @@ export function calculateStatePayrollTax(jurisdiction, earners) {
  * `stateJurisdiction` adds that state's income and payroll taxes to the federal
  * ones; a state as the primary `jurisdiction` gives its income tax alone.
  * `city` (see `calculateCityTax`) adds a city tax in `stateJurisdiction`.
+ *
+ * `ordinaryIncome` is a total, or an object with each earner's amount. On a
+ * joint return with two earners, `spouseGains` can list whose gains are whose,
+ * as `[{ shortTermCapitalGains, longTermCapitalGains }, ...]`; otherwise the
+ * gains are split evenly.
  */
 export function calculateTax({
   jurisdiction,
@@ -195,6 +233,7 @@ export function calculateTax({
   taxCredits = 0,
   stateJurisdiction = null,
   city = null,
+  spouseGains = null,
 }) {
   // Handle ordinaryIncome as either a single number or an object of earners
   const earners = (
@@ -205,6 +244,16 @@ export function calculateTax({
   const totalOrdinaryIncome = earners.reduce((a, b) => a + b, 0);
   const stcg = Number(shortTermCapitalGains) || 0;
   const ltcg = Number(longTermCapitalGains) || 0;
+  const spouses =
+    countFilers(filingStatus) === 2 && earners.length === 2
+      ? earners.map((earned, i) => ({
+          ordinaryIncome: earned,
+          shortTermCapitalGains:
+            spouseGains?.[i].shortTermCapitalGains ?? stcg / 2,
+          longTermCapitalGains:
+            spouseGains?.[i].longTermCapitalGains ?? ltcg / 2,
+        }))
+      : null;
 
   const [adjOrdinaryIncome, adjShortTermCapitalGains, adjLongTermCapitalGains] =
     adjustIncomes({
@@ -236,6 +285,7 @@ export function calculateTax({
     longTermCapitalGains: ltcg,
     deductionType,
     itemizedDeduction,
+    spouses,
   };
 
   taxBreakdown[incomeTaxLabel(jurisdiction)] = isFederal
@@ -379,6 +429,7 @@ export function adjustIncomes({
   longTermCapitalGains = 0,
   deductionType = DeductionTypeEnum.STANDARD.name,
   itemizedDeduction = 0,
+  spouses = null,
 }) {
   const [ordinary, shortTerm, longTerm] = netCapitalLosses({
     filingStatus,
@@ -395,6 +446,7 @@ export function adjustIncomes({
     longTermCapitalGains: longTerm,
     deductionType,
     itemizedDeduction,
+    spouses,
   });
   const deduction = calculateDeduction({
     jurisdiction,
@@ -403,6 +455,7 @@ export function adjustIncomes({
     itemizedDeduction,
     income: context.income,
     ordinaryIncome: context.ordinaryIncome,
+    spouses,
   });
   const subtractions =
     (rules.deductionIsCredit ? 0 : deduction) +
@@ -431,6 +484,7 @@ export function calculateDeduction({
   itemizedDeduction = 0,
   income = 0,
   ordinaryIncome = income,
+  spouses = null,
 }) {
   const { standardDeduction, maxDeduction } =
     STATE_TAX_RULES[jurisdiction] || {};
@@ -439,6 +493,7 @@ export function calculateDeduction({
     people: countFilers(filingStatus),
     income,
     ordinaryIncome,
+    spouses,
   };
 
   let deduction = 0;
@@ -521,8 +576,11 @@ export function calculateLongTermCapitalGainsTax({
   longTermCapitalGains = 0,
 }) {
   if (jurisdiction !== JurisdictionEnum.FEDERAL.name) {
+    const stateData = STATE_TAX_DATA[jurisdiction];
     const stateLtcgBrackets =
-      STATE_TAX_DATA[jurisdiction]?.long_term_capital_gains_brackets;
+      filingStatus === FilingStatusEnum.MARRIED_FILING_SEPARATELY.name
+        ? stateData?.separate_long_term_capital_gains_brackets
+        : stateData?.long_term_capital_gains_brackets;
     if (!stateLtcgBrackets || longTermCapitalGains <= 0) {
       return 0;
     }
