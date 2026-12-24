@@ -111,4 +111,33 @@ describe("TradVsRoth Component", () => {
     expect(screen.getByText("31.3%")).toBeInTheDocument();
     expect(screen.getByText("12.0%")).toBeInTheDocument();
   });
+
+  test("warns about IRA limits, but not for a plan at work", () => {
+    const { unmount } = render(
+      <TradVsRoth
+        searchParams={
+          new URLSearchParams("currentIncome=200000&investmentAmount=9000")
+        }
+        setSearchParams={jest.fn()}
+      />,
+    );
+    expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual([
+      expect.stringMatching(/\$9,000 is over the 2026 limit of \$7,500/),
+      expect.stringMatching(/too high to put money directly in a Roth IRA/),
+      expect.stringMatching(/you can't deduct a Traditional IRA/),
+    ]);
+    unmount();
+
+    render(
+      <TradVsRoth
+        searchParams={
+          new URLSearchParams(
+            "currentIncome=200000&investmentAmount=9000&accountType=401k",
+          )
+        }
+        setSearchParams={jest.fn()}
+      />,
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

@@ -12,6 +12,7 @@ import {
   FormControlLabel,
   Switch,
   Divider,
+  Alert,
   Button,
   Paper,
   useMediaQuery,
@@ -26,10 +27,13 @@ import {
   STATE_JURISDICTIONS,
   STATE_VALUES,
   TAX_YEAR,
-  IRA_CONTRIBUTION_LIMIT,
-  WORKPLACE_CONTRIBUTION_LIMIT,
 } from "../constants";
 import {
+  AccountTypeEnum,
+  CONTRIBUTION_LIMITS,
+} from "../data/retirementAccountData";
+import {
+  checkEligibility,
   compareTradVsRoth,
   rothValueAtYear,
   traditionalValueAtYear,
@@ -52,6 +56,49 @@ import { formatCompactCurrency, formatCurrency } from "../utils/formatters";
 
 const NO_STATE = "none";
 const SAME_STATE = "same";
+
+const ACCOUNT_TYPES = Object.values(AccountTypeEnum);
+
+/** Contribution and income limits that could rule out this comparison. */
+const EligibilityAlerts = ({ eligibility, accountType, amount }) => {
+  const { limit, roth, deduction, spouseDeduction } = eligibility;
+  const { base, most } = CONTRIBUTION_LIMITS[accountType];
+  const messages = [];
+  if (limit === "over") {
+    messages.push(
+      `${formatCurrency(amount)} is over the ${TAX_YEAR} limit of ${formatCurrency(base)}, or up to ${formatCurrency(most)} with age-based extras.`,
+    );
+  } else if (limit === "age") {
+    messages.push(
+      `${formatCurrency(amount)} is over the ${TAX_YEAR} limit of ${formatCurrency(base)}. You need to be 50 or older to put in more.`,
+    );
+  }
+  if (roth !== "full") {
+    messages.push(
+      roth === "none"
+        ? "Your income is too high to put money directly in a Roth IRA."
+        : "At your income, you can put only part of the limit in a Roth IRA.",
+    );
+  }
+  if (deduction !== "full") {
+    const canDeduct = (status) =>
+      status === "none"
+        ? "can't deduct a Traditional IRA contribution"
+        : "can deduct only part of a Traditional IRA contribution";
+    messages.push(
+      `At your income, you ${canDeduct(deduction)} if you have a retirement plan at work.` +
+        (spouseDeduction === "full"
+          ? ""
+          : ` You ${canDeduct(spouseDeduction)} if only your spouse has one.`) +
+        " The result assumes a full deduction.",
+    );
+  }
+  return messages.map((message) => (
+    <Alert key={message} severity="warning" sx={{ mt: 1 }}>
+      {message}
+    </Alert>
+  ));
+};
 
 const StateSelect = ({ label, value, onChange, firstOptions, helperText }) => (
   <TextField
@@ -125,6 +172,15 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
     booleanParam(true),
   );
 
+  const [accountType, setAccountType] = useUrlState(
+    url,
+    "accountType",
+    enumParam(
+      ACCOUNT_TYPES.map(({ name }) => name),
+      AccountTypeEnum.IRA.name,
+    ),
+  );
+
   const [taxInputMode, setTaxInputMode] = useUrlState(
     url,
     "taxInputMode",
@@ -181,6 +237,15 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
     yearsToGrow,
     customGainsRate,
   ]);
+
+  const eligibility = checkEligibility({
+    accountType,
+    filingStatus,
+    income: taxInputMode === "income" ? currentIncome : null,
+    rothContribution: investmentAmount,
+    traditionalContribution: results.traditionalContribution,
+  });
+  const contributionLimits = CONTRIBUTION_LIMITS[accountType];
 
   const isTied = results.higherValueStrategy === "Equal";
   const resultTitle = isTied
@@ -372,8 +437,9 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
             <br />
             &bull; <strong>In retirement:</strong> The tax on withdrawals spread
             evenly over {WITHDRAWAL_YEARS} years, on top of your other
-            retirement income. It leaves out the extra deductions you get from
-            age 65, so your real rate may be a little lower.
+            retirement income. It assumes you are 65 or older, as is your spouse
+            if you file jointly, and so get a larger federal standard deduction.
+            It leaves out the $6,000 senior deduction, which ends after 2028.
             <br />
             &bull; <strong>State tax:</strong> Illinois, Iowa, Mississippi and
             Pennsylvania don't tax retirement income. Other states' partial
@@ -386,7 +452,9 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
             <br />
             Income limits can reduce or rule out Roth IRA contributions, and the
             Traditional IRA deduction if you or your spouse has a plan at work.
-            This tool doesn't check them. 401(k)s don't have these limits.
+            The page warns you when they might apply, treating your current
+            income as your adjusted gross income. 401(k)s don't have these
+            income limits.
           </Typography>
           <Typography sx={{ mt: 1 }}>
             <strong>What counts as retirement income?</strong>
@@ -541,6 +609,22 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                 </Typography>
               </Grid>
 
+              <Grid size={{ xs: 12 }}>
+                <TextField
+                  select
+                  label="Account type"
+                  value={accountType}
+                  onChange={(e) => setAccountType(e.target.value)}
+                  fullWidth
+                >
+                  {ACCOUNT_TYPES.map(({ name, readable }) => (
+                    <MenuItem key={name} value={name}>
+                      {readable}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+
               <Grid size={{ xs: 12, sm: 12 }}>
                 <NumberField
                   label="Roth contribution"
@@ -580,9 +664,8 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                     color="textSecondary"
                     gutterBottom
                   >
-                    {TAX_YEAR} limits: {formatCurrency(IRA_CONTRIBUTION_LIMIT)}{" "}
-                    for IRAs and {formatCurrency(WORKPLACE_CONTRIBUTION_LIMIT)}{" "}
-                    for 401(k)s, or more from age 50.
+                    {TAX_YEAR} limit: {formatCurrency(contributionLimits.base)},
+                    or {formatCurrency(contributionLimits.from50)} from age 50.
                   </Typography>
                   <Typography
                     variant="caption"
@@ -592,7 +675,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                   >
                     {atContributionLimit
                       ? `A Traditional contribution of ${formatCurrency(results.traditionalContribution)} cuts this year's tax by ${formatCurrency(results.taxSavings)}. The tool assumes you invest that in a taxable brokerage account.`
-                      : `The tax savings let you put ${formatCurrency(results.traditionalContribution)} in a Traditional account for the same take-home pay. Check that this is under your limit.`}
+                      : `The tax savings let you put ${formatCurrency(results.traditionalContribution)} in a Traditional account for the same take-home pay.`}
                   </Typography>
                   {atContributionLimit && (
                     <NumberField
@@ -622,6 +705,14 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                       </Button>
                     )}
                 </Box>
+                <EligibilityAlerts
+                  eligibility={eligibility}
+                  accountType={accountType}
+                  amount={Math.max(
+                    investmentAmount,
+                    results.traditionalContribution,
+                  )}
+                />
               </Grid>
 
               <Grid size={{ xs: 12, sm: 6 }}>

@@ -1,4 +1,5 @@
 import {
+  checkEligibility,
   compareTradVsRoth,
   contributionTaxRate,
   gainsTaxRate,
@@ -55,8 +56,19 @@ describe("withdrawalTaxRate", () => {
 
   test("stacks withdrawals on other income, across brackets", () => {
     expect(rate(60000, 1500)).toBeCloseTo(0.12);
-    // $66,000 leaves $500 at 12% before the 22% bracket at $66,500.
-    expect(rate(66000, 2000)).toBeCloseTo((500 * 0.12 + 1500 * 0.22) / 2000);
+    // The 22% bracket starts at $50,400 + $16,100 + $2,050 (from age 65).
+    expect(rate(68050, 2000)).toBeCloseTo((500 * 0.12 + 1500 * 0.22) / 2000);
+  });
+
+  test("uses the larger standard deduction from age 65", () => {
+    expect(rate(17150, 1000)).toBe(0);
+    expect(
+      withdrawalTaxRate({
+        income: 34500,
+        withdrawal: 1000,
+        filingStatus: "married-filing-jointly",
+      }),
+    ).toBe(0);
   });
 
   test("adds state tax, except where retirement income is exempt", () => {
@@ -218,6 +230,59 @@ describe("compareTradVsRoth", () => {
     const r = compareTradVsRoth({ ...base, annualReturn: -10 });
     const brokerageGross = 2400 * 0.9 ** 20;
     expect(r.brokerageNet).toBeCloseTo(brokerageGross);
+  });
+});
+
+describe("checkEligibility", () => {
+  const check = (overrides) =>
+    checkEligibility({
+      accountType: "ira",
+      filingStatus: "single",
+      income: 60000,
+      rothContribution: 7500,
+      traditionalContribution: 7500,
+      ...overrides,
+    });
+  const allClear = {
+    limit: null,
+    roth: "full",
+    deduction: "full",
+    spouseDeduction: "full",
+  };
+
+  test("is clear at the limit with a modest income", () => {
+    expect(check()).toEqual(allClear);
+    expect(check({ traditionalContribution: 7500.0000001 })).toEqual(allClear);
+  });
+
+  test("compares the larger contribution with the limit", () => {
+    expect(check({ traditionalContribution: 8600 }).limit).toBe("age");
+    expect(check({ rothContribution: 8601 }).limit).toBe("over");
+    const workplace = { accountType: "401k", rothContribution: 24500 };
+    expect(check(workplace).limit).toBeNull();
+    expect(check({ ...workplace, rothContribution: 35750 }).limit).toBe("age");
+    expect(check({ ...workplace, rothContribution: 35751 }).limit).toBe("over");
+  });
+
+  test("phases out IRA tax breaks by income and filing status", () => {
+    expect(check({ income: 81000 }).deduction).toBe("full");
+    expect(check({ income: 90999 }).deduction).toBe("reduced");
+    expect(check({ income: 91000 }).deduction).toBe("none");
+    expect(check({ income: 160000 }).roth).toBe("reduced");
+    expect(check({ income: 168000 }).roth).toBe("none");
+    expect(
+      check({ income: 245000, filingStatus: "married-filing-jointly" }),
+    ).toEqual({
+      limit: null,
+      roth: "reduced",
+      deduction: "none",
+      spouseDeduction: "reduced",
+    });
+  });
+
+  test("skips income limits for workplace plans and unknown income", () => {
+    expect(check({ accountType: "401k", income: 500000 })).toEqual(allClear);
+    expect(check({ income: null })).toEqual(allClear);
   });
 });
 

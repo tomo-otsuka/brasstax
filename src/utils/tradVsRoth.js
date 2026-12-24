@@ -3,7 +3,20 @@ import {
   calculateStateIncomeTax,
   calculateTax,
 } from "../taxFunctions";
-import { JurisdictionEnum } from "../constants";
+import {
+  DeductionTypeEnum,
+  FilingStatusEnum,
+  JurisdictionEnum,
+} from "../constants";
+import { FEDERAL_STANDARD_DEDUCTIONS } from "../data/federalTaxData";
+import {
+  AccountTypeEnum,
+  AGE_65_DEDUCTION,
+  CONTRIBUTION_LIMITS,
+  ROTH_IRA_PHASEOUT,
+  TRADITIONAL_IRA_PHASEOUT,
+  TRADITIONAL_IRA_SPOUSE_PHASEOUT,
+} from "../data/retirementAccountData";
 import {
   STATES_EXEMPTING_RETIREMENT_INCOME,
   STATES_TAXING_CONTRIBUTIONS,
@@ -37,13 +50,20 @@ function workingTax({ income, filingStatus, state }) {
   );
 }
 
-/** Federal plus state tax on taxable retirement income and long-term gains. */
+/**
+ * Federal plus state tax on taxable retirement income and long-term gains, with
+ * the larger federal standard deduction from age 65.
+ */
 function retirementTax({ income, gains = 0, filingStatus, state }) {
   const federal = calculateTax({
     jurisdiction: JurisdictionEnum.FEDERAL.name,
     filingStatus,
     ordinaryIncome: income,
     longTermCapitalGains: gains,
+    deductionType: DeductionTypeEnum.ITEMIZED.name,
+    itemizedDeduction:
+      FEDERAL_STANDARD_DEDUCTIONS[filingStatus] +
+      AGE_65_DEDUCTION[filingStatus],
   });
   const stateTax = state
     ? calculateTax({
@@ -263,5 +283,50 @@ export function compareTradVsRoth({
     rothFutureNet,
     difference,
     higherValueStrategy,
+  };
+}
+
+const phaseStatus = (income, [start, end]) => {
+  if (income >= end) return "none";
+  return income > start ? "reduced" : "full";
+};
+
+/**
+ * Rules that may stop someone from making these contributions, treating
+ * `income` as the adjusted gross income the IRS limits use (null if unknown).
+ *
+ * `limit` is "over", "age" (allowed only from age 50) or null, for the larger of
+ * the two contributions. `roth`, `deduction` (with a plan at work) and
+ * `spouseDeduction` (only a spouse has one) are "full", "reduced" or "none".
+ */
+export function checkEligibility({
+  accountType,
+  filingStatus,
+  income,
+  rothContribution,
+  traditionalContribution,
+}) {
+  const { base, most } = CONTRIBUTION_LIMITS[accountType];
+  // Whole dollars, so that float noise can't push an amount over.
+  const largest = Math.round(
+    Math.max(rothContribution, traditionalContribution),
+  );
+  let limit = null;
+  if (largest > most) limit = "over";
+  else if (largest > base) limit = "age";
+
+  const hasIncomeLimits =
+    accountType === AccountTypeEnum.IRA.name && income !== null;
+  if (!hasIncomeLimits) {
+    return { limit, roth: "full", deduction: "full", spouseDeduction: "full" };
+  }
+  return {
+    limit,
+    roth: phaseStatus(income, ROTH_IRA_PHASEOUT[filingStatus]),
+    deduction: phaseStatus(income, TRADITIONAL_IRA_PHASEOUT[filingStatus]),
+    spouseDeduction:
+      filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name
+        ? phaseStatus(income, TRADITIONAL_IRA_SPOUSE_PHASEOUT)
+        : "full",
   };
 }
