@@ -1,4 +1,5 @@
 import {
+  byStatus,
   FilingStatusEnum,
   JurisdictionEnum,
   MEDICARE_RATE,
@@ -37,13 +38,6 @@ import {
  * Phase-outs that move in small steps ($500 to $10,000 of income) are spread
  * evenly, so results can differ from a return by part of one step.
  */
-
-const byStatus = (single, joint, separate, headOfHousehold) => ({
-  [FilingStatusEnum.SINGLE.name]: single,
-  [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: joint,
-  [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: separate,
-  [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: headOfHousehold,
-});
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -98,19 +92,33 @@ const federalPayrollTax = (
 const lowerWages = (spouses) =>
   spouses ? Math.min(...spouses.map((spouse) => spouse.ordinaryIncome)) : 0;
 
-const totalIncome = (spouse) =>
-  spouse.ordinaryIncome +
-  spouse.shortTermCapitalGains +
-  spouse.longTermCapitalGains;
+/**
+ * Each spouse's total income, adding up to the couple's `income`. Capital losses
+ * over the yearly limit don't count, so they are added back to whoever had them.
+ */
+const spouseIncomes = ({ spouses, income }) => {
+  const rows = spouses.map((spouse) => {
+    const gains = spouse.shortTermCapitalGains + spouse.longTermCapitalGains;
+    return {
+      total: spouse.ordinaryIncome + gains,
+      loss: Math.max(0, -gains),
+    };
+  });
+  const losses = rows.reduce((sum, { loss }) => sum + loss, 0);
+  if (losses === 0) return rows.map(({ total }) => total);
+  const unusedLoss = income - rows.reduce((sum, { total }) => sum + total, 0);
+  return rows.map(({ total, loss }) => total + (unusedLoss * loss) / losses);
+};
 
 /**
  * Tax on a combined return, where each spouse's income is taxed on its own but
  * they can divide the deductions between them. The brackets are graduated, so
  * the closer to an even split, the lower the tax.
  */
-const combinedReturnTax = (tax, { spouses, income, taxableIncome, taxOn }) => {
+const combinedReturnTax = (tax, context) => {
+  const { spouses, income, taxableIncome, taxOn } = context;
   if (!spouses) return tax;
-  const own = totalIncome(spouses[0]);
+  const [own] = spouseIncomes(context);
   const deductions = income - taxableIncome;
   const share = clamp(
     taxableIncome / 2,
@@ -528,9 +536,13 @@ const STATE_TAX_RULES_2026 = {
   // (2% on net capital gains when income is over $350,000). Couples with two
   // incomes subtract up to $1,200.
   [JurisdictionEnum.MARYLAND.name]: {
-    exemption: ({ income, people, spouses, filingStatus }) =>
-      people * stepValue(income, MARYLAND_EXEMPTIONS[filingStatus]) +
-      (spouses ? clamp(Math.min(...spouses.map(totalIncome)), 0, 1200) : 0),
+    exemption: (context) => {
+      const { income, people, spouses, filingStatus } = context;
+      return (
+        people * stepValue(income, MARYLAND_EXEMPTIONS[filingStatus]) +
+        (spouses ? clamp(Math.min(...spouseIncomes(context)), 0, 1200) : 0)
+      );
+    },
     adjustTax: (tax, { income, longTermCapitalGains }) =>
       tax + (income > 350000 ? 0.02 * longTermCapitalGains : 0),
   },
@@ -701,10 +713,11 @@ const STATE_TAX_RULES_2026 = {
   // $259, taxes the lower earner's share (at most half) on its own.
   [JurisdictionEnum.VIRGINIA.name]: {
     exemption: perPerson(930),
-    adjustTax: (tax, { spouses, taxableIncome, taxOn }) => {
+    adjustTax: (tax, context) => {
+      const { spouses, taxableIncome, taxOn } = context;
       if (!spouses || taxableIncome <= 3000) return tax;
       const share = clamp(
-        Math.min(...spouses.map(totalIncome)) - 930,
+        Math.min(...spouseIncomes(context)) - 930,
         0,
         taxableIncome / 2,
       );

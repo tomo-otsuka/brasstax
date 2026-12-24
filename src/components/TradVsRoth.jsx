@@ -48,11 +48,11 @@ import {
 import { usePageMeta } from "./common/usePageMeta";
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
+import { STICKY_TOP } from "../constants/layout";
 import { CHART_COLORS } from "../constants/colors";
-import { TaxYearPicker } from "./common/TaxYearPicker";
+import { PageHeader } from "./common/PageHeader";
 import { useTaxYear } from "./common/useTaxYear";
 import { AwaitingFiguresNote } from "./common/AwaitingFiguresNote";
-import { ShareButton } from "./common/ShareButton";
 import { formatCompactCurrency, formatCurrency } from "../utils/formatters";
 
 const NO_STATE = "none";
@@ -372,34 +372,14 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
   );
 
   return (
-    <Box component="main" sx={{ flexGrow: 1, padding: 2 }}>
-      <Box component="header">
-        <Grid container spacing={2} alignItems="center" sx={{ mb: 2 }}>
-          <Grid size="grow">
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                flexWrap: "wrap",
-                columnGap: 2,
-                rowGap: 1,
-                mb: 1,
-              }}
-            >
-              <Typography variant="h4" component="h1">
-                Traditional vs Roth
-              </Typography>
-              <TaxYearPicker taxYear={taxYear} onChange={setTaxYear} />
-            </Box>
-            <Typography variant="body2" color="text.secondary">
-              See which account leaves you with more to spend in retirement
-            </Typography>
-          </Grid>
-          <Grid>
-            <ShareButton onCopy={showSnackbar} variant="contained" />
-          </Grid>
-        </Grid>
-      </Box>
+    <Box sx={{ flexGrow: 1, padding: 2 }}>
+      <PageHeader
+        title="Traditional vs Roth"
+        subtitle="See which account leaves you with more to spend in retirement"
+        taxYear={taxYear}
+        onTaxYearChange={setTaxYear}
+        onCopy={showSnackbar}
+      />
 
       <Accordion sx={{ mb: 2 }}>
         <AccordionSummary expandIcon={<ExpandMoreIcon />}>
@@ -782,7 +762,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
         </Grid>
 
         <Grid size={{ xs: 12, md: 7 }}>
-          <Box sx={{ position: "sticky", top: "1rem" }}>
+          <Box sx={{ position: "sticky", top: STICKY_TOP }}>
             <ResultCard
               title={resultTitle}
               icon={<Timeline />}

@@ -714,14 +714,6 @@ export function calculateSocialSecurityTax(ordinaryIncome, taxYear = TAX_YEAR) {
   return applicableIncome * SOCIAL_SECURITY_RATE;
 }
 
-export function calculateMedicareTax(filingStatus, ordinaryIncome) {
-  const additionalTax = calculateAdditionalMedicareTax(
-    filingStatus,
-    ordinaryIncome,
-  );
-  return ordinaryIncome * MEDICARE_RATE + additionalTax;
-}
-
 export function calculateAdditionalMedicareTax(filingStatus, ordinaryIncome) {
   let additionalTaxThreshold = ADDITIONAL_MEDICARE_THRESHOLD_SINGLE;
   if (filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name) {

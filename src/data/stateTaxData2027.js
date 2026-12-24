@@ -1,4 +1,4 @@
-import { FilingStatusEnum, JurisdictionEnum } from "../constants";
+import { byStatus, JurisdictionEnum } from "../constants";
 import { FEDERAL_STANDARD_DEDUCTIONS } from "./federalTaxData.js";
 
 /**
@@ -8,13 +8,6 @@ import { FEDERAL_STANDARD_DEDUCTIONS } from "./federalTaxData.js";
  * `STATES_AWAITING_FIGURES`. Rules other than brackets and standard deductions
  * are in `stateTaxRules.js`.
  */
-
-const byStatus = (single, joint, separate, headOfHousehold) => ({
-  [FilingStatusEnum.SINGLE.name]: single,
-  [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: joint,
-  [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: separate,
-  [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: headOfHousehold,
-});
 
 const sameForAll = (value) => byStatus(value, value, value, value);
 

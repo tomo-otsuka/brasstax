@@ -67,6 +67,16 @@ describe("urlParams helpers", () => {
     expect(nextParams.get("d")).toBe("new");
     expect(options).toEqual({ replace: true });
   });
+
+  test("updateSearchParams keeps an update made before the page re-rendered", () => {
+    const initial = new URLSearchParams({ a: "1" });
+    const setSearchParams = jest.fn();
+    updateSearchParams(initial, setSearchParams, { b: "2" });
+    updateSearchParams(initial, setSearchParams, { c: "3" });
+    const [last] = setSearchParams.mock.calls[1];
+    expect(last.toString()).toBe("a=1&b=2&c=3");
+    expect(initial.toString()).toBe("a=1");
+  });
 });
 
 describe("formatters", () => {

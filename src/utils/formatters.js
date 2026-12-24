@@ -14,6 +14,13 @@ export function formatCurrency(
   }).format(safeValue);
 }
 
+const COMPACT_UNITS = [
+  ["T", 1e12],
+  ["B", 1e9],
+  ["M", 1e6],
+  ["K", 1e3],
+];
+
 /**
  * Format large dollar amounts concisely ($1.2T, $3.4B, $5.6M, $7.8K).
  */
@@ -21,11 +28,13 @@ export function formatCompactCurrency(value) {
   const safeValue = Number.isFinite(Number(value)) ? Number(value) : 0;
   const sign = safeValue < 0 ? "-" : "";
   const abs = Math.abs(safeValue);
-  if (abs >= 1e12) return `${sign}$${(abs / 1e12).toFixed(1)}T`;
-  if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(1)}B`;
-  if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(1)}M`;
-  if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(1)}K`;
-  return formatCurrency(safeValue);
+  // Round first, so that $999,999 is $1.0M and not $1000.0K.
+  const unit = COMPACT_UNITS.find(
+    ([, size]) => Math.round((abs / size) * 10000) >= 10000,
+  );
+  if (!unit) return formatCurrency(safeValue);
+  const [suffix, size] = unit;
+  return `${sign}$${(abs / size).toFixed(1)}${suffix}`;
 }
 
 /**

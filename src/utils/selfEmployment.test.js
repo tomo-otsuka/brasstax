@@ -33,11 +33,27 @@ describe("calculateQbiDeduction", () => {
     ).toBe(4000);
   });
 
-  test("shrinks to nothing over the phase-out range", () => {
+  test("shrinks to the minimum over the phase-out range", () => {
     const at = (taxableIncome) =>
       calculateQbiDeduction({ ...args, taxableIncome });
     expect(at(201750)).toBe(10000);
     expect(at(239250)).toBeCloseTo(5000);
-    expect(at(276750)).toBe(0);
+    expect(at(276750)).toBe(400);
+  });
+
+  test("is at least the yearly minimum from $1,000 of business income", () => {
+    const at = (businessIncome, taxYear, taxableIncome = 50000) =>
+      calculateQbiDeduction({
+        filingStatus: "single",
+        taxYear,
+        businessIncome,
+        taxableIncome,
+      });
+    expect(at(999, 2026)).toBeCloseTo(199.8);
+    expect(at(1000, 2026)).toBe(400);
+    expect(at(1029, 2027)).toBeCloseTo(205.8);
+    expect(at(1030, 2027)).toBe(415);
+    expect(at(1500, 2026, 100)).toBe(100);
+    expect(at(1500, 2026, 0)).toBe(0);
   });
 });

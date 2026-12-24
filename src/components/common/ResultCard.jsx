@@ -10,7 +10,7 @@ import {
 import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 
 const formatAmount = (value) =>
-  value.toLocaleString(undefined, {
+  value.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });

@@ -10,6 +10,7 @@ import {
   JurisdictionNameToEnum,
   TimePeriodEnum,
 } from "../../constants";
+import { STICKY_TOP } from "../../constants/layout";
 import { formatCurrency, formatLongDate } from "../../utils/formatters";
 import { taxLabel } from "../../utils/taxLabel";
 import { ResultCard } from "../common/ResultCard";
@@ -119,7 +120,7 @@ function describeNotRequired({ notRequired, minOwed, rules }, place) {
 /** One line about the payment, for the big number and the phone bar. */
 export function describePayment({ notRequired, taxesOwed, dueDate }) {
   if (notRequired) return "Nothing due during the year";
-  if (taxesOwed < 0) {
+  if (Math.round(taxesOwed) < 0) {
     return `Nothing due: you've paid ${formatCurrency(-taxesOwed)} more than required so far`;
   }
   return `Estimated payment due ${formatLongDate(dueDate)}`;
@@ -156,7 +157,7 @@ export function PaymentSummary({
   const hasTax = notRequired !== "noTax";
 
   return (
-    <Box sx={{ position: "sticky", top: "1rem" }}>
+    <Box sx={{ position: "sticky", top: STICKY_TOP }}>
       <ResultCard
         title="Your payment"
         icon={<CalculateIcon />}

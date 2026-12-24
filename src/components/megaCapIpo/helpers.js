@@ -5,19 +5,22 @@ import {
   getTodayIndex,
 } from "../../data/ipoConfigs";
 
-export const formatMoneyShort = (valInB) => {
-  if (valInB === 0) return "$0M";
-  if (valInB >= 1000) return `$${(valInB / 1000).toFixed(1)}T`;
-  if (valInB >= 1) return `$${valInB.toFixed(2)}B`;
-  return `$${(valInB * 1000).toFixed(0)}M`;
+// Thresholds are where the smaller unit would round up to 1000.
+const formatBillions = (valInB, { trillion, billion, million }) => {
+  if (valInB >= 999.995) return `$${(valInB / 1000).toFixed(1)}${trillion}`;
+  if (valInB >= 0.9995) return `$${valInB.toFixed(2)}${billion}`;
+  return `$${(valInB * 1000).toFixed(0)}${million}`;
 };
 
-export const formatMoneyLong = (valInB) => {
-  if (valInB === 0) return "$0 Million";
-  if (valInB >= 1000) return `$${(valInB / 1000).toFixed(1)} Trillion`;
-  if (valInB >= 1) return `$${valInB.toFixed(2)} Billion`;
-  return `$${(valInB * 1000).toFixed(0)} Million`;
-};
+export const formatMoneyShort = (valInB) =>
+  formatBillions(valInB, { trillion: "T", billion: "B", million: "M" });
+
+export const formatMoneyLong = (valInB) =>
+  formatBillions(valInB, {
+    trillion: " Trillion",
+    billion: " Billion",
+    million: " Million",
+  });
 
 export const formatDate = (dateStr) => {
   if (!dateStr) return "";
