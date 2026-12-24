@@ -75,7 +75,7 @@ describe("Tax Functions - Comprehensive Tests", () => {
       expect(result["Total Tax"]).toBeCloseTo(6645);
     });
 
-    test("should not result in negative tax", () => {
+    test("credits can't reduce payroll taxes", () => {
       const result = calculateTax({
         jurisdiction: JurisdictionEnum.FEDERAL.name,
         filingStatus: FilingStatusEnum.SINGLE.name,
@@ -86,7 +86,8 @@ describe("Tax Functions - Comprehensive Tests", () => {
         itemizedDeduction: 0,
         taxCredits: 5000,
       });
-      expect(result["Total Tax"]).toBe(0);
+      // No income tax below the standard deduction; 7.65% payroll tax stays.
+      expect(result["Total Tax"]).toBeCloseTo(765);
     });
 
     test("should correctly calculate tax with short-term capital gains", () => {

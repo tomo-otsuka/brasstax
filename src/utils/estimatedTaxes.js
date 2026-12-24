@@ -1,130 +1,349 @@
 import {
-  calculateTax,
+  calculateAdditionalMedicareTax,
   calculateDeduction,
+  calculateNetInvestmentIncomeTax,
+  calculateTax,
   getMaxCapitalLossDeduction,
+  netCapitalLosses,
+  totalAfterCredits,
 } from "../taxFunctions";
 import { FilingStatusEnum, JurisdictionEnum } from "../constants";
+import {
+  getEstimatedPaymentRules,
+  STATES_WITHOUT_SELF_EMPLOYMENT_TAX_DEDUCTION,
+} from "../data/estimatedPaymentRules";
+import {
+  calculateQbiDeduction,
+  calculateSelfEmploymentTax,
+  selfEmploymentEarnings,
+} from "./selfEmployment";
 
 // Annualization factors for the four estimated-tax periods (Form 2210 Sch. AI):
 // income through Mar 31, May 31, Aug 31 and Dec 31.
 export const ANNUALIZATION_MULTIPLIERS = [4, 2.4, 1.5, 1];
 
-// Cumulative share of the annual obligation due by the end of each period.
-export const FEDERAL_CUMULATIVE_DUE = [0.25, 0.5, 0.75, 1];
-export const CALIFORNIA_CUMULATIVE_DUE = [0.3, 0.7, 0.7, 1];
-
-const CURRENT_YEAR_SAFE_HARBOR = 0.9;
+const LAST_PERIOD = ANNUALIZATION_MULTIPLIERS.length - 1;
 
 const isMfs = (filingStatus) =>
   filingStatus === FilingStatusEnum.MARRIED_FILING_SEPARATELY.name;
+const isJoint = (filingStatus) =>
+  filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name;
+
+const toIsoDate = (date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+
+/** The income period (0-3) whose federal payment is due next on `date`. */
+export function nextPaymentPeriod(date) {
+  const today = toIsoDate(date);
+  const { dueDates } = getEstimatedPaymentRules(JurisdictionEnum.FEDERAL.name);
+  const next = dueDates.findIndex((dueDate) => today <= dueDate);
+  return next === -1 ? LAST_PERIOD : next;
+}
 
 /**
- * Prior-year safe harbor: 100% of last year's tax, or 110% when prior-year AGI
- * exceeded $150k ($75k married filing separately).
+ * Prior-year safe harbor: usually 100% of last year's tax, or 110% when last
+ * year's AGI was high.
  */
 export function priorYearSafeHarbor({
+  jurisdiction = JurisdictionEnum.FEDERAL.name,
   priorYearAgi,
   priorYearTax,
   filingStatus,
 }) {
-  const threshold = isMfs(filingStatus) ? 75000 : 150000;
-  return priorYearTax * (priorYearAgi <= threshold ? 1 : 1.1);
+  const { priorYearShare, highIncome } = getEstimatedPaymentRules(jurisdiction);
+  if (!highIncome) return priorYearTax * priorYearShare;
+  const threshold = isMfs(filingStatus)
+    ? highIncome.agiSeparate
+    : highIncome.agi;
+  return (
+    priorYearTax *
+    (priorYearAgi > threshold ? highIncome.share : priorYearShare)
+  );
 }
 
-/** California AGI at or above which the prior-year safe harbor is unavailable. */
-export function californiaSafeHarborThreshold(filingStatus) {
-  return isMfs(filingStatus) ? 500000 : 1000000;
+/** Total income for a year, with net capital losses limited. */
+function totalIncome(filingStatus, year) {
+  const ordinary =
+    year.selfEmploymentIncome +
+    year.wages +
+    year.investmentIncome +
+    year.otherIncome;
+  return netCapitalLosses({
+    filingStatus,
+    ordinaryIncome: ordinary,
+    ...year,
+  }).reduce((sum, amount) => sum + amount, 0);
 }
 
 /**
- * Estimated tax due through `timePeriod` (0-3) using the annualized income
- * method, optionally capped by the prior-year safe harbor.
+ * Tax on a full year of income. Federal tax leaves out the Social Security and
+ * Medicare tax withheld from wages, which isn't part of estimated tax.
+ */
+function calculateYear({
+  jurisdiction,
+  filingStatus,
+  deductionType,
+  taxCredits,
+  sameEarner,
+  year,
+}) {
+  const { shortTermCapitalGains, longTermCapitalGains, itemizedDeductions } =
+    year;
+  const gains = { shortTermCapitalGains, longTermCapitalGains };
+  const isFederal = jurisdiction === JurisdictionEnum.FEDERAL.name;
+
+  // On a joint return, the wages may be the other spouse's, who has a separate
+  // Social Security limit.
+  const selfEmploymentTax = calculateSelfEmploymentTax(
+    year.selfEmploymentIncome,
+    isJoint(filingStatus) && !sameEarner ? 0 : year.wages,
+  );
+  const halfDeduction = STATES_WITHOUT_SELF_EMPLOYMENT_TAX_DEDUCTION.has(
+    jurisdiction,
+  )
+    ? 0
+    : selfEmploymentTax / 2;
+  const businessIncome = Math.max(0, year.selfEmploymentIncome - halfDeduction);
+  const ordinaryIncome =
+    businessIncome + year.wages + year.investmentIncome + year.otherIncome;
+
+  const netted = netCapitalLosses({ filingStatus, ordinaryIncome, ...gains });
+  const adjustedIncome = netted.reduce((sum, amount) => sum + amount, 0);
+  const deduction = calculateDeduction({
+    jurisdiction,
+    filingStatus,
+    deductionType,
+    itemizedDeduction: itemizedDeductions,
+    income: adjustedIncome,
+    ordinaryIncome: netted[0],
+  });
+  const qbiDeduction = isFederal
+    ? calculateQbiDeduction({
+        filingStatus,
+        businessIncome,
+        taxableIncome: Math.max(0, adjustedIncome - deduction),
+        longTermGains: netted[2],
+      })
+    : 0;
+
+  const taxes = calculateTax({
+    jurisdiction,
+    filingStatus,
+    ordinaryIncome: ordinaryIncome - qbiDeduction,
+    ...gains,
+    deductionType,
+    itemizedDeduction: itemizedDeductions,
+  });
+  delete taxes["Total Tax"];
+
+  if (isFederal) {
+    delete taxes["Medicare Tax"];
+    delete taxes["Social Security Tax"];
+    taxes["Self-Employment Tax"] = selfEmploymentTax;
+    taxes["Additional Medicare Tax"] = calculateAdditionalMedicareTax(
+      filingStatus,
+      year.wages + selfEmploymentEarnings(year.selfEmploymentIncome),
+    );
+    // A net capital loss, up to the yearly limit, also lowers investment income.
+    const netInvestmentIncome = Math.max(
+      0,
+      adjustedIncome - businessIncome - year.wages - year.otherIncome,
+    );
+    taxes.NIIT = calculateNetInvestmentIncomeTax(
+      filingStatus,
+      adjustedIncome - netInvestmentIncome,
+      netInvestmentIncome,
+    );
+  }
+
+  return {
+    adjustedIncome,
+    deduction,
+    halfDeduction,
+    qbiDeduction,
+    taxBreakdown: {
+      ...taxes,
+      "Total Tax": totalAfterCredits(taxes, taxCredits),
+    },
+  };
+}
+
+const scale = (amounts, factor) =>
+  Object.fromEntries(
+    Object.entries(amounts).map(([key, amount]) => [key, amount * factor]),
+  );
+
+/**
+ * The full year when the total is expected to be `expectedIncome`: no more
+ * capital gains, and the rest arrives in the same mix as so far.
+ */
+function expectedYear({
+  filingStatus,
+  ordinary,
+  gains,
+  itemizedDeductions,
+  factor,
+  total,
+}) {
+  const soFar = Object.values(ordinary).reduce((sum, value) => sum + value, 0);
+  const netGains = Math.max(
+    gains.shortTermCapitalGains + gains.longTermCapitalGains,
+    getMaxCapitalLossDeduction(filingStatus),
+  );
+  const target = Math.max(soFar, total - netGains);
+  return {
+    ...(soFar > 0
+      ? scale(ordinary, target / soFar)
+      : { ...ordinary, otherIncome: target }),
+    ...gains,
+    itemizedDeductions: itemizedDeductions * factor,
+  };
+}
+
+/**
+ * Estimated tax due through `timePeriod` (0-3). Income amounts are from
+ * January 1 to the end of the period. The amount required is the smallest of:
+ * - this year's tax with income so far projected to a full year (annualized)
+ * - this year's tax on `expectedIncome`, if given
+ * - last year's tax, if `includePriorYearCalculation` and it is filled in
+ *
+ * `expectedIncome`, `priorYearAgi` and `priorYearTax` are null when blank.
+ * `sameEarner` says joint wages belong to the self-employed spouse.
  */
 export function calculateEstimatedTaxes({
   jurisdiction,
   filingStatus,
   timePeriod,
-  ordinaryIncome,
-  shortTermCapitalGains,
-  longTermCapitalGains,
+  selfEmploymentIncome = 0,
+  wages = 0,
+  investmentIncome = 0,
+  otherIncome = 0,
+  shortTermCapitalGains = 0,
+  longTermCapitalGains = 0,
+  sameEarner = false,
+  expectedIncome = null,
   deductionType,
-  itemizedDeductions,
-  taxCreditsAnnual,
-  includePriorYearCalculation,
-  priorYearAgi,
-  priorYearTax,
-  withholding,
+  itemizedDeductions = 0,
+  taxCreditsAnnual = 0,
+  includePriorYearCalculation = false,
+  priorYearAgi = null,
+  priorYearTax = null,
+  withholding = 0,
 }) {
-  const multiplier = ANNUALIZATION_MULTIPLIERS[timePeriod];
-  const annualizedOrdinaryIncome = multiplier * ordinaryIncome;
-  const annualizedShortTermCapitalGains = multiplier * shortTermCapitalGains;
-  const annualizedLongTermCapitalGains = multiplier * longTermCapitalGains;
-  const annualizedItemizedDeductions = multiplier * itemizedDeductions;
-
-  const annualizedIncome =
-    annualizedOrdinaryIncome +
-    Math.max(
-      annualizedShortTermCapitalGains + annualizedLongTermCapitalGains,
-      getMaxCapitalLossDeduction(filingStatus),
-    );
-
-  const taxBreakdown = calculateTax({
-    jurisdiction,
-    filingStatus,
-    ordinaryIncome: annualizedOrdinaryIncome,
-    shortTermCapitalGains: annualizedShortTermCapitalGains,
-    longTermCapitalGains: annualizedLongTermCapitalGains,
-    deductionType,
-    itemizedDeduction: annualizedItemizedDeductions,
-    taxCredits: taxCreditsAnnual,
+  const rules = getEstimatedPaymentRules(jurisdiction);
+  const factor = ANNUALIZATION_MULTIPLIERS[timePeriod];
+  const ordinary = {
+    selfEmploymentIncome,
+    wages,
+    investmentIncome,
+    otherIncome,
+  };
+  const gains = { shortTermCapitalGains, longTermCapitalGains };
+  const calculate = (year) => ({
+    income: totalIncome(filingStatus, year),
+    ...calculateYear({
+      jurisdiction,
+      filingStatus,
+      deductionType,
+      taxCredits: taxCreditsAnnual,
+      sameEarner,
+      year,
+    }),
   });
 
-  const deduction = calculateDeduction({
-    jurisdiction,
-    filingStatus,
-    deductionType,
-    itemizedDeduction: annualizedItemizedDeductions,
-    income: annualizedIncome,
-    ordinaryIncome: annualizedOrdinaryIncome,
-  });
+  const annualized = calculate(
+    scale({ ...ordinary, ...gains, itemizedDeductions }, factor),
+  );
+  const usesExpectedIncome =
+    expectedIncome !== null && timePeriod !== LAST_PERIOD;
+  const expected = usesExpectedIncome
+    ? calculate(
+        expectedYear({
+          filingStatus,
+          ordinary,
+          gains,
+          itemizedDeductions,
+          factor,
+          total: expectedIncome,
+        }),
+      )
+    : null;
+  // Best guess at the year's actual income and tax.
+  const fullYear = expected ?? annualized;
+  const fullYearTax = fullYear.taxBreakdown["Total Tax"];
 
-  const obligationBasedOnAnnualizedIncome =
-    CURRENT_YEAR_SAFE_HARBOR * taxBreakdown["Total Tax"];
-  const obligationBasedOnPriorYear = priorYearSafeHarbor({
-    priorYearAgi,
-    priorYearTax,
-    filingStatus,
-  });
+  const annualizedRequirement =
+    rules.currentYearShare * annualized.taxBreakdown["Total Tax"];
+  const expectedRequirement = expected
+    ? rules.currentYearShare * expected.taxBreakdown["Total Tax"]
+    : null;
 
-  const isCalifornia = jurisdiction === JurisdictionEnum.CALIFORNIA.name;
-  const caSafeHarborThreshold = californiaSafeHarborThreshold(filingStatus);
-  const caPriorYearDisallowed =
-    isCalifornia && annualizedIncome >= caSafeHarborThreshold;
+  const priorYearLimit = rules.priorYearMaxIncome
+    ? rules.priorYearMaxIncome[isMfs(filingStatus) ? "separate" : "default"]
+    : Infinity;
+  const isPriorYearDisallowed = fullYear.adjustedIncome >= priorYearLimit;
+  const isPriorYearComplete =
+    priorYearTax !== null && (priorYearAgi !== null || !rules.highIncome);
+  const priorYearRequirement = isPriorYearComplete
+    ? priorYearSafeHarbor({
+        jurisdiction,
+        priorYearAgi,
+        priorYearTax,
+        filingStatus,
+      })
+    : null;
 
-  const obligations = [obligationBasedOnAnnualizedIncome];
-  if (includePriorYearCalculation && !caPriorYearDisallowed) {
-    obligations.push(obligationBasedOnPriorYear);
+  const options = [
+    { basis: "annualized", amount: annualizedRequirement },
+    { basis: "expected", amount: expectedRequirement },
+    {
+      basis: "priorYear",
+      amount:
+        includePriorYearCalculation && !isPriorYearDisallowed
+          ? priorYearRequirement
+          : null,
+    },
+  ].filter(({ amount }) => amount !== null);
+  const lowest = options.reduce((best, option) =>
+    option.amount < best.amount ? option : best,
+  );
+
+  const minOwed =
+    (isMfs(filingStatus) && rules.minOwedSeparate) || rules.minOwed;
+  const { requiredOverIncome } = rules;
+  let notRequired = rules.notRequired ?? null;
+  if (!notRequired && requiredOverIncome) {
+    const limit = isJoint(filingStatus)
+      ? requiredOverIncome.joint
+      : requiredOverIncome.single;
+    if (fullYear.income <= limit) notRequired = "lowIncome";
   }
-  const annualizedObligation = Math.min(...obligations);
+  if (!notRequired && minOwed && fullYearTax > 0 && fullYearTax < minOwed) {
+    notRequired = "smallBalance";
+  }
 
-  const cumulativeDue = isCalifornia
-    ? CALIFORNIA_CUMULATIVE_DUE
-    : FEDERAL_CUMULATIVE_DUE;
-  const obligationDuringTimePeriod =
-    annualizedObligation * cumulativeDue[timePeriod];
+  const requiredForYear = notRequired ? 0 : lowest.amount;
+  const requiredSoFar = requiredForYear * rules.cumulativeDue[timePeriod];
 
   return {
-    annualizedIncome,
-    taxBreakdown,
-    deduction,
-    obligationBasedOnAnnualizedIncome,
-    obligationBasedOnPriorYear,
-    caSafeHarborThreshold,
-    caPriorYearDisallowed,
-    annualizedObligation,
-    obligationDuringTimePeriod,
-    taxesOwed: obligationDuringTimePeriod - withholding,
-    annualizedEffectiveTaxRate:
-      annualizedIncome > 0 ? taxBreakdown["Total Tax"] / annualizedIncome : 0,
+    rules,
+    minOwed,
+    dueDate: rules.dueDates[timePeriod],
+    notRequired,
+    basis: lowest.basis,
+    fullYear,
+    usesExpectedIncome,
+    annualizedRequirement,
+    expectedRequirement,
+    priorYearRequirement,
+    priorYearLimit,
+    isPriorYearDisallowed,
+    isPriorYearComplete,
+    requiredForYear,
+    requiredSoFar,
+    taxesOwed: requiredSoFar - withholding,
+    averageTaxRate: fullYear.income > 0 ? fullYearTax / fullYear.income : 0,
   };
 }
