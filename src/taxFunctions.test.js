@@ -541,6 +541,58 @@ describe("Tax Functions - Comprehensive Tests", () => {
   });
 
   // --- calculateSocialSecurityTax Tests ---
+  // Expected amounts follow the 2026 Form 6251.
+  describe("Alternative Minimum Tax", () => {
+    const amt = (filingStatus, incomes) =>
+      calculateTax({ jurisdiction: "federal", filingStatus, ...incomes })[
+        "Alternative Minimum Tax"
+      ];
+
+    test("applies when gains use up the exemption", () => {
+      // Income of 750,000 leaves no exemption, so wages owe
+      // 244,500 * 26% + 5,500 * 28% = 65,110 instead of 51,304
+      const incomes = { ordinaryIncome: 250000, longTermCapitalGains: 500000 };
+      expect(amt("single", incomes)).toBeCloseTo(13806);
+      const result = calculateTax({
+        jurisdiction: "federal",
+        filingStatus: "single",
+        ...incomes,
+      });
+      const { "Total Tax": total, ...taxes } = result;
+      expect(total).toBeCloseTo(
+        Object.values(taxes).reduce((sum, tax) => sum + tax, 0),
+      );
+    });
+
+    test("shrinks the exemption by 50 cents per dollar over the start", () => {
+      // 100,000 over $500,000 leaves 40,100 of exemption:
+      // 209,900 * 26% = 54,574 instead of 51,304
+      expect(
+        amt("single", { ordinaryIncome: 250000, longTermCapitalGains: 350000 }),
+      ).toBeCloseTo(3270);
+    });
+
+    test("adds to a separate filer's income once their exemption is gone", () => {
+      // 700,000 + 29,900; wages owe 122,250 * 26% + 7,650 * 28% = 33,927
+      // instead of 13,170
+      expect(
+        amt("married-filing-separately", {
+          ordinaryIncome: 100000,
+          longTermCapitalGains: 600000,
+        }),
+      ).toBeCloseTo(20757);
+    });
+
+    test.each(Object.values(FilingStatusEnum).map(({ name }) => name))(
+      "never applies to wages alone (%s)",
+      (filingStatus) => {
+        for (let wages = 0; wages <= 2000000; wages += 10000) {
+          expect(amt(filingStatus, { ordinaryIncome: wages })).toBe(0);
+        }
+      },
+    );
+  });
+
   describe("calculateSocialSecurityTax", () => {
     test("should calculate social security tax below the cap", () => {
       const tax = calculateSocialSecurityTax(100000);

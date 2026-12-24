@@ -1,4 +1,6 @@
 import {
+  AMT_PARAMETERS,
+  AMT_PHASEOUT_RATE,
   FEDERAL_STANDARD_DEDUCTIONS,
   FEDERAL_INCOME_TAX_BRACKETS,
   FILING_STATUS_TO_LONG_TERM_BRACKETS,
@@ -94,6 +96,7 @@ function stateTaxContext({
     federalTax: needsFederalTax
       ? federalTaxes["Federal Income Tax"] +
         federalTaxes["LTCG Tax"] +
+        federalTaxes["Alternative Minimum Tax"] +
         federalTaxes["NIIT"]
       : 0,
   };
@@ -294,6 +297,18 @@ export function calculateTax({
 
   // Specific Federal payroll/investment taxes
   if (isFederal) {
+    taxBreakdown["Alternative Minimum Tax"] = calculateAlternativeMinimumTax({
+      filingStatus,
+      ordinaryIncome: totalOrdinaryIncome,
+      shortTermCapitalGains: stcg,
+      longTermCapitalGains: ltcg,
+      itemizedDeduction:
+        deductionType === DeductionTypeEnum.ITEMIZED.name
+          ? itemizedDeduction
+          : 0,
+      taxableOrdinaryIncome: adjOrdinaryIncome + adjShortTermCapitalGains,
+      regularTax: taxBreakdown["Federal Income Tax"] + taxBreakdown["LTCG Tax"],
+    });
     taxBreakdown["Additional Medicare Tax"] = calculateAdditionalMedicareTax(
       filingStatus,
       totalOrdinaryIncome,
@@ -591,6 +606,56 @@ export function calculateLongTermCapitalGainsTax({
     accountedIncome += gainsInBracket;
   }
   return longTermCapitalGainsTax;
+}
+
+/**
+ * Alternative minimum tax: what a second calculation, with an exemption in
+ * place of the standard deduction and rates of 26% and 28%, adds to
+ * `regularTax`. Long-term gains keep their lower rates, on top of
+ * `taxableOrdinaryIncome`. Itemized deductions count in full, although the part
+ * for state and local taxes would not.
+ */
+export function calculateAlternativeMinimumTax({
+  filingStatus,
+  ordinaryIncome,
+  shortTermCapitalGains = 0,
+  longTermCapitalGains = 0,
+  itemizedDeduction = 0,
+  taxableOrdinaryIncome,
+  regularTax,
+}) {
+  const [ordinary, shortTerm, longTerm] = netCapitalLosses({
+    filingStatus,
+    ordinaryIncome,
+    shortTermCapitalGains,
+    longTermCapitalGains,
+  });
+  const { exemption, minExemption, phaseoutStart, highRateStart } =
+    AMT_PARAMETERS[filingStatus];
+  const income = Math.max(
+    0,
+    ordinary + shortTerm + longTerm - itemizedDeduction,
+  );
+  const reduction = AMT_PHASEOUT_RATE * Math.max(0, income - phaseoutStart);
+  const base = Math.max(
+    0,
+    income - Math.max(minExemption, exemption - reduction),
+  );
+
+  const taxOn = (amount) =>
+    calculateTaxFromBrackets(amount, [
+      { bracketStart: highRateStart, rate: 0.28 },
+      { bracketStart: 0, rate: 0.26 },
+    ]);
+  const gains = Math.min(base, longTerm);
+  const gainsTax = calculateLongTermCapitalGainsTax({
+    jurisdiction: JurisdictionEnum.FEDERAL.name,
+    filingStatus,
+    ordinaryIncome: taxableOrdinaryIncome,
+    longTermCapitalGains: gains,
+  });
+  const minimumTax = Math.min(taxOn(base), taxOn(base - gains) + gainsTax);
+  return Math.max(0, minimumTax - regularTax);
 }
 
 export function calculateSocialSecurityTax(ordinaryIncome) {
