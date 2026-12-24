@@ -6,16 +6,10 @@ import {
   Card,
   CardContent,
   Divider,
-  TableContainer,
-  Table,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableBody,
   Paper,
 } from "@mui/material";
-import { formatSignedCurrency } from "../../utils/formatters";
-import { taxLabel } from "../../utils/taxLabel";
+import { formatCurrency } from "../../utils/formatters";
+import { TaxComparisonTable } from "./TaxComparisonTable";
 
 // Keyed by the sign of the joint-minus-separate difference in whole dollars.
 const OUTCOMES = {
@@ -36,7 +30,11 @@ const OUTCOMES = {
   },
 };
 
-export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
+export function FilingOptimizationTab({
+  taxMFSCombined,
+  taxMarried,
+  splitsIncome,
+}) {
   const totalDifference = taxMarried["Total Tax"] - taxMFSCombined["Total Tax"];
   const outcome =
     OUTCOMES[Math.sign(Math.round(totalDifference))] || OUTCOMES[0];
@@ -64,11 +62,7 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
               >
                 <Typography variant="body1">Filing separately</Typography>
                 <Typography variant="h6">
-                  $
-                  {(taxMFSCombined["Total Tax"] || 0).toLocaleString(
-                    undefined,
-                    { maximumFractionDigits: 0 },
-                  )}
+                  {formatCurrency(taxMFSCombined["Total Tax"])}
                 </Typography>
               </Box>
               <Box
@@ -81,10 +75,7 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
               >
                 <Typography variant="body1">Filing jointly</Typography>
                 <Typography variant="h6">
-                  $
-                  {taxMarried["Total Tax"].toLocaleString(undefined, {
-                    maximumFractionDigits: 0,
-                  })}
+                  {formatCurrency(taxMarried["Total Tax"])}
                 </Typography>
               </Box>
               <Divider sx={{ my: 2 }} />
@@ -100,12 +91,21 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
                   {outcome.title}
                 </Typography>
                 <Typography variant="body2">
-                  Difference: $
-                  {Math.abs(totalDifference).toLocaleString(undefined, {
-                    maximumFractionDigits: 0,
-                  })}
+                  Difference: {formatCurrency(Math.abs(totalDifference))}
                 </Typography>
               </Box>
+              {splitsIncome && (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ mt: 2 }}
+                >
+                  Yours is a community property state, so each separate return
+                  reports half of what you both earn. This assumes all your
+                  income is shared. Income from property one of you owned before
+                  marrying may not be.
+                </Typography>
+              )}
             </CardContent>
           </Card>
         </Grid>
@@ -144,6 +144,17 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
               </li>
               <li>
                 <Typography variant="body2">
+                  The standard deduction, if your spouse itemizes: you both have
+                  to choose the same one
+                </Typography>
+              </li>
+              <li>
+                <Typography variant="body2">
+                  The Earned Income Tax Credit, in most cases
+                </Typography>
+              </li>
+              <li>
+                <Typography variant="body2">
                   The student loan interest deduction
                 </Typography>
               </li>
@@ -169,104 +180,12 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
         </Grid>
       </Grid>
 
-      {/* Detailed Breakdown Table (Separate vs Joint) */}
-      <Box component="section">
-        <Typography variant="h6" sx={{ mb: 2, px: 1, fontWeight: 600 }}>
-          Breakdown by tax
-        </Typography>
-        <TableContainer
-          component={Paper}
-          elevation={0}
-          variant="outlined"
-          sx={{ borderRadius: 1, overflowX: "auto" }}
-        >
-          <Table aria-label="Tax filing separately vs jointly" size="medium">
-            <TableHead>
-              <TableRow sx={{ bgcolor: "action.hover" }}>
-                <TableCell sx={{ fontWeight: 700 }}>Tax</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700 }}>
-                  Separately (both returns)
-                </TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700 }}>
-                  Jointly
-                </TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700 }}>
-                  Difference
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {Object.keys(taxMarried).map((key) => {
-                const isTotal = key === "Total Tax";
-                const valMFJ = taxMarried[key] || 0;
-                const valMFS = taxMFSCombined[key] || 0;
-                const diff = valMFJ - valMFS;
-
-                return (
-                  <TableRow
-                    key={key}
-                    sx={{
-                      bgcolor: isTotal ? "action.selected" : "inherit",
-                      "& .MuiTableCell-root": { py: 1.5 },
-                    }}
-                  >
-                    <TableCell component="th" scope="row">
-                      <Typography
-                        variant={isTotal ? "subtitle1" : "body1"}
-                        sx={{ fontWeight: isTotal ? 700 : 500 }}
-                      >
-                        {taxLabel(key)}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right">
-                      <Typography variant="body1">
-                        $
-                        {valMFS.toLocaleString(undefined, {
-                          minimumFractionDigits: 0,
-                          maximumFractionDigits: 0,
-                        })}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right">
-                      <Typography variant="body1">
-                        $
-                        {valMFJ.toLocaleString(undefined, {
-                          minimumFractionDigits: 0,
-                          maximumFractionDigits: 0,
-                        })}
-                      </Typography>
-                    </TableCell>
-                    <TableCell
-                      align="right"
-                      sx={{
-                        color:
-                          diff < 0
-                            ? "success.main"
-                            : diff > 0
-                              ? "error.main"
-                              : "text.secondary",
-                        fontWeight: isTotal ? 700 : 600,
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 0.5,
-                        }}
-                      >
-                        {Math.round(diff) === 0
-                          ? "-"
-                          : formatSignedCurrency(diff)}
-                      </Box>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </Box>
+      <TaxComparisonTable
+        other={taxMFSCombined}
+        joint={taxMarried}
+        otherLabel="Separately"
+        ariaLabel="Tax filing separately vs jointly"
+      />
     </>
   );
 }

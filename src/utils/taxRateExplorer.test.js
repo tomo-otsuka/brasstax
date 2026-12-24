@@ -48,6 +48,20 @@ describe("groupTaxes", () => {
   });
 });
 
+test("groupTaxes counts the alternative minimum tax as federal income tax", () => {
+  const breakdown = calculateTax({
+    jurisdiction: "federal",
+    filingStatus: "single",
+    ordinaryIncome: 250000,
+    longTermCapitalGains: 500000,
+  });
+  const [federal] = groupTaxes(breakdown, "Texas");
+  expect(federal.taxes.map(([name]) => name)).toEqual([
+    "Federal Income Tax",
+    "Alternative Minimum Tax",
+  ]);
+});
+
 test("groupTaxes counts Washington's tax on gains as a gains tax", () => {
   const breakdown = calculateTax({
     jurisdiction: "federal",
