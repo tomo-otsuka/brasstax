@@ -38,9 +38,8 @@ import {
   ExpandMore as ExpandMoreIcon,
   Tune as InputsIcon,
 } from "@mui/icons-material";
-import { TaxYearPicker } from "./common/TaxYearPicker";
+import { PageHeader } from "./common/PageHeader";
 import { useTaxYear } from "./common/useTaxYear";
-import { ShareButton } from "./common/ShareButton";
 
 // Total comes second so it shows without scrolling on a phone.
 const COLUMNS = [
@@ -198,32 +197,13 @@ export function StateTaxComparison({
 
   return (
     <Box sx={{ flexGrow: 1, padding: 2 }}>
-      <Grid container spacing={2} alignItems="center" sx={{ mb: 2 }}>
-        <Grid size="grow">
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              flexWrap: "wrap",
-              columnGap: 2,
-              rowGap: 1,
-              mb: 1,
-            }}
-          >
-            <Typography variant="h4" component="h1">
-              State Tax Comparison
-            </Typography>
-            <TaxYearPicker taxYear={taxYear} onChange={setTaxYear} />
-          </Box>
-          <Typography variant="body2" color="text.secondary">
-            See what you'd pay in income, payroll, property and sales tax in
-            each state
-          </Typography>
-        </Grid>
-        <Grid>
-          <ShareButton onCopy={showSnackbar} variant="contained" />
-        </Grid>
-      </Grid>
+      <PageHeader
+        title="State Tax Comparison"
+        subtitle="See what you'd pay in income, payroll, property and sales tax in each state"
+        taxYear={taxYear}
+        onTaxYearChange={setTaxYear}
+        onCopy={showSnackbar}
+      />
       <Accordion sx={{ mb: 2 }}>
         <AccordionSummary
           expandIcon={<ExpandMoreIcon />}

@@ -29,12 +29,14 @@ import {
   formatAge,
   FULL_RETIREMENT_AGES,
 } from "../utils/socialSecurity";
+import { formatCurrency } from "../utils/formatters";
 import {
   getEnumParam,
   getNumericParam,
   updateSearchParams as applySearchParams,
 } from "../utils/urlParams";
 
+import { STICKY_TOP } from "../constants/layout";
 import { NumberField } from "./common/NumberField";
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
@@ -274,8 +276,7 @@ export function SocialSecurity({
         legend: { labels: { color: DARK_CHART_THEME.textColor } },
         tooltip: {
           callbacks: {
-            label: (ctx) =>
-              `${ctx.dataset.label}: $${Math.round(ctx.raw).toLocaleString()}`,
+            label: (ctx) => `${ctx.dataset.label}: ${formatCurrency(ctx.raw)}`,
           },
         },
       },
@@ -297,7 +298,7 @@ export function SocialSecurity({
           },
           ticks: {
             color: DARK_CHART_THEME.tickColor,
-            callback: (val) => "$" + val.toLocaleString(),
+            callback: (val) => formatCurrency(val),
           },
           grid: { color: DARK_CHART_THEME.gridColor },
         },
@@ -307,7 +308,7 @@ export function SocialSecurity({
   );
 
   return (
-    <Box component="main" sx={{ flexGrow: 1, padding: 2 }}>
+    <Box sx={{ flexGrow: 1, padding: 2 }}>
       <Box component="header">
         <Grid container spacing={2} alignItems="center" sx={{ mb: 2 }}>
           <Grid size="grow">
@@ -501,7 +502,7 @@ export function SocialSecurity({
             </Grid>
 
             <Grid size={{ xs: 12, md: 7 }}>
-              <Box sx={{ position: "sticky", top: "1rem" }}>
+              <Box sx={{ position: "sticky", top: STICKY_TOP }}>
                 <ResultCard
                   title={
                     results.bestStrategy
@@ -509,7 +510,8 @@ export function SocialSecurity({
                       : "Enter your monthly benefit"
                   }
                   icon={<Timeline />}
-                  value={Math.round(results.highestValue).toLocaleString()}
+                  valuePrefix=""
+                  value={formatCurrency(results.highestValue)}
                   subtitle={`Total benefits by age ${lifeExpectancy}, in today's dollars`}
                 >
                   {(results.breakEven62vsFra || results.breakEvenFravs70) && (
@@ -564,7 +566,7 @@ export function SocialSecurity({
                           variant="h6"
                           sx={{ fontSize: { xs: "1rem", sm: "1.25rem" } }}
                         >
-                          ${Math.round(results.benefit62).toLocaleString()}
+                          {formatCurrency(results.benefit62)}
                           <Box
                             component="span"
                             sx={{ display: "inline-block" }}
@@ -573,7 +575,7 @@ export function SocialSecurity({
                           </Box>
                         </Typography>
                         <Typography variant="caption">
-                          Total: ${Math.round(results.final62).toLocaleString()}
+                          Total: {formatCurrency(results.final62)}
                         </Typography>
                       </Box>
                     </Grid>
@@ -593,7 +595,7 @@ export function SocialSecurity({
                           variant="h6"
                           sx={{ fontSize: { xs: "1rem", sm: "1.25rem" } }}
                         >
-                          ${Math.round(results.benefitFra).toLocaleString()}
+                          {formatCurrency(results.benefitFra)}
                           <Box
                             component="span"
                             sx={{ display: "inline-block" }}
@@ -602,8 +604,7 @@ export function SocialSecurity({
                           </Box>
                         </Typography>
                         <Typography variant="caption">
-                          Total: $
-                          {Math.round(results.finalFra).toLocaleString()}
+                          Total: {formatCurrency(results.finalFra)}
                         </Typography>
                       </Box>
                     </Grid>
@@ -623,7 +624,7 @@ export function SocialSecurity({
                           variant="h6"
                           sx={{ fontSize: { xs: "1rem", sm: "1.25rem" } }}
                         >
-                          ${Math.round(results.benefit70).toLocaleString()}
+                          {formatCurrency(results.benefit70)}
                           <Box
                             component="span"
                             sx={{ display: "inline-block" }}
@@ -632,7 +633,7 @@ export function SocialSecurity({
                           </Box>
                         </Typography>
                         <Typography variant="caption">
-                          Total: ${Math.round(results.final70).toLocaleString()}
+                          Total: {formatCurrency(results.final70)}
                         </Typography>
                       </Box>
                     </Grid>

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Box,
   Typography,
@@ -240,24 +240,18 @@ export const MegaCapIpoVisualizer = ({
     searchParams?.get("ticker") ??
       new URLSearchParams(window.location.search).get("ticker"),
   );
-  const initialHydratedRef = useRef(null);
-  if (initialHydratedRef.current === null) {
-    initialHydratedRef.current = hydrateStateFromParams(
-      initialTicker,
-      searchParams,
-    );
-  }
+  const [initial] = useState(() =>
+    hydrateStateFromParams(initialTicker, searchParams),
+  );
 
   const [activeTicker, setActiveTicker] = useState(initialTicker);
-  const [price, setPrice] = useState(initialHydratedRef.current.price);
-  const [daysSinceIpo, setDaysSinceIpo] = useState(
-    initialHydratedRef.current.daysSinceIpo,
-  );
+  const [price, setPrice] = useState(initial.price);
+  const [daysSinceIpo, setDaysSinceIpo] = useState(initial.daysSinceIpo);
   const [floatToggleEnabled, setFloatToggleEnabled] = useState(
-    initialHydratedRef.current.floatToggleEnabled,
+    initial.floatToggleEnabled,
   );
   const [sp500ProfitabilityMet, setSp500ProfitabilityMet] = useState(
-    initialHydratedRef.current.sp500ProfitabilityMet,
+    initial.sp500ProfitabilityMet,
   );
 
   const config = IPO_CONFIGS[activeTicker];
@@ -266,25 +260,6 @@ export const MegaCapIpoVisualizer = ({
     () => generateTradingDates(config.ipoDate, config.endDate),
     [config.ipoDate, config.endDate],
   );
-
-  // Sync state when URL searchParams change externally (e.g. /spcx-ipo redirect,
-  // shared URL navigation, or browser back/forward).
-  const searchParamsStr = searchParams ? searchParams.toString() : "";
-  const lastInternalParamsRef = useRef(searchParamsStr);
-  useEffect(() => {
-    if (searchParamsStr === lastInternalParamsRef.current) return;
-    lastInternalParamsRef.current = searchParamsStr;
-    const nextTicker = resolveTickerId(
-      searchParams?.get("ticker") ??
-        new URLSearchParams(window.location.search).get("ticker"),
-    );
-    const hydrated = hydrateStateFromParams(nextTicker, searchParams);
-    setActiveTicker(nextTicker);
-    setPrice(hydrated.price);
-    setDaysSinceIpo(hydrated.daysSinceIpo);
-    setFloatToggleEnabled(hydrated.floatToggleEnabled);
-    setSp500ProfitabilityMet(hydrated.sp500ProfitabilityMet);
-  }, [searchParams, searchParamsStr]);
 
   usePageMeta({
     title: `${config.ticker} | Mega-Cap IPOs`,
@@ -305,9 +280,9 @@ export const MegaCapIpoVisualizer = ({
     setFloatToggleEnabled(nextConfig.floatToggle.defaultValue);
     setSp500ProfitabilityMet(false);
     if (setSearchParams) {
-      const nextParams = new URLSearchParams({ ticker: nextId });
-      lastInternalParamsRef.current = nextParams.toString();
-      setSearchParams(nextParams, { replace: true });
+      setSearchParams(new URLSearchParams({ ticker: nextId }), {
+        replace: true,
+      });
     }
   };
 
@@ -653,7 +628,7 @@ export const MegaCapIpoVisualizer = ({
             </Box>
 
             <Box mb={2}>
-              <Typography id="timeline-slider" gutterBottom>
+              <Typography id="timeline-slider" component="div" gutterBottom>
                 Date: <strong>{selectedDateStr}</strong>{" "}
                 <Chip
                   label={`${calendarDaysSelected} ${calendarDaysSelected === 1 ? "day" : "days"} since IPO`}

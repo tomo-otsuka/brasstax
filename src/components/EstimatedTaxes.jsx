@@ -10,6 +10,7 @@ import {
   FILING_STATUS_VALUES,
   DEDUCTION_TYPE_VALUES,
 } from "../constants";
+import { STICKY_TOP } from "../constants/layout";
 import { getEstimatedPaymentRules } from "../data/estimatedPaymentRules";
 import { calculateEstimatedTaxes, nextPayment } from "../utils/estimatedTaxes";
 import { formatLongDate } from "../utils/formatters";
@@ -43,10 +44,9 @@ import {
   History as PriorYearIcon,
 } from "@mui/icons-material";
 import { InputSection } from "./common/InputSection";
-import { TaxYearPicker } from "./common/TaxYearPicker";
+import { PageHeader } from "./common/PageHeader";
 import { useTaxYear } from "./common/useTaxYear";
 import { AwaitingFiguresNote } from "./common/AwaitingFiguresNote";
-import { ShareButton } from "./common/ShareButton";
 
 const AMOUNT_PROPS = { fullWidth: true, inputProps: { step: 1000 } };
 
@@ -229,31 +229,13 @@ export const EstimatedTaxes = ({
 
   return (
     <Box sx={{ flexGrow: 1, padding: 2 }}>
-      <Grid container spacing={2} alignItems="center" sx={{ mb: 2 }}>
-        <Grid size="grow">
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              flexWrap: "wrap",
-              columnGap: 2,
-              rowGap: 1,
-              mb: 1,
-            }}
-          >
-            <Typography variant="h4" component="h1">
-              Estimated Taxes
-            </Typography>
-            <TaxYearPicker taxYear={taxYear} onChange={setTaxYear} />
-          </Box>
-          <Typography variant="body2" color="text.secondary">
-            Estimate how much to pay the IRS or your state during the year
-          </Typography>
-        </Grid>
-        <Grid>
-          <ShareButton onCopy={showSnackbar} variant="contained" />
-        </Grid>
-      </Grid>
+      <PageHeader
+        title="Estimated Taxes"
+        subtitle="Estimate how much to pay the IRS or your state during the year"
+        taxYear={taxYear}
+        onTaxYearChange={setTaxYear}
+        onCopy={showSnackbar}
+      />
       <Accordion sx={{ mb: 2 }}>
         <AccordionSummary
           expandIcon={<ExpandMoreIcon />}
@@ -282,9 +264,10 @@ export const EstimatedTaxes = ({
           </Typography>
           <Typography sx={{ mb: 2 }}>
             Federal tax includes self-employment tax on your profit, and takes
-            off half of it and the 20% deduction for business income (assuming
-            you have no employees). Social Security and Medicare tax withheld
-            from wages isn't part of estimated tax, so it's left out.
+            off half of it and the 20% deduction for business income (at least
+            about $400 once your profit passes about $1,000, and assuming you
+            have no employees). Social Security and Medicare tax withheld from
+            wages isn't part of estimated tax, so it's left out.
           </Typography>
           <Typography sx={{ mb: 2 }}>
             <a
@@ -579,7 +562,7 @@ export const EstimatedTaxes = ({
         <Grid
           size={{ xs: 12, md: 5 }}
           ref={summaryRef}
-          sx={{ scrollMarginTop: 80 }}
+          sx={{ scrollMarginTop: STICKY_TOP }}
         >
           <PaymentSummary
             results={results}

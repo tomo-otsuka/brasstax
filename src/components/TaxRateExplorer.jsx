@@ -11,6 +11,7 @@ import {
   STATE_JURISDICTIONS,
 } from "../constants";
 import { calculateTax } from "../taxFunctions";
+import { formatCurrency } from "../utils/formatters";
 import { groupTaxes, taxRateSeries } from "../utils/taxRateExplorer";
 import { useUrlState, numberParam, enumParam } from "./common/useUrlState";
 import { useCityTax } from "./common/useCityTax";
@@ -39,10 +40,9 @@ import {
 } from "@mui/material";
 import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 
-import { TaxYearPicker } from "./common/TaxYearPicker";
+import { PageHeader } from "./common/PageHeader";
 import { useTaxYear } from "./common/useTaxYear";
 import { AwaitingFiguresNote } from "./common/AwaitingFiguresNote";
-import { ShareButton } from "./common/ShareButton";
 
 /** The kinds of income the chart can vary, by `chartIncome` value. */
 const CHART_INCOMES = {
@@ -200,36 +200,16 @@ export const TaxRateExplorer = ({
   return (
     <Box sx={{ flexGrow: 1, padding: { xs: 2, md: 3 } }}>
       {/* Tier 1: Header */}
-      <Grid container spacing={2} alignItems="center" sx={{ mb: 4 }}>
-        <Grid size="grow">
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              flexWrap: "wrap",
-              columnGap: 2,
-              rowGap: 1,
-              mb: 1,
-            }}
-          >
-            <Typography
-              variant="h4"
-              component="h1"
-              sx={{ fontWeight: 800, letterSpacing: "-0.02em" }}
-            >
-              Tax Rate Explorer
-            </Typography>
-            <TaxYearPicker taxYear={taxYear} onChange={setTaxYear} />
-          </Box>
-          <Typography variant="body2" color="text.secondary">
-            See where your income goes and what tax takes from the next dollar
-            you earn
-          </Typography>
-        </Grid>
-        <Grid>
-          <ShareButton onCopy={showSnackbar} />
-        </Grid>
-      </Grid>
+      <PageHeader
+        title="Tax Rate Explorer"
+        subtitle="See where your income goes and what tax takes from the next dollar you earn"
+        taxYear={taxYear}
+        onTaxYearChange={setTaxYear}
+        onCopy={showSnackbar}
+        shareVariant="outlined"
+        titleSx={{ fontWeight: 800, letterSpacing: "-0.02em" }}
+        sx={{ mb: 4 }}
+      />
 
       {/* Tier 2: Input Ribbon */}
       <Card
@@ -542,8 +522,8 @@ export const TaxRateExplorer = ({
                 <ul style={{ paddingLeft: 20, margin: 0 }}>
                   <li>
                     <strong>Social Security cap:</strong> Social Security tax
-                    stops after $
-                    {SOCIAL_SECURITY_WAGE_BASE_LIMIT[taxYear].toLocaleString()}{" "}
+                    stops after{" "}
+                    {formatCurrency(SOCIAL_SECURITY_WAGE_BASE_LIMIT[taxYear])}{" "}
                     in wages. Each spouse has their own cap.
                   </li>
                   <li>

@@ -41,6 +41,11 @@ export function getBooleanParam(searchParams, key, defaultValue = false) {
   return defaultValue;
 }
 
+// The latest params built from each `searchParams` object. The router renders a
+// new address a moment after it is set, so an input changed in between still
+// holds the old params, and starting from those would undo the first change.
+const latestParams = new WeakMap();
+
 /**
  * Atomically apply one or more key/value updates to URLSearchParams.
  * Null or undefined values remove the key.
@@ -52,7 +57,9 @@ export function updateSearchParams(
   { replace = true } = {},
 ) {
   if (!setSearchParams) return;
-  const next = new URLSearchParams(searchParams || undefined);
+  const next = new URLSearchParams(
+    latestParams.get(searchParams) || searchParams || undefined,
+  );
   Object.entries(updates).forEach(([key, value]) => {
     if (value === null || value === undefined) {
       next.delete(key);
@@ -60,5 +67,6 @@ export function updateSearchParams(
       next.set(key, String(value));
     }
   });
+  if (searchParams) latestParams.set(searchParams, next);
   setSearchParams(next, { replace });
 }

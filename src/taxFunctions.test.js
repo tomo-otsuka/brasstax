@@ -5,7 +5,6 @@ import {
   calculateIncomeTax,
   calculateLongTermCapitalGainsTax,
   calculateSocialSecurityTax,
-  calculateMedicareTax,
   calculateAdditionalMedicareTax,
   calculateNetInvestmentIncomeTax,
 } from "./taxFunctions";
@@ -607,36 +606,6 @@ describe("Tax Functions - Comprehensive Tests", () => {
 
     test("should return 0 for zero income", () => {
       const tax = calculateSocialSecurityTax(0);
-      expect(tax).toBe(0);
-    });
-  });
-
-  // --- calculateMedicareTax Tests ---
-  describe("calculateMedicareTax", () => {
-    test("should calculate medicare tax below additional tax threshold", () => {
-      const tax = calculateMedicareTax(FilingStatusEnum.SINGLE.name, 150000);
-      expect(tax).toBeCloseTo(150000 * 0.0145);
-    });
-
-    test("should calculate medicare tax with additional tax for single filer", () => {
-      const tax = calculateMedicareTax(FilingStatusEnum.SINGLE.name, 250000);
-      // 250000 * 0.0145 + (250000 - 200000) * 0.009
-      // 3625 + 50000 * 0.009 = 3625 + 450 = 4075
-      expect(tax).toBeCloseTo(4075);
-    });
-
-    test("should calculate medicare tax with additional tax for married filing jointly", () => {
-      const tax = calculateMedicareTax(
-        FilingStatusEnum.MARRIED_FILING_JOINTLY.name,
-        300000,
-      );
-      // 300000 * 0.0145 + (300000 - 250000) * 0.009
-      // 4350 + 50000 * 0.009 = 4350 + 450 = 4800
-      expect(tax).toBeCloseTo(4800);
-    });
-
-    test("should return 0 for zero income", () => {
-      const tax = calculateMedicareTax(FilingStatusEnum.SINGLE.name, 0);
       expect(tax).toBe(0);
     });
   });

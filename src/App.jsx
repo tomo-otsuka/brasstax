@@ -270,41 +270,47 @@ function App() {
                 : undefined,
           }}
         >
-          <ErrorBoundary
-            resetKey={location.pathname}
-            onGoHome={() => navigate("/")}
-          >
-            <Suspense
-              fallback={
-                <Box sx={{ display: "flex", justifyContent: "center", py: 10 }}>
-                  <CircularProgress />
-                </Box>
-              }
+          <main>
+            <ErrorBoundary
+              resetKey={`${location.pathname} ${visitKey}`}
+              onGoHome={() => navigate("/")}
             >
-              <Routes>
-                <Route path="/" element={<LandingPage />} />
-                {navItems.map(({ path, component: Tool }) => (
+              <Suspense
+                fallback={
+                  <Box
+                    sx={{ display: "flex", justifyContent: "center", py: 10 }}
+                  >
+                    <CircularProgress />
+                  </Box>
+                }
+              >
+                <Routes>
+                  <Route path="/" element={<LandingPage />} />
+                  {navItems.map(({ path, component: Tool }) => (
+                    <Route
+                      key={path}
+                      path={path}
+                      element={
+                        <Tool
+                          key={visitKey}
+                          searchParams={searchParams}
+                          setSearchParams={setSearchParams}
+                          showSnackbar={showSnackbar}
+                        />
+                      }
+                    />
+                  ))}
                   <Route
-                    key={path}
-                    path={path}
+                    path="/spcx-ipo"
                     element={
-                      <Tool
-                        key={visitKey}
-                        searchParams={searchParams}
-                        setSearchParams={setSearchParams}
-                        showSnackbar={showSnackbar}
-                      />
+                      <Navigate to="/ipo-inclusion?ticker=spcx" replace />
                     }
                   />
-                ))}
-                <Route
-                  path="/spcx-ipo"
-                  element={<Navigate to="/ipo-inclusion?ticker=spcx" replace />}
-                />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </Suspense>
-          </ErrorBoundary>
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
+            </ErrorBoundary>
+          </main>
           <Disclaimer />
         </Container>
       </Box>

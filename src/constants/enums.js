@@ -72,6 +72,14 @@ export const FilingStatusEnum = Object.freeze({
   },
 });
 
+/** A table keyed by filing status name. */
+export const byStatus = (single, joint, separate, headOfHousehold) => ({
+  [FilingStatusEnum.SINGLE.name]: single,
+  [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: joint,
+  [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: separate,
+  [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: headOfHousehold,
+});
+
 export const TimePeriodEnum = Object.freeze({
   FIRST: { name: 0, readable: "Jan 1 – Mar 31" },
   SECOND: { name: 1, readable: "Jan 1 – May 31" },

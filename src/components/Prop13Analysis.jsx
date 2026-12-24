@@ -9,7 +9,6 @@ import {
   AccordionSummary,
   AccordionDetails,
   MenuItem,
-  InputAdornment,
   Tooltip as MuiTooltip,
   Tabs,
   Tab,
@@ -42,7 +41,9 @@ import { NumberField } from "./common/NumberField";
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
 import { ShareButton } from "./common/ShareButton";
+import { integerParam } from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
+import { DollarField } from "./prop13/DollarField";
 import { PERSONAS, PERSONA_KEYS } from "./prop13/personas";
 import { useProp13Results } from "./prop13/useProp13Results";
 import { LoopholeTab } from "./prop13/LoopholeTab";
@@ -90,12 +91,10 @@ export const Prop13Analysis = ({
     ),
   );
   const [purchaseYear, setPurchaseYear] = useState(
-    getNumericParam(
-      searchParams,
-      "purchaseYear",
-      PERSONAS[persona].purchaseYear,
-      { min: 1978, max: currentYear },
-    ),
+    integerParam(PERSONAS[persona].purchaseYear, {
+      min: 1978,
+      max: currentYear,
+    })(searchParams, "purchaseYear"),
   );
   const [currentValue, setCurrentValue] = useState(
     getNumericParam(
@@ -132,20 +131,20 @@ export const Prop13Analysis = ({
   };
 
   const results = useProp13Results(
-    Number(purchasePrice) || 0,
+    purchasePrice,
     purchaseYear,
-    Number(currentValue) || 0,
+    currentValue,
     loopholeClosed,
   );
 
   // An example stops being that example once its numbers are edited.
   const example = PERSONAS[persona];
   const isUnedited =
-    Number(purchasePrice) === example.purchasePrice &&
+    purchasePrice === example.purchasePrice &&
     purchaseYear === example.purchaseYear &&
-    Number(currentValue) === example.currentValue;
+    currentValue === example.currentValue;
   const shownPersona = isUnedited ? persona : "custom";
-  const hasValues = Number(purchasePrice) > 0 && Number(currentValue) > 0;
+  const hasValues = purchasePrice > 0 && currentValue > 0;
 
   const chartData = useMemo(
     () => buildValueChartData(results.timeSeriesData),
@@ -291,23 +290,12 @@ export const Prop13Analysis = ({
 
             <Grid container spacing={3} sx={{ mt: 3 }}>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  fullWidth
+                <DollarField
                   label="Purchase price"
-                  type="text"
-                  value={
-                    purchasePrice ? Number(purchasePrice).toLocaleString() : ""
-                  }
-                  onChange={(e) => {
-                    const val = e.target.value.replace(/[^\d]/g, "");
-                    const numVal = val ? Number(val) : "";
-                    setPurchasePrice(numVal);
-                    updateSearchParams("purchasePrice", numVal || 0);
-                  }}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">$</InputAdornment>
-                    ),
+                  value={purchasePrice}
+                  onValueChange={(value) => {
+                    setPurchasePrice(value);
+                    updateSearchParams("purchasePrice", value);
                   }}
                   sx={{ mb: 2 }}
                 />
@@ -317,34 +305,23 @@ export const Prop13Analysis = ({
                   fullWidth
                   label="Purchase year"
                   value={purchaseYear}
-                  onValueChange={(year) => {
+                  onValueChange={(value) => {
+                    const year = Math.floor(value);
                     setPurchaseYear(year);
                     updateSearchParams("purchaseYear", year);
                   }}
                   min={1978}
                   max={currentYear}
-
                   sx={{ mb: 2 }}
                 />
               </Grid>
               <Grid size={{ xs: 12 }}>
-                <TextField
-                  fullWidth
+                <DollarField
                   label="Current market value"
-                  type="text"
-                  value={
-                    currentValue ? Number(currentValue).toLocaleString() : ""
-                  }
-                  onChange={(e) => {
-                    const val = e.target.value.replace(/[^\d]/g, "");
-                    const numVal = val ? Number(val) : "";
-                    setCurrentValue(numVal);
-                    updateSearchParams("currentValue", numVal || 0);
-                  }}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">$</InputAdornment>
-                    ),
+                  value={currentValue}
+                  onValueChange={(value) => {
+                    setCurrentValue(value);
+                    updateSearchParams("currentValue", value);
                   }}
                 />
               </Grid>

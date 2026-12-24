@@ -71,6 +71,14 @@ describe("Prop13Analysis Component", () => {
     );
   });
 
+  test("drops cents from a pasted amount", () => {
+    renderWith({});
+    fireEvent.change(screen.getByLabelText("Purchase price"), {
+      target: { value: "$1,200,000.50" },
+    });
+    expect(screen.getByLabelText("Purchase price")).toHaveValue("1,200,000");
+  });
+
   test("asks for values instead of showing results when one is empty", () => {
     renderWith({ currentValue: "0" });
     expect(screen.getByText(/Enter a purchase price/)).toBeInTheDocument();

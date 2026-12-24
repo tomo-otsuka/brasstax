@@ -154,9 +154,7 @@ export function BonusTruth({
           beginAtZero: true,
           ticks: {
             color: DARK_CHART_THEME.tickColor,
-            callback: function (value) {
-              return "$" + value.toLocaleString();
-            },
+            callback: (value) => formatCurrency(value, UP_TO_CENTS),
           },
           grid: { color: DARK_CHART_THEME.gridColor },
         },

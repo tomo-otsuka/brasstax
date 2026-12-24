@@ -14,6 +14,8 @@ describe("formatMoneyShort", () => {
     expect(formatMoneyShort(0.25)).toBe("$250M");
     expect(formatMoneyShort(3.456)).toBe("$3.46B");
     expect(formatMoneyShort(1500)).toBe("$1.5T");
+    expect(formatMoneyShort(0.9998)).toBe("$1.00B");
+    expect(formatMoneyShort(999.999)).toBe("$1.0T");
   });
 });
 

@@ -18,6 +18,28 @@ describe("sumBreakdowns", () => {
 });
 
 describe("calculateMarriagePenalty", () => {
+  test.each(["district-of-columbia", "mississippi", "virginia", "maryland"])(
+    "%s tax with a large capital loss doesn't depend on who is listed first",
+    (state) => {
+      const p1 = person(150000, -20000, 5000);
+      const p2 = person(20000, -50000);
+      const joint = (a, b) =>
+        calculateMarriagePenalty(a, b, state).taxMarried["Total Tax"];
+      expect(joint(p1, p2)).toBeCloseTo(joint(p2, p1));
+    },
+  );
+
+  test("only the usable part of a capital loss counts as a spouse's income", () => {
+    // With $3,000 of the loss usable, person 2 has $47,000 of income.
+    const jointTax = (second) =>
+      calculateMarriagePenalty(person(50000), second, "virginia").taxMarried[
+        "Virginia Income Tax"
+      ];
+    expect(jointTax(person(50000, -50000))).toBeCloseTo(
+      jointTax(person(47000)),
+    );
+  });
+
   test("single returns match calculateTax for each person", () => {
     const p1 = person(90000, 1000, 2000);
     const r = calculateMarriagePenalty(p1, person(40000), "texas");

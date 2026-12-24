@@ -1,5 +1,5 @@
 import {
-  FilingStatusEnum,
+  byStatus,
   MEDICARE_RATE,
   SOCIAL_SECURITY_RATE,
   SOCIAL_SECURITY_WAGE_BASE_LIMIT,
@@ -37,18 +37,13 @@ export function calculateSelfEmploymentTax(
 
 const QBI_RATE = 0.2;
 
-const qbiPhaseout = (single, joint, separate) => ({
-  [FilingStatusEnum.SINGLE.name]: { start: single, width: 75000 },
-  [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: {
-    start: joint,
-    width: 150000,
-  },
-  [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: {
-    start: separate,
-    width: 75000,
-  },
-  [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: { start: single, width: 75000 },
-});
+const qbiPhaseout = (single, joint, separate) =>
+  byStatus(
+    { start: single, width: 75000 },
+    { start: joint, width: 150000 },
+    { start: separate, width: 75000 },
+    { start: single, width: 75000 },
+  );
 
 // Rev. Proc. 2025-32 and 2026-35: taxable income where the deduction starts to
 // shrink and the range over which it does.
@@ -57,9 +52,16 @@ const QBI_PHASEOUT = {
   2027: qbiPhaseout(208300, 416600, 208325),
 };
 
+// Section 199A(i) and Rev. Proc. 2026-35: from 2026, the deduction is at least
+// `deduction` for people with `income` or more from a business they work in.
+const QBI_MINIMUM = {
+  2026: { income: 1000, deduction: 400 },
+  2027: { income: 1030, deduction: 415 },
+};
+
 /**
  * Qualified business income deduction for a business with no employees or
- * property, so that nothing is left of it once the phase-out ends.
+ * property, so that only the minimum is left of it once the phase-out ends.
  * `taxableIncome` is before this deduction and includes `longTermGains`.
  */
 export function calculateQbiDeduction({
@@ -71,12 +73,13 @@ export function calculateQbiDeduction({
 }) {
   const { start, width } = QBI_PHASEOUT[taxYear][filingStatus];
   const phasedOut = Math.min(1, Math.max(0, (taxableIncome - start) / width));
-  return Math.max(
-    0,
+  const minimum = QBI_MINIMUM[taxYear];
+  const calculated =
     QBI_RATE *
-      Math.min(
-        Math.max(0, businessIncome) * (1 - phasedOut),
-        taxableIncome - Math.max(0, longTermGains),
-      ),
-  );
+    Math.min(
+      Math.max(0, businessIncome) * (1 - phasedOut),
+      taxableIncome - Math.max(0, longTermGains),
+    );
+  const floor = businessIncome >= minimum.income ? minimum.deduction : 0;
+  return Math.max(0, Math.min(taxableIncome, Math.max(floor, calculated)));
 }

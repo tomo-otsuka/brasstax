@@ -1,5 +1,4 @@
-import { formatCurrency } from "../../utils/formatters";
-import { formatCompactCurrency } from "../../utils/formatters";
+import { formatCompactCurrency, formatCurrency } from "../../utils/formatters";
 import { DARK_CHART_THEME } from "../../utils/chartConfig";
 
 /**

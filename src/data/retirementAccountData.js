@@ -1,11 +1,4 @@
-import { FilingStatusEnum } from "../constants";
-
-const byStatus = (single, joint, separate, headOfHousehold) => ({
-  [FilingStatusEnum.SINGLE.name]: single,
-  [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: joint,
-  [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: separate,
-  [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: headOfHousehold,
-});
+import { byStatus } from "../constants";
 
 export const AccountTypeEnum = Object.freeze({
   IRA: { name: "ira", readable: "IRA" },

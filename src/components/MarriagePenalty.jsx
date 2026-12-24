@@ -35,10 +35,9 @@ import {
   Person as PersonIcon,
 } from "@mui/icons-material";
 
-import { TaxYearPicker } from "./common/TaxYearPicker";
+import { PageHeader } from "./common/PageHeader";
 import { useTaxYear } from "./common/useTaxYear";
 import { AwaitingFiguresNote } from "./common/AwaitingFiguresNote";
-import { ShareButton } from "./common/ShareButton";
 
 // Tabs in order, as named in the URL.
 const TABS = ["single", "separate"];
@@ -152,34 +151,17 @@ export function MarriagePenalty({
   );
 
   return (
-    <Box component="main" sx={{ flexGrow: 1, padding: 2 }}>
-      <Box component="header" sx={{ mb: 3 }}>
-        <Grid container spacing={2} alignItems="center">
-          <Grid size="grow">
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                flexWrap: "wrap",
-                columnGap: 2,
-                rowGap: 1,
-                mb: 1,
-              }}
-            >
-              <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
-                Marriage Penalty
-              </Typography>
-              <TaxYearPicker taxYear={taxYear} onChange={setTaxYear} />
-            </Box>
-            <Typography variant="body2" color="text.secondary">
-              See whether being married raises or lowers your combined tax bill
-            </Typography>
-          </Grid>
-          <Grid>
-            <ShareButton onCopy={showSnackbar} />
-          </Grid>
-        </Grid>
-      </Box>
+    <Box sx={{ flexGrow: 1, padding: 2 }}>
+      <PageHeader
+        title="Marriage Penalty"
+        subtitle="See whether being married raises or lowers your combined tax bill"
+        taxYear={taxYear}
+        onTaxYearChange={setTaxYear}
+        onCopy={showSnackbar}
+        shareVariant="outlined"
+        titleSx={{ fontWeight: 700 }}
+        sx={{ mb: 3 }}
+      />
 
       {/* Tier 1: Input Ribbon (Common) */}
       <Box component="section" sx={{ mb: 3 }}>
