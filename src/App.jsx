@@ -100,7 +100,8 @@ function App() {
   const [open, setOpen] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("lg"));
+  // The tabs need about 1,280px to show every page name.
+  const isMobile = useMediaQuery(theme.breakpoints.down(1280));
   const activeTab = navItems.some((item) => item.path === location.pathname)
     ? location.pathname
     : false;
@@ -230,12 +231,9 @@ function App() {
                   textTransform: "none",
                   minWidth: "auto",
                   minHeight: 64,
-                  px: 1.75,
+                  px: { lg: 1.25, xl: 1.75 },
                   fontWeight: 500,
                   color: "text.secondary",
-                  "& .MuiSvgIcon-root": {
-                    fontSize: 18,
-                  },
                   "&:hover": {
                     color: "text.primary",
                     bgcolor: "rgba(255, 255, 255, 0.04)",
@@ -244,9 +242,6 @@ function App() {
                 "& .Mui-selected": {
                   color: "#f4f4f5 !important",
                   fontWeight: 600,
-                  "& .MuiSvgIcon-root": {
-                    color: "primary.main",
-                  },
                 },
               }}
             >
@@ -257,8 +252,6 @@ function App() {
                   value={item.path}
                   component={Link}
                   to={item.path}
-                  icon={item.icon}
-                  iconPosition="start"
                 />
               ))}
             </Tabs>

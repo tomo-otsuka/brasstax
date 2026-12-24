@@ -17,11 +17,13 @@ export const getActualClose = (dateStr, closes) => {
 
 /**
  * Returns the most recent recorded close as { date, close }, or null if no
- * closes are recorded.
+ * closes are recorded. With `asOfDate`, ignores closes after that date.
  */
-export const getLatestActual = (closes) => {
+export const getLatestActual = (closes, asOfDate = null) => {
   if (!closes) return null;
-  const dates = Object.keys(closes).sort();
+  const dates = Object.keys(closes)
+    .filter((date) => !asOfDate || date <= asOfDate)
+    .sort();
   if (dates.length === 0) return null;
   const date = dates[dates.length - 1];
   return { date, close: closes[date] };
@@ -72,45 +74,26 @@ export const computeLedgerEntry = ({
 /**
  * Build purchase lots for one fund from weight-changing events.
  *
- * Each event: { date, floatBeforePct, floatAfterPct }. floatBeforePct of
- * null marks the fund's inclusion (weight goes from 0 to the full weight at
- * floatAfterPct); later events are float increases, where the fund buys only
- * the incremental weight. `weightPct(price, floatPct)` is the fund's index
- * weight formula in percent.
+ * Each event: { date, sharesBeforeB, sharesAfterB }, the shares the index
+ * counts. sharesBeforeB of null marks the fund's inclusion (weight goes from
+ * 0 to the full weight); later events are increases, where the fund buys only
+ * the added weight. `weightPct(price, sharesB)` is the fund's index weight
+ * formula in percent.
  *
  * A lot is only created for events whose date has a recorded close — future
  * or unrecorded dates produce no lot yet, so the ledger grows automatically
  * as new closes are entered.
- *
- * `disclosedLot` (optional): an actual reported position — { date, buyPrice,
- * sharesB } — that replaces the formula-computed lot for the inclusion event
- * on that same date. Every other event (float changes) still uses the formula.
  */
-export const buildLots = ({
-  events,
-  aumB,
-  weightPct,
-  closes,
-  disclosedLot = null,
-}) => {
+export const buildLots = ({ events, aumB, weightPct, closes }) => {
   const lots = [];
   (events || []).forEach((event) => {
     const price = getActualClose(event.date, closes);
     if (price === null) return;
-    const isInclusionEvent = event.floatBeforePct === null;
-    if (isInclusionEvent && disclosedLot && disclosedLot.date === event.date) {
-      lots.push({
-        date: event.date,
-        buyPrice: disclosedLot.buyPrice,
-        capitalDeployedB: disclosedLot.sharesB * disclosedLot.buyPrice,
-        source: "disclosed",
-      });
-      return;
-    }
+    const isInclusionEvent = event.sharesBeforeB === null;
     const weightBefore = isInclusionEvent
       ? 0
-      : weightPct(price, event.floatBeforePct);
-    const weightAfter = weightPct(price, event.floatAfterPct);
+      : weightPct(price, event.sharesBeforeB);
+    const weightAfter = weightPct(price, event.sharesAfterB);
     const capitalDeployedB = aumB * ((weightAfter - weightBefore) / 100);
     if (capitalDeployedB > 1e-9) {
       lots.push({ date: event.date, buyPrice: price, capitalDeployedB });
