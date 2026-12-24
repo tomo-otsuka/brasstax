@@ -34,7 +34,8 @@ const nameSx = {
   display: "flex",
   alignItems: "center",
   gap: 1,
-  minHeight: 32,
+  // Tall enough to tap on small screens.
+  minHeight: { xs: 44, md: 32 },
   textAlign: "left",
 };
 const cellSx = {

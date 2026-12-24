@@ -51,4 +51,39 @@ describe("TaxRateExplorer Component", () => {
     expect(gainsRow("18.8")).toBeInTheDocument();
     expect(setSearchParams).toHaveBeenCalled();
   });
+
+  test("gives each spouse their own Social Security cap on a joint return", () => {
+    // Checks the tax, then returns how many spouse wage fields there are
+    const spouseFieldsWithTax = (amount, params) => {
+      const { unmount } = render(
+        <TaxRateExplorer
+          searchParams={new URLSearchParams(params)}
+          setSearchParams={jest.fn()}
+          showSnackbar={jest.fn()}
+        />,
+      );
+      expect(
+        screen.getByRole("row", { name: `Payroll ${amount} 7.7¢` }),
+      ).toBeInTheDocument();
+      const spouseFields = screen.queryAllByLabelText("Spouse's wages");
+      unmount();
+      return spouseFields.length;
+    };
+    const wages = {
+      ordinaryIncome: "150000",
+      spouseWages: "90000",
+      selectedState: "texas",
+    };
+    // 240,000 * 7.65%, with neither spouse over the cap
+    expect(
+      spouseFieldsWithTax("$18,360", {
+        ...wages,
+        filingStatus: "married-filing-jointly",
+      }),
+    ).toBe(1);
+    // A single filer's leftover spouse wages don't count
+    expect(
+      spouseFieldsWithTax("$11,475", { ...wages, filingStatus: "single" }),
+    ).toBe(0);
+  });
 });

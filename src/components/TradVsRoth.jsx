@@ -12,23 +12,110 @@ import {
   FormControlLabel,
   Switch,
   Divider,
+  Alert,
+  Button,
+  Paper,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import { ExpandMore as ExpandMoreIcon, Timeline } from "@mui/icons-material";
 import { Line } from "react-chartjs-2";
 import { DARK_CHART_THEME } from "../utils/chartConfig";
-import { FilingStatusEnum, FILING_STATUS_VALUES } from "../constants";
 import {
+  FilingStatusEnum,
+  FILING_STATUS_VALUES,
+  STATE_JURISDICTIONS,
+  STATE_VALUES,
+  TAX_YEAR,
+} from "../constants";
+import {
+  AccountTypeEnum,
+  CONTRIBUTION_LIMITS,
+} from "../data/retirementAccountData";
+import {
+  checkEligibility,
   compareTradVsRoth,
   rothValueAtYear,
   traditionalValueAtYear,
+  ASSUMED_INFLATION,
+  WITHDRAWAL_YEARS,
 } from "../utils/tradVsRoth";
-import { useUrlState, numberParam, enumParam } from "./common/useUrlState";
+import {
+  useUrlState,
+  numberParam,
+  enumParam,
+  booleanParam,
+} from "./common/useUrlState";
 import { usePageMeta } from "./common/usePageMeta";
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
 import { CHART_COLORS } from "../constants/colors";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
+import { formatCompactCurrency, formatCurrency } from "../utils/formatters";
+
+const NO_STATE = "none";
+const SAME_STATE = "same";
+
+const ACCOUNT_TYPES = Object.values(AccountTypeEnum);
+
+/** Contribution and income limits that could rule out this comparison. */
+const EligibilityAlerts = ({ eligibility, accountType, amount }) => {
+  const { limit, roth, deduction, spouseDeduction } = eligibility;
+  const { base, most } = CONTRIBUTION_LIMITS[accountType];
+  const messages = [];
+  if (limit === "over") {
+    messages.push(
+      `${formatCurrency(amount)} is over the ${TAX_YEAR} limit of ${formatCurrency(base)}, or up to ${formatCurrency(most)} with age-based extras.`,
+    );
+  } else if (limit === "age") {
+    messages.push(
+      `${formatCurrency(amount)} is over the ${TAX_YEAR} limit of ${formatCurrency(base)}. You need to be 50 or older to put in more.`,
+    );
+  }
+  if (roth !== "full") {
+    messages.push(
+      roth === "none"
+        ? "Your income is too high to put money directly in a Roth IRA."
+        : "At your income, you can put only part of the limit in a Roth IRA.",
+    );
+  }
+  if (deduction !== "full") {
+    const canDeduct = (status) =>
+      status === "none"
+        ? "can't deduct a Traditional IRA contribution"
+        : "can deduct only part of a Traditional IRA contribution";
+    messages.push(
+      `At your income, you ${canDeduct(deduction)} if you have a retirement plan at work.` +
+        (spouseDeduction === "full"
+          ? ""
+          : ` You ${canDeduct(spouseDeduction)} if only your spouse has one.`) +
+        " The result assumes a full deduction.",
+    );
+  }
+  return messages.map((message) => (
+    <Alert key={message} severity="warning" sx={{ mt: 1 }}>
+      {message}
+    </Alert>
+  ));
+};
+
+const StateSelect = ({ label, value, onChange, firstOptions, helperText }) => (
+  <TextField
+    select
+    label={label}
+    value={value}
+    onChange={(e) => onChange(e.target.value)}
+    fullWidth
+    helperText={helperText}
+  >
+    {[...firstOptions, ...STATE_JURISDICTIONS].map(({ name, readable }) => (
+      <MenuItem key={name} value={name}>
+        {readable}
+      </MenuItem>
+    ))}
+  </TextField>
+);
 
 export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
   usePageMeta({
@@ -53,6 +140,16 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
     "filingStatus",
     enumParam(FILING_STATUS_VALUES, FilingStatusEnum.SINGLE.name),
   );
+  const [currentState, setCurrentState] = useUrlState(
+    url,
+    "currentState",
+    enumParam([NO_STATE, ...STATE_VALUES], NO_STATE),
+  );
+  const [retirementState, setRetirementState] = useUrlState(
+    url,
+    "retirementState",
+    enumParam([SAME_STATE, NO_STATE, ...STATE_VALUES], SAME_STATE),
+  );
   const [yearsToGrow, setYearsToGrow] = useUrlState(
     url,
     "yearsToGrow",
@@ -67,6 +164,21 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
     url,
     "investmentAmount",
     numberParam(7500, { min: 0 }),
+  );
+
+  const [atContributionLimit, setAtContributionLimit] = useUrlState(
+    url,
+    "atContributionLimit",
+    booleanParam(true),
+  );
+
+  const [accountType, setAccountType] = useUrlState(
+    url,
+    "accountType",
+    enumParam(
+      ACCOUNT_TYPES.map(({ name }) => name),
+      AccountTypeEnum.IRA.name,
+    ),
   );
 
   const [taxInputMode, setTaxInputMode] = useUrlState(
@@ -84,39 +196,66 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
     "futureRate",
     numberParam(22, { min: 0, max: 100 }),
   );
-  const [capitalGainsRate, setCapitalGainsRate] = useUrlState(
+  // Null until it is typed in; the rate is then worked out from income.
+  const [customGainsRate, setCustomGainsRate] = useUrlState(
     url,
     "capitalGainsRate",
-    numberParam(15, { min: 0, max: 100 }),
+    numberParam(null, { min: 0, max: 100 }),
   );
 
-  const results = useMemo(
-    () =>
-      compareTradVsRoth({
-        taxInputMode,
-        currentIncome,
-        retirementIncome,
-        filingStatus,
-        customCurrentRate,
-        customFutureRate,
-        investmentAmount,
-        annualReturn,
-        yearsToGrow,
-        capitalGainsRate,
-      }),
-    [
+  const results = useMemo(() => {
+    const stateOrNull = (state) => (state === NO_STATE ? null : state);
+    return compareTradVsRoth({
+      taxInputMode,
       currentIncome,
       retirementIncome,
       filingStatus,
-      yearsToGrow,
-      annualReturn,
-      investmentAmount,
-      taxInputMode,
-      capitalGainsRate,
+      currentState: stateOrNull(currentState),
+      retirementState: stateOrNull(
+        retirementState === SAME_STATE ? currentState : retirementState,
+      ),
       customCurrentRate,
       customFutureRate,
-    ],
-  );
+      investmentAmount,
+      atContributionLimit,
+      annualReturn,
+      yearsToGrow,
+      capitalGainsRate: customGainsRate,
+    });
+  }, [
+    taxInputMode,
+    currentIncome,
+    retirementIncome,
+    filingStatus,
+    currentState,
+    retirementState,
+    customCurrentRate,
+    customFutureRate,
+    investmentAmount,
+    atContributionLimit,
+    annualReturn,
+    yearsToGrow,
+    customGainsRate,
+  ]);
+
+  const eligibility = checkEligibility({
+    accountType,
+    filingStatus,
+    income: taxInputMode === "income" ? currentIncome : null,
+    rothContribution: investmentAmount,
+    traditionalContribution: results.traditionalContribution,
+  });
+  const contributionLimits = CONTRIBUTION_LIMITS[accountType];
+
+  const isTied = results.higherValueStrategy === "Equal";
+  const resultTitle = isTied
+    ? "Both come out the same"
+    : `${results.higherValueStrategy} comes out ahead`;
+  const resultLabel = isTied
+    ? "You'd have the same amount either way"
+    : `${formatCurrency(results.difference)} more than ${results.higherValueStrategy === "Roth" ? "Traditional" : "Roth"}`;
+  // On phones the result card sits below every input.
+  const showsResultBar = useMediaQuery(useTheme().breakpoints.down("md"));
 
   const chartData = useMemo(() => {
     const safeYears = Math.min(100, Math.max(0, Math.floor(yearsToGrow)));
@@ -125,12 +264,12 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
     const tradData = labels.map(
       (year) =>
         traditionalValueAtYear({
-          investmentAmount,
+          contribution: results.traditionalContribution,
           annualReturn,
           years: year,
           futureRate: results.futureRate,
           brokeragePrincipal: results.brokeragePrincipal,
-          capitalGainsRate,
+          capitalGainsRate: results.capitalGainsRate,
         }).total,
     );
 
@@ -144,23 +283,23 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
         {
           label:
             results.brokeragePrincipal > 0
-              ? "Traditional + invested tax savings"
-              : "Traditional (after tax)",
+              ? "Traditional + savings"
+              : "Traditional",
           data: tradData,
           borderColor: `rgb(${CHART_COLORS["Federal Income Tax"]})`,
-          backgroundColor: `rgba(${CHART_COLORS["Federal Income Tax"]}, 0.15)`,
+          backgroundColor: `rgb(${CHART_COLORS["Federal Income Tax"]})`,
           borderWidth: 3,
-          tension: 0.4,
-          fill: true,
+          // Dashed so that Roth shows through where the lines overlap.
+          borderDash: [8, 6],
+          pointRadius: 0,
         },
         {
-          label: "Roth (tax-free)",
+          label: "Roth",
           data: rothData,
           borderColor: `rgb(${CHART_COLORS["Social Security Tax"]})`,
-          backgroundColor: `rgba(${CHART_COLORS["Social Security Tax"]}, 0.15)`,
+          backgroundColor: `rgb(${CHART_COLORS["Social Security Tax"]})`,
           borderWidth: 3,
-          tension: 0.4,
-          fill: true,
+          pointRadius: 0,
         },
       ],
     };
@@ -168,9 +307,10 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
     yearsToGrow,
     annualReturn,
     investmentAmount,
+    results.traditionalContribution,
     results.futureRate,
     results.brokeragePrincipal,
-    capitalGainsRate,
+    results.capitalGainsRate,
   ]);
 
   const chartOptions = useMemo(
@@ -184,17 +324,21 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
       plugins: {
         title: {
           display: true,
-          text: "What you'd have after tax, in today's dollars",
+          text: ["What you'd have after tax,", "in today's dollars"],
           color: DARK_CHART_THEME.titleColor,
           font: { size: 16 },
         },
         legend: {
-          labels: { color: DARK_CHART_THEME.textColor },
+          labels: {
+            color: DARK_CHART_THEME.textColor,
+            usePointStyle: true,
+            pointStyle: "line",
+          },
         },
         tooltip: {
           callbacks: {
             label: (context) =>
-              `${context.dataset.label}: $${Math.round(context.raw).toLocaleString()}`,
+              `${context.dataset.label}: ${formatCurrency(context.raw)}`,
           },
         },
       },
@@ -209,14 +353,9 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
           grid: { color: DARK_CHART_THEME.gridColor },
         },
         y: {
-          title: {
-            display: true,
-            text: "Value after tax ($)",
-            color: DARK_CHART_THEME.textColor,
-          },
           ticks: {
             color: DARK_CHART_THEME.tickColor,
-            callback: (value) => "$" + value.toLocaleString(),
+            callback: formatCompactCurrency,
           },
           grid: { color: DARK_CHART_THEME.gridColor },
         },
@@ -262,35 +401,61 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
         <AccordionDetails>
           <Typography sx={{ mb: 2 }}>
             This tool compares what you could <strong>spend after tax</strong>{" "}
-            if you put the same amount into a Traditional account (taxed when
-            you withdraw) or a Roth account (taxed before you contribute). The
-            result depends mostly on your marginal tax rate now and in
-            retirement.
+            from a Traditional account (taxed when you withdraw) or a Roth
+            account (taxed before you contribute). Both cost you the same
+            take-home pay today. The result depends mostly on your tax rate now
+            and in retirement.
           </Typography>
           <Typography sx={{ mb: 2 }}>
-            <strong>Making it a fair comparison.</strong> Take $7,500
-            contributed at a 24% tax rate:
+            <strong>Making it a fair comparison.</strong> Take $7,500 put into a
+            Roth at a 24% tax rate. You earn about $9,868 and pay $2,368 in tax
+            first. With the same $9,868, a Traditional saver can do one of two
+            things:
           </Typography>
           <ul>
             <li>
               <Typography>
-                <strong>Roth:</strong> You earn about $9,868, pay the tax, and
-                put in $7,500. It grows tax-free and you owe nothing when you
-                withdraw.
+                <strong>With room under the limit:</strong> Put all $9,868 in
+                the Traditional account. If your tax rate never changes, this
+                ties with Roth.
               </Typography>
             </li>
             <li>
               <Typography>
-                <strong>Traditional:</strong> You put in $7,500 before tax,
-                which cuts this year's tax by $1,800. You pay tax when you
-                withdraw.
-                <br />
-                To keep things even, the tool assumes you invest that $1,800 in
-                a taxable brokerage account.
+                <strong>At the limit:</strong> Put in $7,500, which cuts this
+                year's tax by $1,800, and invest that $1,800 in a taxable
+                brokerage account. Tax on its gains gives Roth a small edge.
               </Typography>
             </li>
           </ul>
 
+          <Typography sx={{ mt: 1 }}>
+            <strong>How are the tax rates worked out?</strong>
+            <br />
+            &bull; <strong>Now:</strong> The tax you save by taking the
+            contribution off the top of your income. It can span two brackets.
+            <br />
+            &bull; <strong>In retirement:</strong> The tax on withdrawals spread
+            evenly over {WITHDRAWAL_YEARS} years, on top of your other
+            retirement income. It assumes you are 65 or older, as is your spouse
+            if you file jointly, and so get a larger federal standard deduction.
+            It leaves out the $6,000 senior deduction, which ends after 2028.
+            <br />
+            &bull; <strong>State tax:</strong> Illinois, Iowa, Mississippi and
+            Pennsylvania don't tax retirement income. Other states' partial
+            breaks aren't included. Pennsylvania also taxes contributions up
+            front. A few states, such as New Jersey, do that for IRAs but not
+            401(k)s, which this tool doesn't separate.
+          </Typography>
+          <Typography sx={{ mt: 1 }}>
+            <strong>Can you use both accounts?</strong>
+            <br />
+            Income limits can reduce or rule out Roth IRA contributions, and the
+            Traditional IRA deduction if you or your spouse has a plan at work.
+            The page warns you when they might apply, treating your current
+            income as your adjusted gross income. 401(k)s don't have these
+            income limits.
+          </Typography>
           <Typography sx={{ mt: 1 }}>
             <strong>What counts as retirement income?</strong>
             <br />
@@ -315,6 +480,10 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
             &bull; <strong>Tax brackets:</strong> The IRS adjusts them for
             inflation each year, so today's brackets are a reasonable stand-in
             for future ones.
+            <br />
+            &bull; <strong>Capital gains:</strong> You owe tax on the full gain,
+            including the part that is only inflation. The tool assumes{" "}
+            {ASSUMED_INFLATION * 100}% inflation for this.
           </Typography>
         </AccordionDetails>
       </Accordion>
@@ -375,6 +544,27 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                       ))}
                     </TextField>
                   </Grid>
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <StateSelect
+                      label="State now"
+                      value={currentState}
+                      onChange={setCurrentState}
+                      firstOptions={[
+                        { name: NO_STATE, readable: "Leave out state tax" },
+                      ]}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <StateSelect
+                      label="State in retirement"
+                      value={retirementState}
+                      onChange={setRetirementState}
+                      firstOptions={[
+                        { name: SAME_STATE, readable: "Same as now" },
+                        { name: NO_STATE, readable: "Leave out state tax" },
+                      ]}
+                    />
+                  </Grid>
                 </>
               ) : (
                 <>
@@ -400,6 +590,11 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                       fullWidth
                     />
                   </Grid>
+                  <Grid size={{ xs: 12 }}>
+                    <Typography variant="caption" color="text.secondary">
+                      Use your federal and state rates added together.
+                    </Typography>
+                  </Grid>
                 </>
               )}
 
@@ -414,15 +609,31 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                 </Typography>
               </Grid>
 
+              <Grid size={{ xs: 12 }}>
+                <TextField
+                  select
+                  label="Account type"
+                  value={accountType}
+                  onChange={(e) => setAccountType(e.target.value)}
+                  fullWidth
+                >
+                  {ACCOUNT_TYPES.map(({ name, readable }) => (
+                    <MenuItem key={name} value={name}>
+                      {readable}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+
               <Grid size={{ xs: 12, sm: 12 }}>
                 <NumberField
-                  label="Contribution amount"
+                  label="Roth contribution"
                   value={investmentAmount}
                   onValueChange={setInvestmentAmount}
                   min={0}
                   fullWidth
                   inputProps={{ step: 100 }}
-                  helperText="A single contribution, left to grow"
+                  helperText="A single contribution, left to grow. The Traditional side costs you the same take-home pay."
                 />
               </Grid>
 
@@ -436,29 +647,72 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                     borderRadius: 1,
                   }}
                 >
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={atContributionLimit}
+                        onChange={(e) =>
+                          setAtContributionLimit(e.target.checked)
+                        }
+                      />
+                    }
+                    label="I'm contributing the maximum"
+                  />
                   <Typography
                     variant="caption"
                     display="block"
                     color="textSecondary"
                     gutterBottom
                   >
-                    <strong>Investing the tax savings</strong>
-                    <br />A Traditional contribution cuts this year's tax by $
-                    {Math.round(results.brokeragePrincipal).toLocaleString()}.
-                    The tool assumes you invest that in a taxable brokerage
-                    account.
+                    {TAX_YEAR} limit: {formatCurrency(contributionLimits.base)},
+                    or {formatCurrency(contributionLimits.from50)} from age 50.
                   </Typography>
-                  <NumberField
-                    label="Capital gains tax rate (%)"
-                    value={capitalGainsRate}
-                    onValueChange={setCapitalGainsRate}
-                    min={0}
-                    max={100}
-                    fullWidth
-                    size="small"
-                    sx={{ mt: 1 }}
-                  />
+                  <Typography
+                    variant="caption"
+                    display="block"
+                    color="textSecondary"
+                    gutterBottom
+                  >
+                    {atContributionLimit
+                      ? `A Traditional contribution of ${formatCurrency(results.traditionalContribution)} cuts this year's tax by ${formatCurrency(results.taxSavings)}. The tool assumes you invest that in a taxable brokerage account.`
+                      : `The tax savings let you put ${formatCurrency(results.traditionalContribution)} in a Traditional account for the same take-home pay.`}
+                  </Typography>
+                  {atContributionLimit && (
+                    <NumberField
+                      label="Capital gains tax rate (%)"
+                      value={results.capitalGainsRate}
+                      onValueChange={setCustomGainsRate}
+                      min={0}
+                      max={100}
+                      fullWidth
+                      size="small"
+                      sx={{ mt: 1 }}
+                      helperText={
+                        customGainsRate === null && taxInputMode === "income"
+                          ? "Estimated from your retirement income and state"
+                          : undefined
+                      }
+                    />
+                  )}
+                  {atContributionLimit &&
+                    customGainsRate !== null &&
+                    taxInputMode === "income" && (
+                      <Button
+                        size="small"
+                        onClick={() => setCustomGainsRate(null)}
+                      >
+                        Use the estimated rate
+                      </Button>
+                    )}
                 </Box>
+                <EligibilityAlerts
+                  eligibility={eligibility}
+                  accountType={accountType}
+                  amount={Math.max(
+                    investmentAmount,
+                    results.traditionalContribution,
+                  )}
+                />
               </Grid>
 
               <Grid size={{ xs: 12, sm: 6 }}>
@@ -485,16 +739,35 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
               </Grid>
             </Grid>
           </InputSection>
+          {showsResultBar && (
+            <Paper
+              role="status"
+              elevation={8}
+              sx={{
+                position: "sticky",
+                bottom: 8,
+                zIndex: 1,
+                mt: 1,
+                px: 2,
+                py: 1,
+                textAlign: "center",
+                border: "1px solid rgba(212, 175, 87, 0.4)",
+              }}
+            >
+              <Typography variant="subtitle2" color="primary">
+                {resultTitle}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {resultLabel}
+              </Typography>
+            </Paper>
+          )}
         </Grid>
 
         <Grid size={{ xs: 12, md: 7 }}>
           <Box sx={{ position: "sticky", top: "1rem" }}>
             <ResultCard
-              title={
-                results.higherValueStrategy === "Equal"
-                  ? "Both come out the same"
-                  : `${results.higherValueStrategy} comes out ahead`
-              }
+              title={resultTitle}
               icon={<Timeline />}
               value={
                 results.higherValueStrategy === "Traditional"
@@ -502,13 +775,9 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                   : results.rothFutureNet
               }
               subtitle={`Value after tax in ${yearsToGrow} ${yearsToGrow === 1 ? "year" : "years"}`}
-              label={
-                results.higherValueStrategy === "Equal"
-                  ? "You'd have the same amount either way"
-                  : `$${Math.round(results.difference).toLocaleString()} more than ${results.higherValueStrategy === "Roth" ? "Traditional" : "Roth"}`
-              }
+              label={resultLabel}
             >
-              <Grid container spacing={2} sx={{ mb: 2 }}>
+              <Grid container spacing={2} sx={{ mt: 1, mb: 2 }}>
                 <Grid size={{ xs: 6 }}>
                   <Box
                     sx={{
@@ -522,9 +791,11 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                       Now
                     </Typography>
                     <Typography variant="h6">
-                      {(results.currentMarginalRate * 100).toFixed(1)}%
+                      {(results.currentRate * 100).toFixed(1)}%
                     </Typography>
-                    <Typography variant="caption">Marginal tax rate</Typography>
+                    <Typography variant="caption">
+                      Tax rate on contribution
+                    </Typography>
                   </Box>
                 </Grid>
                 <Grid size={{ xs: 6 }}>
@@ -542,7 +813,9 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                     <Typography variant="h6">
                       {(results.futureRate * 100).toFixed(1)}%
                     </Typography>
-                    <Typography variant="caption">Marginal tax rate</Typography>
+                    <Typography variant="caption">
+                      Tax rate on withdrawals
+                    </Typography>
                   </Box>
                 </Grid>
               </Grid>

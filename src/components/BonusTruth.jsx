@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { NumberField } from "./common/NumberField";
 import {
   Box,
@@ -14,15 +14,37 @@ import { DARK_CHART_THEME } from "../utils/chartConfig";
 import { formatCurrency } from "../utils/formatters";
 import {
   analyzeBonus,
+  bonusTaxByBracket,
   SUPPLEMENTAL_THRESHOLD,
 } from "../utils/bonusWithholding";
 import { FilingStatusEnum, FILING_STATUS_VALUES } from "../constants";
-import { useUrlState, numberParam, enumParam } from "./common/useUrlState";
+import { numberParam, enumParam } from "./common/useUrlState";
+import { updateSearchParams } from "../utils/urlParams";
 import { usePageMeta } from "./common/usePageMeta";
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
 
 const CENTS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+const UP_TO_CENTS = { maximumFractionDigits: 2 };
+
+const INPUT_KEYS = ["annualSalary", "bonusAmount", "filingStatus"];
+
+/**
+ * Links made before the starting example changed leave out any input that was
+ * never edited, so a link with only some inputs still gets the old defaults.
+ */
+function readInputs(searchParams) {
+  const isLink = INPUT_KEYS.some((key) => searchParams?.has(key));
+  const [salary, bonus] = isLink ? [75000, 5000] : [60000, 10000];
+  return {
+    annualSalary: numberParam(salary, { min: 0 })(searchParams, "annualSalary"),
+    bonusAmount: numberParam(bonus, { min: 0 })(searchParams, "bonusAmount"),
+    filingStatus: enumParam(FILING_STATUS_VALUES, FilingStatusEnum.SINGLE.name)(
+      searchParams,
+      "filingStatus",
+    ),
+  };
+}
 
 export function BonusTruth({
   searchParams,
@@ -35,45 +57,39 @@ export function BonusTruth({
       "See how much federal income tax you actually owe on a bonus, and whether the amount withheld means a refund or a bill.",
   });
 
-  const url = { searchParams, setSearchParams };
-  const [annualSalary, setAnnualSalary] = useUrlState(
-    url,
-    "annualSalary",
-    numberParam(75000, { min: 0 }),
-  );
-  const [bonusAmount, setBonusAmount] = useUrlState(
-    url,
-    "bonusAmount",
-    numberParam(5000, { min: 0 }),
-  );
-  const [filingStatus, setFilingStatus] = useUrlState(
-    url,
-    "filingStatus",
-    enumParam(FILING_STATUS_VALUES, FilingStatusEnum.SINGLE.name),
-  );
+  const [inputs, setInputs] = useState(() => readInputs(searchParams));
+  const { annualSalary, bonusAmount, filingStatus } = inputs;
+  // Not useUrlState: every edit writes all three inputs, so new links never
+  // depend on the defaults.
+  const updateInputs = (changes) => {
+    const next = { ...inputs, ...changes };
+    setInputs(next);
+    updateSearchParams(searchParams, setSearchParams, next);
+  };
 
-  const results = useMemo(
-    () => analyzeBonus({ annualSalary, bonusAmount, filingStatus }),
-    [annualSalary, bonusAmount, filingStatus],
-  );
+  const results = useMemo(() => analyzeBonus(inputs), [inputs]);
+  const brackets = useMemo(() => bonusTaxByBracket(inputs), [inputs]);
 
   const hasBonus = bonusAmount > 0;
-  const withheldRate = hasBonus
-    ? ((results.withheldOnBonus / bonusAmount) * 100).toFixed(1)
-    : null;
-  const isExact = Math.abs(results.difference) < 0.01;
-  const isRefund = !isExact && results.difference > 0;
-  const absDifference = Math.abs(results.difference);
+  const isOverThreshold = bonusAmount > SUPPLEMENTAL_THRESHOLD;
+  // Compare whole dollars, so the result always matches the amounts shown.
+  const withheld = Math.round(results.withheldOnBonus);
+  const owed = Math.round(results.actualTaxOnBonus);
+  const isExact = withheld === owed;
+  const isRefund = withheld > owed;
+
+  const isJoint = filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name;
+  const incomeLabel = isJoint
+    ? "Household income before the bonus"
+    : "Your income before the bonus";
+  const incomeHelp = `${isJoint ? "Add both spouses' pay for the year" : "Your pay for the year"}, plus other income such as interest. Leave out pre-tax 401(k) contributions and long-term gains.`;
 
   const chartData = useMemo(
     () => ({
       labels: ["Federal income tax on your bonus"],
       datasets: [
         {
-          label:
-            bonusAmount > SUPPLEMENTAL_THRESHOLD
-              ? "Withheld (22%, then 37% over $1M)"
-              : "Withheld (flat 22%)",
+          label: "Withheld at the flat rate",
           data: [results.withheldOnBonus],
           backgroundColor: "rgba(255, 99, 132, 0.7)",
         },
@@ -84,7 +100,7 @@ export function BonusTruth({
         },
       ],
     }),
-    [bonusAmount, results.withheldOnBonus, results.actualTaxOnBonus],
+    [results.withheldOnBonus, results.actualTaxOnBonus],
   );
 
   const chartOptions = useMemo(
@@ -157,6 +173,7 @@ export function BonusTruth({
                   component="h1"
                   sx={{
                     fontWeight: "bold",
+                    fontSize: { xs: "1.8rem", sm: "3rem" },
                     background:
                       "linear-gradient(45deg, #FE6B8B 30%, #FF8E53 90%)",
                     WebkitBackgroundClip: "text",
@@ -174,28 +191,26 @@ export function BonusTruth({
           </Grid>
           <Typography variant="body1" color="text.secondary" sx={{ mt: 2 }}>
             Your bonus is <strong>taxed as ordinary income</strong>, just like
-            your salary. But employers can withhold federal income tax from it
-            at a flat rate: 22% on the first $1M and 37% above that. That
-            withholding is only a <em>prepayment</em> and ignores your tax
-            bracket, so you may get some back or owe more when you file. Social
-            Security and Medicare taxes are withheld separately and aren't
-            included here.
+            your salary. But many employers withhold federal income tax from it
+            at a flat 22%, whatever your tax bracket, so you may get some back
+            or owe more when you file. Social Security, Medicare and state taxes
+            aren't included here.
           </Typography>
         </Grid>
 
         <Grid size={{ xs: 12, md: 5 }}>
-          <Paper elevation={4} sx={{ p: 4, borderRadius: 3 }}>
+          <Paper elevation={4} sx={{ p: { xs: 2.5, sm: 4 }, borderRadius: 3 }}>
             <Typography variant="h6" gutterBottom fontWeight="600">
               Your details
             </Typography>
             <Box
-              sx={{ display: "flex", flexDirection: "column", gap: 4, mt: 2 }}
+              sx={{ display: "flex", flexDirection: "column", gap: 3, mt: 2 }}
             >
               <TextField
                 label="Filing status"
                 select
                 value={filingStatus}
-                onChange={(e) => setFilingStatus(e.target.value)}
+                onChange={(e) => updateInputs({ filingStatus: e.target.value })}
                 fullWidth
                 variant="outlined"
               >
@@ -207,68 +222,47 @@ export function BonusTruth({
               </TextField>
 
               <Box>
-                <Typography
-                  gutterBottom
-                  variant="subtitle2"
-                  color="text.secondary"
-                >
-                  Annual salary
-                </Typography>
-                <Typography variant="h5" fontWeight="500" gutterBottom>
-                  ${annualSalary.toLocaleString()}
-                </Typography>
+                <NumberField
+                  label={incomeLabel}
+                  helperText={incomeHelp}
+                  value={annualSalary}
+                  onValueChange={(value) =>
+                    updateInputs({ annualSalary: value })
+                  }
+                  min={0}
+                  fullWidth
+                  InputProps={{ startAdornment: "$" }}
+                />
                 <Slider
-                  aria-label="Annual salary"
+                  aria-label={incomeLabel}
                   value={annualSalary}
                   min={0}
                   max={500000}
                   step={1000}
-                  onChange={(e, val) => {
-                    setAnnualSalary(val);
-                  }}
+                  onChange={(e, value) => updateInputs({ annualSalary: value })}
                   sx={{ color: "primary.main" }}
-                />
-                <NumberField
-                  value={annualSalary}
-                  onValueChange={setAnnualSalary}
-                  min={0}
-                  size="small"
-                  fullWidth
-                  inputProps={{ "aria-label": "Annual salary" }}
-                  InputProps={{ startAdornment: "$" }}
                 />
               </Box>
 
               <Box>
-                <Typography
-                  gutterBottom
-                  variant="subtitle2"
-                  color="text.secondary"
-                >
-                  Bonus amount
-                </Typography>
-                <Typography variant="h5" fontWeight="500" gutterBottom>
-                  ${bonusAmount.toLocaleString()}
-                </Typography>
+                <NumberField
+                  label="Bonus amount"
+                  value={bonusAmount}
+                  onValueChange={(value) =>
+                    updateInputs({ bonusAmount: value })
+                  }
+                  min={0}
+                  fullWidth
+                  InputProps={{ startAdornment: "$" }}
+                />
                 <Slider
                   aria-label="Bonus amount"
                   value={bonusAmount}
                   min={0}
                   max={100000}
                   step={500}
-                  onChange={(e, val) => {
-                    setBonusAmount(val);
-                  }}
+                  onChange={(e, value) => updateInputs({ bonusAmount: value })}
                   sx={{ color: "secondary.main" }}
-                />
-                <NumberField
-                  value={bonusAmount}
-                  onValueChange={setBonusAmount}
-                  min={0}
-                  size="small"
-                  fullWidth
-                  inputProps={{ "aria-label": "Bonus amount" }}
-                  InputProps={{ startAdornment: "$" }}
                 />
               </Box>
             </Box>
@@ -282,7 +276,7 @@ export function BonusTruth({
               <Paper
                 elevation={0}
                 sx={{
-                  p: 4,
+                  p: { xs: 3, sm: 4 },
                   borderRadius: 4,
                   borderLeft: `6px solid ${isExact ? "#60a5fa" : isRefund ? "#66bb6a" : "#ffa726"}`,
                   background: isExact
@@ -311,7 +305,7 @@ export function BonusTruth({
                     {!hasBonus
                       ? "No bonus entered"
                       : isExact
-                        ? "Exact match"
+                        ? "About even"
                         : isRefund
                           ? "Estimated refund"
                           : "Estimated tax bill"}
@@ -321,6 +315,7 @@ export function BonusTruth({
                     fontWeight="800"
                     sx={{
                       my: 1,
+                      fontSize: { xs: "2.25rem", sm: "3rem" },
                       color: isExact
                         ? "#bfdbfe"
                         : isRefund
@@ -328,7 +323,7 @@ export function BonusTruth({
                           : "#ffcc80",
                     }}
                   >
-                    {formatCurrency(absDifference, CENTS)}
+                    {formatCurrency(Math.abs(withheld - owed))}
                   </Typography>
                   <Typography
                     variant="body1"
@@ -337,10 +332,10 @@ export function BonusTruth({
                     {!hasBonus
                       ? "Enter a bonus amount to compare its withholding with the tax it adds."
                       : isExact
-                        ? `Your bonus is taxed at ${results.marginalRate.toFixed(1)}%, the same rate that was withheld. You won't owe more or get any back.`
+                        ? `If your employer uses the flat rate, about ${formatCurrency(withheld)} is withheld, which is what your bonus adds to your federal income tax. The bonus alone shouldn't change your refund or bill.`
                         : isRefund
-                          ? `${withheldRate}% was withheld, but your bonus is taxed at only ${results.marginalRate.toFixed(1)}%. You'd usually get the difference back when you file.`
-                          : `${withheldRate}% was withheld, but your bonus is taxed at ${results.marginalRate.toFixed(1)}%. You'd owe the difference when you file, unless your other withholding covers it.`}
+                          ? `If your employer uses the flat rate, ${formatCurrency(withheld)} is withheld, but your bonus adds only ${formatCurrency(owed)} to your federal income tax. You'd usually get the difference back when you file.`
+                          : `If your employer uses the flat rate, ${formatCurrency(withheld)} is withheld, but your bonus adds ${formatCurrency(owed)} to your federal income tax. You'd owe the difference when you file, unless your other withholding covers it.`}
                   </Typography>
                 </Box>
                 {/* Subtle background glow */}
@@ -367,7 +362,11 @@ export function BonusTruth({
             <Grid size={{ xs: 12 }}>
               <Paper elevation={2} sx={{ p: 3, borderRadius: 3 }}>
                 <Box sx={{ height: 320 }}>
-                  <Bar data={chartData} options={chartOptions} />
+                  <Bar
+                    data={chartData}
+                    options={chartOptions}
+                    aria-label={`Bar chart: ${formatCurrency(withheld)} withheld at the flat rate, ${formatCurrency(owed)} actually owed`}
+                  />
                 </Box>
               </Paper>
             </Grid>
@@ -385,44 +384,69 @@ export function BonusTruth({
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography variant="caption" color="text.secondary">
-                      Withheld from your bonus
+                      Withheld at the flat rate
                     </Typography>
                     <Typography variant="h6">
-                      {bonusAmount > SUPPLEMENTAL_THRESHOLD
-                        ? "22%, then 37%"
-                        : "Flat 22%"}
+                      {formatCurrency(results.withheldOnBonus, CENTS)}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      {bonusAmount > SUPPLEMENTAL_THRESHOLD ? (
-                        <>
-                          $1M at 22% + $
-                          {(
-                            bonusAmount - SUPPLEMENTAL_THRESHOLD
-                          ).toLocaleString()}{" "}
-                          at 37%
-                        </>
-                      ) : (
-                        `22% of $${bonusAmount.toLocaleString()}`
-                      )}
-                      {" = "}
-                      <strong>
-                        {formatCurrency(results.withheldOnBonus, CENTS)}
-                      </strong>
+                      {formatCurrency(
+                        Math.min(bonusAmount, SUPPLEMENTAL_THRESHOLD),
+                        UP_TO_CENTS,
+                      )}{" "}
+                      at 22%
                     </Typography>
+                    {isOverThreshold && (
+                      <Typography variant="body2" color="text.secondary">
+                        {formatCurrency(
+                          bonusAmount - SUPPLEMENTAL_THRESHOLD,
+                          UP_TO_CENTS,
+                        )}{" "}
+                        at 37%
+                      </Typography>
+                    )}
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography variant="caption" color="text.secondary">
                       What you actually owe on it
                     </Typography>
                     <Typography variant="h6">
-                      {results.marginalRate.toFixed(2)}% on average
+                      {formatCurrency(results.actualTaxOnBonus, CENTS)}
+                    </Typography>
+                    {brackets.map(({ rate, amount, tax }) => (
+                      <Typography
+                        key={rate}
+                        variant="body2"
+                        color="text.secondary"
+                      >
+                        {rate === 0
+                          ? `${formatCurrency(amount, UP_TO_CENTS)} covered by the standard deduction`
+                          : `${formatCurrency(amount, UP_TO_CENTS)} at ${Math.round(rate * 100)}% = ${formatCurrency(tax, CENTS)}`}
+                      </Typography>
+                    ))}
+                  </Grid>
+                  <Grid size={{ xs: 12 }}>
+                    <Typography variant="subtitle2" gutterBottom>
+                      If your employer doesn't use the flat rate
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      {results.marginalRate.toFixed(2)}% of $
-                      {bonusAmount.toLocaleString()} ={" "}
-                      <strong>
-                        {formatCurrency(results.actualTaxOnBonus, CENTS)}
-                      </strong>
+                      Some employers add the bonus to a regular paycheck and
+                      withhold based on your W-4, as if you earned that much
+                      every pay period. That can take out much more or less than
+                      22%. The tax you owe on the bonus stays the same. Only
+                      your refund or bill changes.
+                    </Typography>
+                  </Grid>
+                  <Grid size={{ xs: 12 }}>
+                    <Typography variant="subtitle2" gutterBottom>
+                      When 37% is withheld
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      The 37% rate starts once your bonuses, commissions and
+                      similar extra pay from one employer pass $1M in a calendar
+                      year. This page counts only the bonus you enter, so expect
+                      more to be withheld if earlier pay already used up some of
+                      that $1M and this bonus takes you past it.
                     </Typography>
                   </Grid>
                 </Grid>

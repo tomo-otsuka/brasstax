@@ -27,6 +27,66 @@ const stateTax = (state, filingStatus, wages, gains = {}) =>
 const longTerm = (amount) => ({ longTermCapitalGains: amount });
 const shortTerm = (amount) => ({ shortTermCapitalGains: amount });
 
+const jointTax = (state, p1, p2) => stateTax(state, JOINT, { p1, p2 });
+
+describe("two-earner couples", () => {
+  test("Alabama and Massachusetts count each spouse's payroll tax", () => {
+    expect(jointTax("ALABAMA", 300000, 300000)).toBeCloseTo(
+      2 * stateTax("ALABAMA", SINGLE, 300000),
+    );
+    // $2,000 a person, only for a spouse who paid it
+    expect(jointTax("MASSACHUSETTS", 150000, 0)).toBeCloseTo(
+      0.05 * (150000 - 8800 - 2000),
+    );
+    expect(jointTax("MASSACHUSETTS", 75000, 75000)).toBeCloseTo(
+      0.05 * (150000 - 8800 - 4000),
+    );
+  });
+
+  // How much less the couple owes than one earner with the same total.
+  test.each([
+    ["OHIO", 75000, 75000, 0.05 * (332 + 0.0275 * (146200 - 26050))],
+    ["OHIO", 200000, 200000, 0.05 * (332 + 0.0275 * (396200 - 26050))],
+    ["OHIO", 250000, 250000, 0],
+    ["OHIO", 149900, 100, 0],
+    ["SOUTH_CAROLINA", 100000, 30000, 210],
+    ["SOUTH_CAROLINA", 100000, 90000, 350],
+    ["WISCONSIN", 100000, 10000, 300],
+    ["WISCONSIN", 100000, 90000, 480],
+    ["VIRGINIA", 100000, 90000, 257.5],
+    ["VIRGINIA", 100000, 0, 0],
+    ["MARYLAND", 60000, 50000, 0.0475 * 1200],
+    ["MARYLAND", 100000, 0, 0],
+  ])("%s: %d and %d save %d", (state, p1, p2, saving) => {
+    expect(jointTax(state, p1 + p2, 0) - jointTax(state, p1, p2)).toBeCloseTo(
+      saving,
+    );
+  });
+
+  test("Minnesota's marriage credit matches its worked example", () => {
+    // Schedule M1MA (2026): lower earner 47,500 and 164,000 of taxable income
+    const other = 164000 + 30600 - 47500;
+    expect(
+      jointTax("MINNESOTA", 194600, 0) - jointTax("MINNESOTA", other, 47500),
+    ).toBeCloseTo(8.86); // 8.85 on the form, which rounds each step
+    expect(
+      jointTax("MINNESOTA", 600000, 0) - jointTax("MINNESOTA", 300000, 300000),
+    ).toBeLessThanOrEqual(1894);
+  });
+
+  test("a joint total without a split is taxed as one earner's", () => {
+    STATE_VALUES.forEach((state) => {
+      const tax = (ordinaryIncome) =>
+        calculateTax({
+          jurisdiction: state,
+          filingStatus: JOINT,
+          ordinaryIncome,
+        })["Total Tax"];
+      expect(tax(150000)).toBeCloseTo(tax({ p1: 150000, p2: 0 }));
+    });
+  });
+});
+
 describe("state income tax rules", () => {
   // Worked by hand from the state rules linked in stateTaxRules.js.
   test.each([

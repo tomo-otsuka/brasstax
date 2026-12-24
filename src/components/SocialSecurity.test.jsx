@@ -8,7 +8,7 @@ jest.mock("react-chartjs-2", () => ({
 }));
 
 describe("SocialSecurity Component", () => {
-  test("renders claiming analyzer, loads 2026 max PIA ($4,152) on Max Earner persona, and shows 2026 solvency tab", () => {
+  test("renders claiming analyzer, loads 2027 max benefit ($4,188) on Max Earner persona, and shows 2026 solvency tab", () => {
     const searchParams = new URLSearchParams({ persona: "highEarner" });
     render(
       <SocialSecurity
@@ -18,8 +18,8 @@ describe("SocialSecurity Component", () => {
       />,
     );
 
-    expect(screen.getByLabelText(/Full monthly benefit/i)).toHaveValue(4152);
-    expect(screen.getByText(/^\$4,152/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Full monthly benefit/i)).toHaveValue(4188);
+    expect(screen.getByText(/^\$4,188/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: /Trust funds/i }));
 
@@ -52,5 +52,43 @@ describe("SocialSecurity Component", () => {
     expect(
       screen.getByRole("heading", { name: /When the trust funds run out/i }),
     ).toBeInTheDocument();
+  });
+
+  test("a link made after one edit reopens with the same inputs", () => {
+    const setSearchParams = jest.fn();
+    const { unmount } = render(
+      <SocialSecurity
+        searchParams={new URLSearchParams()}
+        setSearchParams={setSearchParams}
+        showSnackbar={jest.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText(/Age you expect to live to/i), {
+      target: { value: "90" },
+    });
+    const link = setSearchParams.mock.calls.at(-1)[0];
+    unmount();
+
+    render(
+      <SocialSecurity
+        searchParams={link}
+        setSearchParams={jest.fn()}
+        showSnackbar={jest.fn()}
+      />,
+    );
+    expect(screen.getByLabelText(/Full monthly benefit/i)).toHaveValue(2000);
+    expect(screen.getByLabelText(/Age you expect to live to/i)).toHaveValue(90);
+  });
+
+  test("handles a zero benefit and a full retirement age with months", () => {
+    render(
+      <SocialSecurity
+        searchParams={new URLSearchParams("persona=custom&pia=0&fra=66-8")}
+        setSearchParams={jest.fn()}
+        showSnackbar={jest.fn()}
+      />,
+    );
+    expect(screen.getByText("Enter your monthly benefit")).toBeInTheDocument();
+    expect(screen.getByText("Claim at 66 and 8 months")).toBeInTheDocument();
   });
 });
