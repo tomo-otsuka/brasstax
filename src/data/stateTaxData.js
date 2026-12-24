@@ -1283,6 +1283,12 @@ export const STATE_TAX_DATA = {
       { bracketStart: 290000, rate: 0.07 },
       { bracketStart: 0, rate: 0 },
     ],
+    // Spouses share one $290,000 deduction even on separate returns.
+    separate_long_term_capital_gains_brackets: [
+      { bracketStart: 1145000, rate: 0.099 },
+      { bracketStart: 145000, rate: 0.07 },
+      { bracketStart: 0, rate: 0 },
+    ],
     property_tax_rate: 0.0075,
     sales_tax_rate: 0.0957,
   },
