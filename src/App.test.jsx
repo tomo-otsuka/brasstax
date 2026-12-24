@@ -25,8 +25,9 @@ const renderAt = (hash) => {
 };
 
 // Label and text lookups: role lookups are slow on whole pages in jsdom.
-// The slider and the text field share a label; the field comes second.
-const salaryField = () => screen.getAllByLabelText("Annual salary")[1];
+// The text field and the slider share a label; the field comes first.
+const salaryField = () =>
+  screen.getAllByLabelText("Your income before the bonus")[0];
 const navTab = (label) => screen.getAllByText(label)[0];
 
 describe("App routing", () => {
@@ -78,13 +79,13 @@ describe("App routing", () => {
     await waitForToolTitle();
     expect(salaryField()).toHaveValue(300000);
     fireEvent.click(navTab("Bonus Truth"));
-    await waitFor(() => expect(salaryField()).toHaveValue(75000));
+    await waitFor(() => expect(salaryField()).toHaveValue(60000));
   });
 
   test("a link to the open page, pasted in the same tab, loads its inputs", async () => {
     renderAt("#/bonus-truth");
     await waitForToolTitle();
-    expect(salaryField()).toHaveValue(75000);
+    expect(salaryField()).toHaveValue(60000);
     window.location.hash = "#/bonus-truth?annualSalary=300000";
     await waitFor(() => expect(salaryField()).toHaveValue(300000));
     window.location.hash = "#/bonus-truth?annualSalary=90000";

@@ -13,21 +13,58 @@ describe("BonusTruth Component", () => {
     expect(screen.getByText("The Truth About Your Bonus")).toBeInTheDocument();
   });
 
-  test("calculates exact withholding match for default values ($75k Single + $5k bonus)", () => {
+  const renderWith = (query) =>
+    render(<BonusTruth searchParams={new URLSearchParams(query)} />);
+
+  test("opens on an example with a refund, split by bracket", () => {
     render(<BonusTruth />);
 
-    // 2026 Single: $75k - $16,100 = $58,900 taxable (in 22% bracket: $50,400–$105,700)
-    // Marginal federal income tax on $5,000 bonus = $1,100 (22%), matching 22% withholding
-    expect(screen.getByText(/Exact match/i)).toBeInTheDocument();
+    // $60k - $16,100 = $43,900 taxable, so $6,500 of the $10k bonus is taxed at
+    // 12% and the rest at 22%.
+    expect(screen.getByText("Estimated refund")).toBeInTheDocument();
+    expect(screen.getByText("$650")).toBeInTheDocument();
+    expect(screen.getByText("$6,500 at 12% = $780.00")).toBeInTheDocument();
+    expect(screen.getByText("$3,500 at 22% = $770.00")).toBeInTheDocument();
+  });
 
-    const spinbuttons = screen.getAllByRole("spinbutton");
-    const salaryInput = spinbuttons[0];
+  test("older links that left out unedited inputs keep their numbers", () => {
+    renderWith("bonusAmount=6000");
+    expect(screen.getAllByRole("spinbutton")[0]).toHaveValue(75000);
+    expect(screen.getByText("About even")).toBeInTheDocument();
+  });
 
-    expect(salaryInput).toHaveValue(75000);
+  test("an edit writes every input to the link", () => {
+    const setSearchParams = jest.fn();
+    render(
+      <BonusTruth
+        searchParams={new URLSearchParams()}
+        setSearchParams={setSearchParams}
+      />,
+    );
+    fireEvent.change(screen.getAllByRole("spinbutton")[1], {
+      target: { value: "7000" },
+    });
+    expect(setSearchParams.mock.calls[0][0].toString()).toBe(
+      "annualSalary=60000&bonusAmount=7000&filingStatus=single",
+    );
+  });
 
-    // Change Salary to 30000 (12% bracket -> refund)
-    fireEvent.change(salaryInput, { target: { value: "30000" } });
-    expect(screen.getByText(/ESTIMATED REFUND/i)).toBeInTheDocument();
+  test("asks joint filers for household income", () => {
+    renderWith("filingStatus=married-filing-jointly");
+    expect(
+      screen.getByRole("spinbutton", {
+        name: "Household income before the bonus",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Add both spouses' pay/)).toBeInTheDocument();
+  });
+
+  test("the explanation agrees with a small difference", () => {
+    renderWith("annualSalary=116850&bonusAmount=5000");
+    expect(screen.getByText("$1")).toBeInTheDocument();
+    expect(
+      screen.getByText(/\$1,100 is withheld, but your bonus adds \$1,101 to/),
+    ).toBeInTheDocument();
   });
 
   test("calculates underpayment correctly", () => {
@@ -54,17 +91,10 @@ describe("BonusTruth Component", () => {
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
   });
 
-  test("quotes the blended withholding rate for bonuses over $1M", () => {
-    render(
-      <BonusTruth
-        searchParams={
-          new URLSearchParams("annualSalary=700000&bonusAmount=3000000")
-        }
-      />,
-    );
-    // ($1M * 22% + $2M * 37%) / $3M
-    expect(
-      screen.getByText(/32.0% was withheld, but your bonus is taxed at/),
-    ).toBeInTheDocument();
+  test("splits the withholding on bonuses over $1M", () => {
+    renderWith("annualSalary=700000&bonusAmount=3000000");
+    expect(screen.getByText("$1,000,000 at 22%")).toBeInTheDocument();
+    expect(screen.getByText("$2,000,000 at 37%")).toBeInTheDocument();
+    expect(screen.getByText("$960,000.00")).toBeInTheDocument();
   });
 });
