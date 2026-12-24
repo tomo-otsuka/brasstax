@@ -1,7 +1,11 @@
-import { calculateClaimingScenarios } from "./socialSecurity";
+import {
+  calculateClaimingScenarios,
+  formatAge,
+  FULL_RETIREMENT_AGES,
+} from "./socialSecurity";
 
 describe("calculateClaimingScenarios", () => {
-  const base = { pia: 2000, fra: 67, cola: 0, lifeExpectancy: 85 };
+  const base = { pia: 2000, fraMonths: 67 * 12, lifeExpectancy: 85 };
 
   test("computes monthly benefits for each claiming age", () => {
     const r = calculateClaimingScenarios(base);
@@ -10,39 +14,65 @@ describe("calculateClaimingScenarios", () => {
     expect(r.benefit70).toBeCloseTo(2480); // 3 years x 8% delayed credits
   });
 
-  test("uses a 25% early reduction when FRA is 66", () => {
-    const r = calculateClaimingScenarios({ ...base, fra: 66 });
-    expect(r.benefit62).toBeCloseTo(1500);
-    expect(r.benefit70).toBeCloseTo(2640);
+  test.each([
+    ["66-6", 0.725, 1.28],
+    ["66-8", 0.71667, 1.26667],
+    ["66-10", 0.70833, 1.25333],
+  ])("uses SSA's factors for full retirement age %s", (key, early, late) => {
+    const r = calculateClaimingScenarios({
+      ...base,
+      pia: 1,
+      fraMonths: FULL_RETIREMENT_AGES[key].months,
+    });
+    expect(r.benefit62).toBeCloseTo(early, 4);
+    expect(r.benefit70).toBeCloseTo(late, 4);
   });
 
-  test("accumulates benefits from each claiming age through life expectancy", () => {
+  test("pays from each claiming age until the last birthday", () => {
     const r = calculateClaimingScenarios(base);
     expect(r.labels[0]).toBe(62);
-    expect(r.labels[r.labels.length - 1]).toBe(85);
-    // 24 years at age 62+, 19 years at 67+, 16 years at 70+ (no COLA)
-    expect(r.final62).toBeCloseTo(1400 * 12 * 24);
-    expect(r.finalFra).toBeCloseTo(2000 * 12 * 19);
-    expect(r.final70).toBeCloseTo(2480 * 12 * 16);
-    expect(r.dataFra.slice(0, 5)).toEqual([0, 0, 0, 0, 0]);
+    expect(r.labels.at(-1)).toBe(85);
+    expect(r.final62).toBeCloseTo(1400 * 12 * 23);
+    expect(r.finalFra).toBeCloseTo(2000 * 12 * 18);
+    expect(r.final70).toBeCloseTo(2480 * 12 * 15);
+    expect(r.dataFra.slice(0, 6)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(r.data70.at(-1)).toBe(r.final70);
   });
 
-  test("finds break-even ages and the best strategy", () => {
+  test("finds break-even ages to the month", () => {
     const r = calculateClaimingScenarios(base);
-    expect(r.breakEven62vsFra).toBe(78);
-    expect(r.breakEvenFravs70).toBe(82);
-    expect(r.bestStrategy).toBe("Claim at 70");
-    expect(r.highestValue).toBe(r.final70);
+    // The totals tie at 78 and 8 months, and at 82 and 6 months.
+    expect(formatAge(r.breakEven62vsFra)).toBe("78 and 9 months");
+    expect(formatAge(r.breakEvenFravs70)).toBe("82 and 7 months");
   });
 
-  test("favors claiming at 62 for a short life expectancy", () => {
-    const r = calculateClaimingScenarios({ ...base, lifeExpectancy: 72 });
-    expect(r.bestStrategy).toBe("Claim at 62");
+  test.each([
+    [74, "Claim at 62"],
+    [78, "Claim at 62"],
+    [79, "Claim at full retirement age"],
+    [80, "Claim at full retirement age"],
+    [82, "Claim at full retirement age"],
+    [83, "Claim at 70"],
+  ])("living to %i favors: %s", (lifeExpectancy, best) => {
+    const r = calculateClaimingScenarios({ ...base, lifeExpectancy });
+    expect(r.bestStrategy).toBe(best);
+  });
+
+  test("leaves out break-evens past life expectancy", () => {
+    const r = calculateClaimingScenarios({ ...base, lifeExpectancy: 80 });
+    expect(r.breakEven62vsFra).not.toBeNull();
     expect(r.breakEvenFravs70).toBeNull();
   });
 
-  test("applies COLA growth from age 62", () => {
-    const r = calculateClaimingScenarios({ ...base, cola: 2 });
-    expect(r.data62[1] - r.data62[0]).toBeCloseTo(1400 * 12 * 1.02);
+  test("recommends nothing when the benefit is zero", () => {
+    const r = calculateClaimingScenarios({ ...base, pia: 0 });
+    expect(r.bestStrategy).toBeNull();
+    expect(r.breakEven62vsFra).toBeNull();
+    expect(r.breakEvenFravs70).toBeNull();
   });
+});
+
+test("formatAge spells out months", () => {
+  expect(formatAge(67 * 12)).toBe("67");
+  expect(formatAge(67 * 12 + 1)).toBe("67 and 1 month");
 });

@@ -24,7 +24,11 @@ import {
 } from "@mui/icons-material";
 import { Line } from "react-chartjs-2";
 import { DARK_CHART_THEME } from "../utils/chartConfig";
-import { calculateClaimingScenarios } from "../utils/socialSecurity";
+import {
+  calculateClaimingScenarios,
+  formatAge,
+  FULL_RETIREMENT_AGES,
+} from "../utils/socialSecurity";
 import {
   getEnumParam,
   getNumericParam,
@@ -46,59 +50,85 @@ const SOCIAL_SECURITY_PERSONAS = {
     name: "Average earner",
     icon: <Person fontSize="small" />,
     pia: 2000,
-    fra: 67,
+    fra: "67",
     lifeExpectancy: 85,
-    cola: 2.4,
     description: "Typical lifetime earnings, lives to 85",
   },
   highEarner: {
     name: "Maximum earner",
     icon: <Star fontSize="small" />,
-    pia: 4152,
-    fra: 67,
+    pia: 4188,
+    fra: "67",
     lifeExpectancy: 85,
-    cola: 2.4,
-    description: "Earned the taxable maximum every year (2026 top benefit)",
+    description: "Earned the taxable maximum every year (2027 top benefit)",
   },
   lowEarner: {
     name: "Low earner",
     icon: <People fontSize="small" />,
     pia: 1000,
-    fra: 67,
+    fra: "67",
     lifeExpectancy: 85,
-    cola: 2.4,
     description: "Lower lifetime earnings, lives to 85",
   },
   shortLife: {
     name: "Shorter life",
     icon: <TrendingDown fontSize="small" />,
     pia: 2000,
-    fra: 67,
+    fra: "67",
     lifeExpectancy: 74,
-    cola: 2.4,
     description: "Average earner who lives to 74",
   },
   longLife: {
     name: "Longer life",
     icon: <TrendingUp fontSize="small" />,
     pia: 2000,
-    fra: 67,
+    fra: "67",
     lifeExpectancy: 95,
-    cola: 2.4,
     description: "Average earner who lives to 95",
   },
   custom: {
     name: "Custom",
     icon: <Calculate fontSize="small" />,
     pia: 3000,
-    fra: 67,
+    fra: "67",
     lifeExpectancy: 85,
-    cola: 2.4,
     description: "Enter your own numbers",
   },
 };
 
+const NOT_INCLUDED = [
+  {
+    label: "Benefits for a surviving spouse",
+    detail:
+      "If you're the higher earner, waiting can also raise what your spouse gets after you die.",
+  },
+  {
+    label: "Working while you claim early",
+    detail:
+      "Before the year you reach full retirement age, Social Security holds back $1 for every $2 you earn over $25,560 in 2027. Your benefit is raised later to make up for it.",
+  },
+  {
+    label: "Income tax",
+    detail:
+      "Up to 85% of your benefits can be taxable, depending on your other income.",
+  },
+  {
+    label: "A possible cut in 2032",
+    detail:
+      "If Congress doesn't act before the retirement trust fund runs out, benefits could drop by about 22%. See the Trust funds tab.",
+  },
+  {
+    label: "Investment growth",
+    detail:
+      "Checks you claim early could be invested or used to avoid drawing down savings, which favors claiming earlier.",
+  },
+];
+
 // --- Components ---
+
+// Listed from the most common; keys are what the link stores.
+const FRA_OPTIONS = ["67", "66-10", "66-8", "66-6"];
+const LIFE_EXPECTANCY_BOUNDS = { min: 63, max: 120 };
 
 const SOCIAL_SECURITY_PERSONA_KEYS = Object.keys(SOCIAL_SECURITY_PERSONAS);
 
@@ -128,20 +158,12 @@ export function SocialSecurity({
       { min: 0, max: 20000 },
     ),
   );
-  const [fra, setFra] = useState(() => {
-    const val = getNumericParam(
+  const [fra, setFra] = useState(
+    getEnumParam(
       searchParams,
       "fra",
+      FRA_OPTIONS,
       SOCIAL_SECURITY_PERSONAS[persona].fra,
-    );
-    return val === 66 || val === 67 ? val : 67;
-  });
-  const [cola, setCola] = useState(
-    getNumericParam(
-      searchParams,
-      "cola",
-      SOCIAL_SECURITY_PERSONAS[persona].cola,
-      { min: 0, max: 20 },
     ),
   );
   const [lifeExpectancy, setLifeExpectancy] = useState(
@@ -149,7 +171,7 @@ export function SocialSecurity({
       searchParams,
       "lifeExpectancy",
       SOCIAL_SECURITY_PERSONAS[persona].lifeExpectancy,
-      { min: 62, max: 120 },
+      LIFE_EXPECTANCY_BOUNDS,
     ),
   );
 
@@ -169,27 +191,33 @@ export function SocialSecurity({
       persona: p,
       pia: null,
       fra: null,
-      cola: null,
       lifeExpectancy: null,
     });
     const personaData = SOCIAL_SECURITY_PERSONAS[p];
     setPia(personaData.pia);
     setFra(personaData.fra);
-    setCola(personaData.cola);
     setLifeExpectancy(personaData.lifeExpectancy);
   };
 
   const handleInputChange = (key, value, setter) => {
     setter(value);
     applySearchParams(searchParams, setSearchParams, {
+      // Write every input: "custom" has its own defaults, so a link with only
+      // the edited one would open with different numbers.
+      pia,
+      fra,
+      lifeExpectancy,
       [key]: value,
       persona: "custom",
     });
   };
 
+  const fraMonths = FULL_RETIREMENT_AGES[fra].months;
+  const fraLabel = FULL_RETIREMENT_AGES[fra].label;
+
   const results = useMemo(
-    () => calculateClaimingScenarios({ pia, fra, cola, lifeExpectancy }),
-    [pia, fra, cola, lifeExpectancy],
+    () => calculateClaimingScenarios({ pia, fraMonths, lifeExpectancy }),
+    [pia, fraMonths, lifeExpectancy],
   );
 
   const claimingChartData = useMemo(
@@ -206,7 +234,7 @@ export function SocialSecurity({
           tension: 0.4,
         },
         {
-          label: `Claim at ${fra}`,
+          label: `Claim at ${fraLabel}`,
           data: results.dataFra,
           borderColor: "#d4af57",
           backgroundColor: "rgba(212, 175, 87, 0.12)",
@@ -225,7 +253,7 @@ export function SocialSecurity({
         },
       ],
     }),
-    [results.labels, results.data62, results.dataFra, results.data70, fra],
+    [results.labels, results.data62, results.dataFra, results.data70, fraLabel],
   );
 
   const claimingChartOptions = useMemo(
@@ -239,9 +267,9 @@ export function SocialSecurity({
       plugins: {
         title: {
           display: true,
-          text: "Total benefits received by age",
+          text: "Total benefits received by age, in today's dollars",
           color: DARK_CHART_THEME.titleColor,
-          font: { size: 16 },
+          font: { size: 14 },
         },
         legend: { labels: { color: DARK_CHART_THEME.textColor } },
         tooltip: {
@@ -352,13 +380,14 @@ export function SocialSecurity({
                 <li>
                   <Typography>
                     <strong>Age 62:</strong> The earliest you can claim. Your
-                    benefit is permanently {fra === 67 ? 30 : 25}% lower.
+                    benefit is permanently{" "}
+                    {FULL_RETIREMENT_AGES[fra].reductionAt62}% lower.
                   </Typography>
                 </li>
                 <li>
                   <Typography>
-                    <strong>Full retirement age ({fra}):</strong> You get your
-                    full benefit, which Social Security calls your primary
+                    <strong>Full retirement age ({fraLabel}):</strong> You get
+                    your full benefit, which Social Security calls your primary
                     insurance amount (PIA).
                   </Typography>
                 </li>
@@ -370,6 +399,11 @@ export function SocialSecurity({
                   </Typography>
                 </li>
               </ul>
+              <Typography sx={{ mt: 2 }}>
+                Totals are in today&apos;s dollars and run until the birthday
+                you enter. Yearly cost-of-living adjustments (COLAs) are left
+                out because they only keep your benefit level with prices.
+              </Typography>
             </AccordionDetails>
           </Accordion>
 
@@ -430,21 +464,6 @@ export function SocialSecurity({
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
-                      select
-                      label="Full retirement age"
-                      value={fra}
-                      onChange={(e) =>
-                        handleInputChange("fra", Number(e.target.value), setFra)
-                      }
-                      fullWidth
-                    >
-                      <MenuItem value={66}>66 (born 1943–1954)</MenuItem>
-                      <MenuItem value={67}>67 (born 1960 or later)</MenuItem>
-                    </TextField>
-                  </Grid>
-
-                  <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
                       label="Age you expect to live to"
                       value={lifeExpectancy}
@@ -455,24 +474,27 @@ export function SocialSecurity({
                           setLifeExpectancy,
                         )
                       }
-                      min={62}
-                      max={120}
+                      {...LIFE_EXPECTANCY_BOUNDS}
                       fullWidth
                     />
                   </Grid>
-                  <Grid size={{ xs: 12, sm: 6 }}>
-                    <NumberField
-                      label="Yearly increase (%)"
-                      value={cola}
-                      onValueChange={(v) =>
-                        handleInputChange("cola", v, setCola)
+                  <Grid size={12}>
+                    <TextField
+                      select
+                      label="Full retirement age"
+                      value={fra}
+                      onChange={(e) =>
+                        handleInputChange("fra", e.target.value, setFra)
                       }
-                      min={0}
-                      max={20}
                       fullWidth
-                      inputProps={{ step: 0.1 }}
-                      helperText="Cost-of-living adjustment (COLA)"
-                    />
+                    >
+                      {FRA_OPTIONS.map((key) => (
+                        <MenuItem key={key} value={key}>
+                          {FULL_RETIREMENT_AGES[key].label} (
+                          {FULL_RETIREMENT_AGES[key].born})
+                        </MenuItem>
+                      ))}
+                    </TextField>
                   </Grid>
                 </Grid>
               </InputSection>
@@ -481,10 +503,14 @@ export function SocialSecurity({
             <Grid size={{ xs: 12, md: 7 }}>
               <Box sx={{ position: "sticky", top: "1rem" }}>
                 <ResultCard
-                  title={`Highest total: ${results.bestStrategy}`}
+                  title={
+                    results.bestStrategy
+                      ? `Highest total: ${results.bestStrategy}`
+                      : "Enter your monthly benefit"
+                  }
                   icon={<Timeline />}
-                  value={results.highestValue}
-                  subtitle={`Total benefits by age ${lifeExpectancy}`}
+                  value={Math.round(results.highestValue).toLocaleString()}
+                  subtitle={`Total benefits by age ${lifeExpectancy}, in today's dollars`}
                 >
                   {(results.breakEven62vsFra || results.breakEvenFravs70) && (
                     <Box
@@ -501,8 +527,10 @@ export function SocialSecurity({
                           icon={<Timeline />}
                           sx={{ borderRadius: 2 }}
                         >
-                          <strong>At age {results.breakEven62vsFra},</strong>{" "}
-                          claiming at {fra} pulls ahead of claiming at 62.
+                          <strong>
+                            At age {formatAge(results.breakEven62vsFra)},
+                          </strong>{" "}
+                          claiming at {fraLabel} pulls ahead of claiming at 62.
                         </Alert>
                       )}
                       {results.breakEvenFravs70 && (
@@ -511,8 +539,10 @@ export function SocialSecurity({
                           icon={<TrendingUp />}
                           sx={{ borderRadius: 2 }}
                         >
-                          <strong>At age {results.breakEvenFravs70},</strong>{" "}
-                          claiming at 70 pulls ahead of claiming at {fra}.
+                          <strong>
+                            At age {formatAge(results.breakEvenFravs70)},
+                          </strong>{" "}
+                          claiming at 70 pulls ahead of claiming at {fraLabel}.
                         </Alert>
                       )}
                     </Box>
@@ -557,7 +587,7 @@ export function SocialSecurity({
                         }}
                       >
                         <Typography variant="subtitle2" color="textSecondary">
-                          Claim at {fra}
+                          Claim at {fraLabel}
                         </Typography>
                         <Typography
                           variant="h6"
@@ -617,6 +647,25 @@ export function SocialSecurity({
               </Box>
             </Grid>
           </Grid>
+
+          <Box component="section" sx={{ mt: 4 }}>
+            <Typography variant="h6" component="h2" sx={{ mb: 1 }}>
+              What the totals leave out
+            </Typography>
+            <Box component="ul" sx={{ pl: 2.5, my: 0 }}>
+              {NOT_INCLUDED.map(({ label, detail }) => (
+                <Typography
+                  key={label}
+                  component="li"
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ mb: 1 }}
+                >
+                  <strong>{label}:</strong> {detail}
+                </Typography>
+              ))}
+            </Box>
+          </Box>
         </Box>
       )}
 

@@ -1,5 +1,10 @@
-// Static reference data for the Social Security Claiming Analyzer.
-// Sources: SSA Trustees Reports (2026 current).
+// Static reference data for the Social Security page.
+// Sources:
+// - Trust funds: SSA 2026 Trustees Report, ssa.gov/oact/tr/2026
+// - Returns: SSA Actuarial Note 2025.7, ssa.gov/oact/NOTES/ran7/an2025-7.pdf
+// - Tax rates: ssa.gov/oact/progdata/oasdiRates.html
+// - Past run-out dates: CRS RL33028 table A-1 (1985-2020), then each year's
+//   Trustees Report
 
 export const demographicAnalysis = {
   benefitMost: [
@@ -27,7 +32,7 @@ export const demographicAnalysis = {
     {
       label: "High-earning single workers",
       detail:
-        "The formula replaces only 15% of their top earnings, so they often get back less than they paid, after inflation.",
+        "The formula replaces only 15% of their top earnings, so they often get back less than they paid, counting interest.",
     },
     {
       label: "People who die early",
@@ -45,117 +50,143 @@ export const demographicAnalysis = {
         "Both pay the maximum tax, and neither gets a spousal benefit on top.",
     },
   ],
-  ageGroups: [
-    { age: "62 (earliest)", status: "~30% reduced benefits vs. FRA" },
-    {
-      age: "66–67 (Full Retirement Age)",
-      status: "100% of Primary Insurance Amount (PIA)",
-    },
-    {
-      age: "70 (maximum delay)",
-      status: "~124–132% of PIA (highest possible)",
-    },
-    {
-      age: "50–64 (disability)",
-      status: "DI beneficiaries average ~$1,483/month (2024)",
-    },
-    {
-      age: "Under 18 (children)",
-      status: "Receive ~50% of parent's benefit; average ~$1,000/month",
-    },
-  ],
 };
 
 export const solvencyNumbers = {
   actuarialDeficitPctPayroll: "4.42% of taxable payroll",
   unfundedObligationTrillions:
-    "About $31 trillion over 75 years, in present value",
-  payrollTaxIncreaseNeeded: "From 12.4% to 16.82% (+4.42 percentage points)",
+    "About $29.3 trillion over 75 years, in present value",
+  payrollTaxIncreaseNeeded: "From 12.4% to 16.65% (+4.25 percentage points)",
   benefitReductionNeededPct:
-    "About 28% for everyone right away. With no fix, the cut would be 22% for retirees in 2032, or 17% in 2034 if the funds are combined.",
+    "About 25% for everyone right away. With no fix, the cut would be 22% for retirees in 2032, or 17% in 2034 if the funds are combined.",
 };
 
+// `ratio` uses scheduled benefits. `payableRatio` assumes benefits are cut to
+// what taxes can cover once the trust funds run out. Single workers are men;
+// SSA's ratios for women are higher because they live longer.
 export const roiComparison = [
   {
     group: "Ida May Fuller (first monthly check)",
     ratio: 924,
-    description:
-      "Paid $24.75 and collected $22,888 (about $550 and more than $260,000 in 2024 dollars)",
+    description: "Paid $24.75 and collected $22,888, not counting interest",
   },
   {
-    group: "Average 1940s retiree",
-    ratio: 15,
-    description: "Paid very low tax rates for a short time",
-  },
-  {
-    group: "Low-earning couple today, one earner",
-    ratio: 2.0,
+    group: "Low-earning couple, one earner",
+    ratio: 3.08,
+    payableRatio: 2.69,
     description: "Gets the 90% replacement rate plus a 50% spousal benefit",
   },
   {
-    group: "Average single worker today",
-    ratio: 1.0,
-    description: "Gets back about what they paid in, after inflation",
+    group: "Average single worker",
+    ratio: 1.12,
+    payableRatio: 0.98,
+    description: "Gets back about what they paid in, counting interest",
   },
   {
-    group: "High-earning single worker today",
-    ratio: 0.85,
-    description:
-      "Only 15% of top earnings replaced, so often gets back less than they paid",
+    group: "High-earning single worker",
+    ratio: 0.94,
+    payableRatio: 0.81,
+    description: "Gets back a little less than they paid, counting interest",
   },
+  {
+    group: "Maximum-earning single worker",
+    ratio: 0.71,
+    payableRatio: 0.6,
+    description: "Only 15% of top earnings replaced",
+  },
+];
+
+// Benefits per $1 of tax for an average-earning single man, by birth year.
+export const generationalReturns = [
+  { label: "Greatest Gen (1920)", scheduled: 1.35, payable: 1.35 },
+  { label: "Silent Gen (1937)", scheduled: 0.78, payable: 0.78 },
+  { label: "Boomer (1955)", scheduled: 0.95, payable: 0.9 },
+  { label: "Gen X (1973)", scheduled: 1.22, payable: 0.98 },
+  { label: "Millennial (1985)", scheduled: 1.17, payable: 0.89 },
+  { label: "Gen Z (2004)", scheduled: 1.05, payable: 0.75 },
 ];
 
 export const generationalData = [
   {
     generation: "Greatest Generation (pre-1928)",
     taxExperience:
-      "Very low payroll taxes, often 2–4% (worker and employer combined) for their whole careers.",
+      "Just 2% of pay at the start (worker and employer combined), rising past 10% by 1980.",
     outcome:
-      "By far the best return. Benefits were expanded in the 1950s and 1970s after they had paid little in.",
+      "The best return. The oldest paid in for only a few years, and benefits were expanded in the 1950s and 1970s.",
   },
   {
     generation: "Silent Generation (1928–1945)",
     taxExperience:
-      "Low payroll taxes early on, rising to about 10% by the end of their careers.",
+      "About 2–7% early on, rising to 12.4% from 1990, near the end of their careers.",
     outcome:
-      "A very good return. They paid low taxes on average and have drawn full benefits for most of their retirement.",
+      "Full benefits for most of their retirement, but a low return for average earners once interest is counted.",
   },
   {
     generation: "Baby Boomers (1946–1964)",
     taxExperience:
-      "The first to pay today's 12.4% rate for most of their high-earning years.",
+      "Rates rose from about 8% to 12.4% by mid-career for the oldest and have stayed there since 1990.",
     outcome:
-      "Usually a good return. Most will be collecting full benefits before the trust funds are projected to run out in 2032–2034, but later checks could be cut.",
+      "About what they paid in, counting interest. Most will have collected full benefits for years before the funds are projected to run out in 2032–2034, but later checks could be cut.",
   },
   {
     generation: "Generation X (1965–1980)",
     taxExperience:
-      "12.4% for nearly their whole careers, with full retirement age raised to 67.",
+      "12.4% for nearly their whole careers, with a full retirement age of 67.",
     outcome:
       "The oldest reach full retirement age in 2032, just as the trust funds are projected to run out. They risk automatic cuts of about 17–22%.",
   },
   {
     generation: "Millennials & Gen Z (1981+)",
     taxExperience:
-      "12.4% for their whole careers, and likely to help cover the shortfall through a higher tax rate or wage cap.",
+      "12.4% for their whole careers, and possibly more if Congress raises the rate or the wage cap to cover the shortfall.",
     outcome:
-      "Without a fix, about 83% of promised benefits despite paying full taxes. The most likely to see full retirement age raised to 68–70.",
+      "More than they paid in if promised benefits are paid in full. Without a fix, taxes would cover 83% of benefits in 2034, falling to 65% by 2100.",
   },
 ];
 
+// Combined retirement and disability funds. The 1983 and 1984 reports are left
+// out because they projected no run-out date within 75 years.
 export const historicalProjections = [
-  { year: "1983", depletion: "2014" },
-  { year: "1993", depletion: "2036" },
-  { year: "1994", depletion: "2029" },
-  { year: "1995", depletion: "2030" },
-  { year: "1996", depletion: "2029" },
-  { year: "1997", depletion: "2029" },
-  { year: "2000", depletion: "2037" },
-  { year: "2001", depletion: "2038" },
-  { year: "2003", depletion: "2042" },
-  { year: "2009", depletion: "2037" },
-  { year: "2011", depletion: "2036" },
-  { year: "2024", depletion: "2035 (combined), 2033 (OASI)" },
-  { year: "2025", depletion: "2034 (combined), 2033 (OASI)" },
-  { year: "2026 (current)", depletion: "2034 (combined), 2032 (OASI)" },
-];
+  [1985, 2049],
+  [1986, 2051],
+  [1987, 2051],
+  [1988, 2048],
+  [1989, 2046],
+  [1990, 2043],
+  [1991, 2041],
+  [1992, 2036],
+  [1993, 2036],
+  [1994, 2029],
+  [1995, 2030],
+  [1996, 2029],
+  [1997, 2029],
+  [1998, 2032],
+  [1999, 2034],
+  [2000, 2037],
+  [2001, 2038],
+  [2002, 2041],
+  [2003, 2042],
+  [2004, 2042],
+  [2005, 2041],
+  [2006, 2040],
+  [2007, 2041],
+  [2008, 2041],
+  [2009, 2037],
+  [2010, 2037],
+  [2011, 2036],
+  [2012, 2033],
+  [2013, 2033],
+  [2014, 2033],
+  [2015, 2034],
+  [2016, 2034],
+  [2017, 2034],
+  [2018, 2034],
+  [2019, 2035],
+  [2020, 2035],
+  [2021, 2034],
+  [2022, 2035],
+  [2023, 2034],
+  [2024, 2035],
+  [2025, 2034],
+  [2026, 2034],
+].map(([year, depletion]) => ({ year, depletion }));
