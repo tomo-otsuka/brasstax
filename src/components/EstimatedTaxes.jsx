@@ -9,13 +9,9 @@ import {
   JURISDICTION_VALUES,
   FILING_STATUS_VALUES,
   DEDUCTION_TYPE_VALUES,
-  TAX_YEAR,
 } from "../constants";
 import { getEstimatedPaymentRules } from "../data/estimatedPaymentRules";
-import {
-  calculateEstimatedTaxes,
-  nextPaymentPeriod,
-} from "../utils/estimatedTaxes";
+import { calculateEstimatedTaxes, nextPayment } from "../utils/estimatedTaxes";
 import { formatLongDate } from "../utils/formatters";
 import {
   useUrlState,
@@ -47,7 +43,9 @@ import {
   History as PriorYearIcon,
 } from "@mui/icons-material";
 import { InputSection } from "./common/InputSection";
-import { TaxYearBadge } from "./common/TaxYearBadge";
+import { TaxYearPicker } from "./common/TaxYearPicker";
+import { useTaxYear } from "./common/useTaxYear";
+import { AwaitingFiguresNote } from "./common/AwaitingFiguresNote";
 import { ShareButton } from "./common/ShareButton";
 
 const AMOUNT_PROPS = { fullWidth: true, inputProps: { step: 1000 } };
@@ -65,19 +63,21 @@ export const EstimatedTaxes = ({
 
   // Open on the next payment. Links made before the page did that leave out the
   // period when it is the first one.
+  const [next] = useState(() => nextPayment(new Date()));
   const [defaultTimePeriod] = useState(() =>
-    searchParams?.toString()
-      ? TimePeriodEnum.FIRST.name
-      : nextPaymentPeriod(new Date()),
+    searchParams?.toString() ? TimePeriodEnum.FIRST.name : next.timePeriod,
   );
-  const url = {
+  const periodUrl = {
     searchParams,
     // Keep the period in every link, because the default changes with the date.
-    setSearchParams: (next, options) => {
-      if (!next.has("timePeriod")) next.set("timePeriod", defaultTimePeriod);
-      setSearchParams?.(next, options);
+    setSearchParams: (params, options) => {
+      if (!params.has("timePeriod")) {
+        params.set("timePeriod", defaultTimePeriod);
+      }
+      setSearchParams?.(params, options);
     },
   };
+  const { taxYear, setTaxYear, url } = useTaxYear(periodUrl, next.taxYear);
   const [jurisdiction, setJurisdiction] = useUrlState(
     url,
     "jurisdiction",
@@ -170,6 +170,7 @@ export const EstimatedTaxes = ({
   const results = useMemo(
     () =>
       calculateEstimatedTaxes({
+        taxYear,
         jurisdiction,
         filingStatus,
         timePeriod,
@@ -190,6 +191,7 @@ export const EstimatedTaxes = ({
         withholding,
       }),
     [
+      taxYear,
       jurisdiction,
       filingStatus,
       timePeriod,
@@ -213,7 +215,7 @@ export const EstimatedTaxes = ({
 
   const summaryRef = useRef(null);
   const { readable: place } = JurisdictionNameToEnum[jurisdiction];
-  const rules = getEstimatedPaymentRules(jurisdiction);
+  const rules = getEstimatedPaymentRules(jurisdiction, taxYear);
   const period = Object.values(TimePeriodEnum).find(
     ({ name }) => name === timePeriod,
   );
@@ -242,7 +244,7 @@ export const EstimatedTaxes = ({
             <Typography variant="h4" component="h1">
               Estimated Taxes
             </Typography>
-            <TaxYearBadge />
+            <TaxYearPicker taxYear={taxYear} onChange={setTaxYear} />
           </Box>
           <Typography variant="body2" color="text.secondary">
             Estimate how much to pay the IRS or your state during the year
@@ -365,6 +367,11 @@ export const EstimatedTaxes = ({
                     </TextField>
                   </Grid>
                 </Grid>
+                <AwaitingFiguresNote
+                  states={[jurisdiction]}
+                  taxYear={taxYear}
+                  sx={{ mt: 2 }}
+                />
               </InputSection>
             </Grid>
             <Grid size={{ xs: 12 }}>
@@ -554,7 +561,7 @@ export const EstimatedTaxes = ({
                         onValueChange={setPriorYearTax}
                         min={0}
                         allowEmpty
-                        helperText={`From your ${TAX_YEAR - 1} ${isFederal ? "federal" : place} return, not the balance you paid`}
+                        helperText={`From your ${taxYear - 1} ${isFederal ? "federal" : place} return, not the balance you paid`}
                       />
                     </Grid>
                   </Grid>

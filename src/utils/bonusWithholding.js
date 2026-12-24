@@ -2,6 +2,7 @@ import {
   FEDERAL_INCOME_TAX_BRACKETS,
   FEDERAL_STANDARD_DEDUCTIONS,
 } from "../data/federalTaxData";
+import { TAX_YEAR } from "../constants";
 import { calculateFederalIncomeTax as federalIncomeTax } from "../taxFunctions";
 
 // IRS supplemental wage withholding: 22% up to $1M, 37% above. The $1M counts
@@ -27,13 +28,18 @@ export function supplementalWithholding(bonus) {
  *   marginalRate: number, difference: number}} marginalRate is in percent;
  *   a positive difference means over-withholding (refund).
  */
-export function analyzeBonus({ annualSalary, bonusAmount, filingStatus }) {
+export function analyzeBonus({
+  taxYear = TAX_YEAR,
+  annualSalary,
+  bonusAmount,
+  filingStatus,
+}) {
   const salary = Math.max(0, annualSalary);
   const bonus = Math.max(0, bonusAmount);
 
   const actualTaxOnBonus =
-    federalIncomeTax(salary + bonus, filingStatus) -
-    federalIncomeTax(salary, filingStatus);
+    federalIncomeTax(salary + bonus, filingStatus, taxYear) -
+    federalIncomeTax(salary, filingStatus, taxYear);
   const withheldOnBonus = supplementalWithholding(bonus);
 
   return {
@@ -50,13 +56,18 @@ export function analyzeBonus({ annualSalary, bonusAmount, filingStatus }) {
  *
  * @returns {{rate: number, amount: number, tax: number}[]}
  */
-export function bonusTaxByBracket({ annualSalary, bonusAmount, filingStatus }) {
+export function bonusTaxByBracket({
+  taxYear = TAX_YEAR,
+  annualSalary,
+  bonusAmount,
+  filingStatus,
+}) {
   const salary = Math.max(0, annualSalary);
   const total = salary + Math.max(0, bonusAmount);
-  const deduction = FEDERAL_STANDARD_DEDUCTIONS[filingStatus];
+  const deduction = FEDERAL_STANDARD_DEDUCTIONS[taxYear][filingStatus];
   const bands = [
     { start: 0, rate: 0 },
-    ...FEDERAL_INCOME_TAX_BRACKETS[filingStatus]
+    ...FEDERAL_INCOME_TAX_BRACKETS[taxYear][filingStatus]
       .map(({ bracketStart, rate }) => ({
         start: bracketStart + deduction,
         rate,

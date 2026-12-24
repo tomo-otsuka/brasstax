@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Box, Typography, Button, Link } from "@mui/material";
 import { ShieldOutlined } from "@mui/icons-material";
-import { TAX_YEAR } from "../../constants/taxRates";
+import { TAX_YEARS } from "../../constants/taxRates";
 import { LegalModal } from "./LegalModal";
 
 export const Disclaimer = () => {
@@ -62,9 +62,10 @@ export const Disclaimer = () => {
       >
         <strong>Disclaimer:</strong> Brass Tax is for education only. It is not
         financial, tax, investment, securities, retirement, or legal advice.
-        Every result, including the {TAX_YEAR} tax, Social Security, Prop 13,
-        and IPO figures, is a simplified estimate. Talk to a qualified
-        professional before making financial decisions. Use at your own risk.
+        Every result, including the {TAX_YEARS.join(" and ")} tax, Social
+        Security, Prop 13, and IPO figures, is a simplified estimate. Talk to a
+        qualified professional before making financial decisions. Use at your
+        own risk.
       </Typography>
 
       <Box

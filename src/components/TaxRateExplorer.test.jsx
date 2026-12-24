@@ -11,7 +11,7 @@ jest.mock("./PresetList", () => ({
 }));
 
 describe("TaxRateExplorer Component", () => {
-  test("renders dynamic 2026 Social Security cap and handles zero total income without NaN", () => {
+  test("renders the 2026 Social Security cap for links without a year, and handles zero total income without NaN", () => {
     const searchParams = new URLSearchParams({
       ordinaryIncome: "0",
       shortTermCapitalGains: "0",
@@ -31,11 +31,35 @@ describe("TaxRateExplorer Component", () => {
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
   });
 
+  test("uses the year in the link, and says when a state's amounts are older", () => {
+    const renderYear = (params) =>
+      render(
+        <TaxRateExplorer
+          searchParams={new URLSearchParams(params)}
+          setSearchParams={jest.fn()}
+          showSnackbar={jest.fn()}
+        />,
+      );
+    const { unmount } = renderYear("year=2027&selectedState=california");
+    expect(screen.getByText(/\$192,300 in wages/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2027" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      screen.getByText(/^California hadn't published all its 2027 amounts/),
+    ).toBeInTheDocument();
+    unmount();
+
+    renderYear("year=2027&selectedState=new-york");
+    expect(screen.queryByText(/hadn't published/)).not.toBeInTheDocument();
+  });
+
   test("shows capital gains tax, and its next-dollar rate when switched to gains", () => {
     const setSearchParams = jest.fn();
     render(
       <TaxRateExplorer
-        searchParams={new URLSearchParams()}
+        searchParams={new URLSearchParams("year=2026")}
         setSearchParams={setSearchParams}
         showSnackbar={jest.fn()}
       />,

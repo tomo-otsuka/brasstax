@@ -9,7 +9,7 @@ import {
   Box,
   Link,
 } from "@mui/material";
-import { TAX_YEAR } from "../../constants/taxRates";
+import { TAX_YEARS } from "../../constants/taxRates";
 
 export const LegalModal = ({ open, onClose, type }) => {
   const isPrivacy = type === "privacy";
@@ -118,14 +118,14 @@ export const LegalModal = ({ open, onClose, type }) => {
             <Typography variant="body1">
               <strong>3. Accuracy &amp; Limitation of Liability</strong>
               <br />
-              While we strive to align our algorithms with {TAX_YEAR} tax tables
-              and public assumptions, laws, regulations, and market conditions
-              change frequently. We expressly disclaim liability for any errors,
-              omissions, or financial, tax, or investment decisions made based
-              on these outputs. To the maximum extent permitted by law, Brass
-              Tax and its creator(s) shall not be liable for any direct,
-              indirect, incidental, consequential, or special damages arising
-              from use of the site.
+              While we strive to align our algorithms with{" "}
+              {TAX_YEARS.join(" and ")} tax tables and public assumptions, laws,
+              regulations, and market conditions change frequently. We expressly
+              disclaim liability for any errors, omissions, or financial, tax,
+              or investment decisions made based on these outputs. To the
+              maximum extent permitted by law, Brass Tax and its creator(s)
+              shall not be liable for any direct, indirect, incidental,
+              consequential, or special damages arising from use of the site.
             </Typography>
             <Typography variant="body1">
               <strong>

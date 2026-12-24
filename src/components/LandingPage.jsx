@@ -12,7 +12,7 @@ import { Link } from "react-router-dom";
 import { ArrowForward } from "@mui/icons-material";
 import { usePageMeta } from "./common/usePageMeta";
 import { TOOLS } from "../tools.jsx";
-import { TAX_YEAR } from "../constants/taxRates";
+import { TAX_YEARS } from "../constants/taxRates";
 
 const fadeInUp = keyframes`
   from {
@@ -110,7 +110,7 @@ const tools = TOOLS.map((tool) => ({
 const highlights = [
   "Free, no ads or tracking",
   "Runs in your browser",
-  `${TAX_YEAR} federal and state taxes`,
+  `${TAX_YEARS.join(" and ")} federal and state taxes`,
 ];
 
 export const LandingPage = () => {

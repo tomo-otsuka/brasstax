@@ -1,4 +1,4 @@
-import { FilingStatusEnum } from "../constants";
+import { FilingStatusEnum, TAX_YEAR } from "../constants";
 import { getCityOptions } from "../data/cityTaxData";
 import {
   adjustIncomes,
@@ -23,6 +23,7 @@ const wageExclusion = (wages, exclusions = []) =>
  * earner's ordinary income.
  */
 export function calculateCityTax({
+  taxYear = TAX_YEAR,
   city,
   stateJurisdiction,
   filingStatus,
@@ -32,7 +33,7 @@ export function calculateCityTax({
   deductionType,
   itemizedDeduction,
 }) {
-  const data = getCityOptions(stateJurisdiction).find(
+  const data = getCityOptions(stateJurisdiction, taxYear).find(
     ({ id }) => id === city?.id,
   );
   if (!data) return null;
@@ -40,6 +41,7 @@ export function calculateCityTax({
   const sum = (amounts) => amounts.reduce((total, amount) => total + amount, 0);
   const wages = sum(earners);
   const incomes = {
+    taxYear,
     jurisdiction: stateJurisdiction,
     filingStatus,
     ordinaryIncome: wages,

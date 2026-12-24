@@ -35,7 +35,9 @@ import {
   Person as PersonIcon,
 } from "@mui/icons-material";
 
-import { TaxYearBadge } from "./common/TaxYearBadge";
+import { TaxYearPicker } from "./common/TaxYearPicker";
+import { useTaxYear } from "./common/useTaxYear";
+import { AwaitingFiguresNote } from "./common/AwaitingFiguresNote";
 import { ShareButton } from "./common/ShareButton";
 
 // Tabs in order, as named in the URL.
@@ -68,7 +70,10 @@ export function MarriagePenalty({
       "Find out whether getting married raises or lowers your combined tax bill, and whether to file jointly or separately.",
   });
 
-  const url = { searchParams, setSearchParams };
+  const { taxYear, setTaxYear, url } = useTaxYear({
+    searchParams,
+    setSearchParams,
+  });
   const [ordinaryIncome1, setOrdinaryIncome1] = useUrlState(
     url,
     "ordinaryIncome1",
@@ -108,7 +113,7 @@ export function MarriagePenalty({
     city,
     hasCities,
     fieldProps: cityFieldProps,
-  } = useCityTax(url, selectedState);
+  } = useCityTax(url, selectedState, taxYear);
   const [tab, setTab] = useUrlState(url, "tab", enumParam(TABS, TABS[0]));
   const tabValue = TABS.indexOf(tab);
 
@@ -131,8 +136,10 @@ export function MarriagePenalty({
         },
         selectedState,
         city,
+        taxYear,
       ),
     [
+      taxYear,
       ordinaryIncome1,
       shortTermCapitalGains1,
       longTermCapitalGains1,
@@ -162,7 +169,7 @@ export function MarriagePenalty({
               <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
                 Marriage Penalty
               </Typography>
-              <TaxYearBadge />
+              <TaxYearPicker taxYear={taxYear} onChange={setTaxYear} />
             </Box>
             <Typography variant="body2" color="text.secondary">
               See whether being married raises or lowers your combined tax bill
@@ -320,6 +327,11 @@ export function MarriagePenalty({
               other dependents. Children, itemizing or the Earned Income Tax
               Credit can change the answer a lot.
             </Typography>
+            <AwaitingFiguresNote
+              states={[selectedState]}
+              taxYear={taxYear}
+              sx={{ mt: 2 }}
+            />
           </CardContent>
         </Card>
       </Box>

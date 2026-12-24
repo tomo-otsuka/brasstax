@@ -1,9 +1,9 @@
 import { calculateTax } from "../taxFunctions";
-import { JURISDICTION_VALUES } from "../constants";
+import { JURISDICTION_VALUES, TAX_YEARS } from "../constants";
 import { getEstimatedPaymentRules } from "../data/estimatedPaymentRules";
 import {
   calculateEstimatedTaxes,
-  nextPaymentPeriod,
+  nextPayment,
   priorYearSafeHarbor,
 } from "./estimatedTaxes";
 
@@ -54,17 +54,26 @@ describe("priorYearSafeHarbor", () => {
   });
 });
 
-test("nextPaymentPeriod picks the next federal due date", () => {
-  expect(nextPaymentPeriod(new Date(2026, 1, 1))).toBe(0);
-  expect(nextPaymentPeriod(new Date(2026, 3, 15, 23))).toBe(0);
-  expect(nextPaymentPeriod(new Date(2026, 3, 16))).toBe(1);
-  expect(nextPaymentPeriod(new Date(2026, 11, 24))).toBe(3);
-  expect(nextPaymentPeriod(new Date(2027, 5, 1))).toBe(3);
+test.each([
+  [new Date(2026, 1, 1), 2026, 0],
+  [new Date(2026, 3, 15, 23), 2026, 0],
+  [new Date(2026, 3, 16), 2026, 1],
+  [new Date(2026, 11, 24), 2026, 3],
+  [new Date(2027, 0, 15, 23), 2026, 3],
+  [new Date(2027, 0, 16), 2027, 0],
+  [new Date(2027, 5, 1), 2027, 1],
+  [new Date(2028, 0, 18), 2027, 3],
+  [new Date(2028, 5, 1), 2027, 3],
+])("the next federal payment on %s", (date, taxYear, timePeriod) => {
+  expect(nextPayment(date)).toEqual({ taxYear, timePeriod });
 });
 
 describe("payment rules", () => {
-  test.each(JURISDICTION_VALUES)("%s has complete rules", (jurisdiction) => {
-    const rules = getEstimatedPaymentRules(jurisdiction);
+  test.each(
+    TAX_YEARS.flatMap((year) => JURISDICTION_VALUES.map((j) => [year, j])),
+  )("%d: %s has complete rules", (taxYear, jurisdiction) => {
+    const rules = getEstimatedPaymentRules(jurisdiction, taxYear);
+    expect(rules.dueDates[0]).toMatch(new RegExp(`^${taxYear}`));
     expect(rules.dueDates).toHaveLength(4);
     expect([...rules.dueDates].sort()).toEqual(rules.dueDates);
     rules.dueDates.forEach((date) => {

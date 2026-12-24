@@ -29,6 +29,7 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, format check, tests and bui
 - `src/constants/`: enums (`enums.js`), tax rates and chart colors; import from `../constants`. Derived lists such as `FILING_STATUS_VALUES` and `STATE_JURISDICTIONS` live in `enums.js`.
 - `src/tools.jsx`: the list of tool pages (label, path, icon). App routes/nav and the landing page cards are built from it, so add new tools there.
 - `src/data/`: static data (federal/state/city tax tables, state rules that brackets can't express in `stateTaxRules.js`, state payroll taxes in `statePayrollTaxData.js`, typical county income tax rates in `countyTaxData.js`, states that treat retirement accounts differently in `retirementStateData.js`, retirement account limits in `retirementAccountData.js`, estimated tax payment rules in `estimatedPaymentRules.js`, presets, Social Security reference data, IPO configs and daily closes in `ipoConfigs.js` / `ipoActuals.js`).
+  Yearly tax tables and rules are keyed by tax year (`TABLE[2026]`), and every tax calculation takes `taxYear`. `TAX_YEARS` in `src/constants/taxRates.js` lists the years people can pick. When you add a year, put the income tax changes in a file like `stateTaxData2027.js`, and list states that haven't published everything in `STATES_AWAITING_FIGURES`, which shows a note on the pages.
 - `src/taxFunctions.js`: core tax engine; `src/utils/`: formatters, URL param parsing, Chart.js setup.
 
 ## Conventions & Style Guide
