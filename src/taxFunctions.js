@@ -17,6 +17,7 @@ import {
   DeductionTypeEnum,
   JurisdictionEnum,
   JurisdictionNameToEnum,
+  TAX_YEAR,
   MEDICARE_RATE,
   SOCIAL_SECURITY_RATE,
   SOCIAL_SECURITY_WAGE_BASE_LIMIT,
@@ -63,6 +64,7 @@ const statePayrollTaxLabel = (jurisdiction) =>
  * Incomes are before deductions but after netting capital losses.
  */
 function stateTaxContext({
+  taxYear,
   jurisdiction,
   filingStatus,
   ordinaryIncome,
@@ -77,9 +79,11 @@ function stateTaxContext({
     shortTermCapitalGains,
     longTermCapitalGains,
   };
-  const needsFederalTax = STATE_TAX_RULES[jurisdiction]?.federalTaxDeduction;
+  const needsFederalTax =
+    STATE_TAX_RULES[taxYear][jurisdiction]?.federalTaxDeduction;
   const federalTaxes = needsFederalTax
     ? calculateTax({
+        taxYear,
         jurisdiction: JurisdictionEnum.FEDERAL.name,
         filingStatus,
         ...incomes,
@@ -89,6 +93,7 @@ function stateTaxContext({
     : {};
   return {
     ...incomes,
+    taxYear,
     filingStatus,
     people: countFilers(filingStatus),
     spouses,
@@ -111,6 +116,7 @@ function stateTaxContext({
  * separately or give two-earner credits. Without it, one earner is assumed.
  */
 export function calculateStateIncomeTax({
+  taxYear = TAX_YEAR,
   jurisdiction,
   filingStatus,
   ordinaryIncome,
@@ -121,6 +127,7 @@ export function calculateStateIncomeTax({
   spouses = null,
 }) {
   const incomes = {
+    taxYear,
     jurisdiction,
     filingStatus,
     ordinaryIncome,
@@ -135,12 +142,13 @@ export function calculateStateIncomeTax({
   const taxableIncome = taxableOrdinary + taxableShortTerm + taxableLongTerm;
   const taxOn = (income, status = filingStatus) =>
     calculateIncomeTax({
+      taxYear,
       jurisdiction,
       filingStatus: status,
       ordinaryIncome: income,
     });
   const { adjustTax, separateOnSameReturn } =
-    STATE_TAX_RULES[jurisdiction] || {};
+    STATE_TAX_RULES[taxYear][jurisdiction] || {};
 
   // What the couple would pay by splitting a joint return into two columns.
   // Itemized deductions are left joint, as we don't know whose they are.
@@ -152,6 +160,7 @@ export function calculateStateIncomeTax({
           (sum, spouse) =>
             sum +
             calculateStateIncomeTax({
+              taxYear,
               jurisdiction,
               filingStatus: FilingStatusEnum.MARRIED_FILING_SEPARATELY.name,
               ...spouse,
@@ -178,6 +187,7 @@ export function calculateStateIncomeTax({
       taxableShortTerm,
       taxableLongTerm,
       deduction: calculateDeduction({
+        taxYear,
         jurisdiction,
         filingStatus,
         deductionType,
@@ -186,7 +196,8 @@ export function calculateStateIncomeTax({
         ordinaryIncome: context.ordinaryIncome,
         spouses,
       }),
-      brackets: STATE_TAX_DATA[jurisdiction].income_tax_brackets[filingStatus],
+      brackets:
+        STATE_TAX_DATA[taxYear][jurisdiction].income_tax_brackets[filingStatus],
       taxOn,
     }),
   );
@@ -197,8 +208,12 @@ export function calculateStateIncomeTax({
  * State payroll taxes withheld from wages, such as disability insurance and
  * paid leave. `earners` lists each earner's wages.
  */
-export function calculateStatePayrollTax(jurisdiction, earners) {
-  const taxes = STATE_PAYROLL_TAXES[jurisdiction] || [];
+export function calculateStatePayrollTax(
+  jurisdiction,
+  earners,
+  taxYear = TAX_YEAR,
+) {
+  const taxes = STATE_PAYROLL_TAXES[taxYear][jurisdiction] || [];
   return earners.reduce(
     (total, wages) =>
       taxes.reduce(
@@ -213,6 +228,7 @@ export function calculateStatePayrollTax(jurisdiction, earners) {
 /**
  * Main tax calculation entry point.
  * Uses Parameter Object pattern for extensibility.
+ * `taxYear` is one of `TAX_YEARS`, here and in the functions below.
  * `stateJurisdiction` adds that state's income and payroll taxes to the federal
  * ones; a state as the primary `jurisdiction` gives its income tax alone.
  * `city` (see `calculateCityTax`) adds a city tax in `stateJurisdiction`.
@@ -223,6 +239,7 @@ export function calculateStatePayrollTax(jurisdiction, earners) {
  * gains are split evenly.
  */
 export function calculateTax({
+  taxYear = TAX_YEAR,
   jurisdiction,
   filingStatus,
   ordinaryIncome,
@@ -257,6 +274,7 @@ export function calculateTax({
 
   const [adjOrdinaryIncome, adjShortTermCapitalGains, adjLongTermCapitalGains] =
     adjustIncomes({
+      taxYear,
       jurisdiction,
       filingStatus,
       ordinaryIncome: totalOrdinaryIncome,
@@ -271,6 +289,7 @@ export function calculateTax({
   // Primary Income Tax (could be Federal or a State depending on 'jurisdiction')
   const isFederal = jurisdiction === JurisdictionEnum.FEDERAL.name;
   const adjustedIncomes = {
+    taxYear,
     jurisdiction,
     filingStatus,
     ordinaryIncome: adjOrdinaryIncome,
@@ -279,6 +298,7 @@ export function calculateTax({
   };
 
   const stateIncomes = {
+    taxYear,
     filingStatus,
     ordinaryIncome: totalOrdinaryIncome,
     shortTermCapitalGains: stcg,
@@ -298,6 +318,7 @@ export function calculateTax({
   // Specific Federal payroll/investment taxes
   if (isFederal) {
     taxBreakdown["Alternative Minimum Tax"] = calculateAlternativeMinimumTax({
+      taxYear,
       filingStatus,
       ordinaryIncome: totalOrdinaryIncome,
       shortTermCapitalGains: stcg,
@@ -332,7 +353,7 @@ export function calculateTax({
     );
     taxBreakdown["Medicare Tax"] = totalOrdinaryIncome * MEDICARE_RATE;
     taxBreakdown["Social Security Tax"] = earners.reduce(
-      (sum, income) => sum + calculateSocialSecurityTax(income),
+      (sum, income) => sum + calculateSocialSecurityTax(income, taxYear),
       0,
     );
   }
@@ -349,19 +370,21 @@ export function calculateTax({
         ...stateIncomes,
       }) +
       calculateLongTermCapitalGainsTax({
+        taxYear,
         jurisdiction: stateJurisdiction,
         filingStatus,
         ordinaryIncome: ordinary,
         shortTermCapitalGains: shortTerm,
         longTermCapitalGains: longTerm,
       });
-    if (STATE_PAYROLL_TAXES[stateJurisdiction]) {
+    if (STATE_PAYROLL_TAXES[taxYear][stateJurisdiction]) {
       taxBreakdown[statePayrollTaxLabel(stateJurisdiction)] =
-        calculateStatePayrollTax(stateJurisdiction, earners);
+        calculateStatePayrollTax(stateJurisdiction, earners, taxYear);
     }
   }
 
   const cityTax = calculateCityTax({
+    taxYear,
     city,
     stateJurisdiction,
     filingStatus,
@@ -436,6 +459,7 @@ export function netCapitalLosses({
  * income first and long-term gains last.
  */
 export function adjustIncomes({
+  taxYear = TAX_YEAR,
   jurisdiction,
   filingStatus,
   ordinaryIncome,
@@ -451,8 +475,9 @@ export function adjustIncomes({
     shortTermCapitalGains,
     longTermCapitalGains,
   });
-  const rules = STATE_TAX_RULES[jurisdiction] || {};
+  const rules = STATE_TAX_RULES[taxYear][jurisdiction] || {};
   const context = stateTaxContext({
+    taxYear,
     jurisdiction,
     filingStatus,
     ordinaryIncome: ordinary,
@@ -463,6 +488,7 @@ export function adjustIncomes({
     spouses,
   });
   const deduction = calculateDeduction({
+    taxYear,
     jurisdiction,
     filingStatus,
     deductionType,
@@ -492,6 +518,7 @@ export function adjustIncomes({
  * it with income (before deductions), of which `ordinaryIncome` is part.
  */
 export function calculateDeduction({
+  taxYear = TAX_YEAR,
   jurisdiction,
   filingStatus,
   deductionType = DeductionTypeEnum.STANDARD.name,
@@ -501,8 +528,9 @@ export function calculateDeduction({
   spouses = null,
 }) {
   const { standardDeduction, maxDeduction } =
-    STATE_TAX_RULES[jurisdiction] || {};
+    STATE_TAX_RULES[taxYear][jurisdiction] || {};
   const context = {
+    taxYear,
     filingStatus,
     people: countFilers(filingStatus),
     income,
@@ -512,7 +540,7 @@ export function calculateDeduction({
 
   let deduction = 0;
   if (deductionType === DeductionTypeEnum.STANDARD.name) {
-    deduction = _getStandardDeduction(jurisdiction, filingStatus);
+    deduction = _getStandardDeduction(taxYear, jurisdiction, filingStatus);
     if (standardDeduction) deduction = standardDeduction(deduction, context);
   } else if (deductionType === DeductionTypeEnum.ITEMIZED.name) {
     deduction = itemizedDeduction;
@@ -520,11 +548,12 @@ export function calculateDeduction({
   return maxDeduction ? Math.min(deduction, maxDeduction(context)) : deduction;
 }
 
-function _getStandardDeduction(jurisdiction, filingStatus) {
+function _getStandardDeduction(taxYear, jurisdiction, filingStatus) {
   if (jurisdiction === JurisdictionEnum.FEDERAL.name) {
-    return FEDERAL_STANDARD_DEDUCTIONS[filingStatus] || 0;
+    return FEDERAL_STANDARD_DEDUCTIONS[taxYear][filingStatus] || 0;
   }
-  const jurisdictionDeductions = STATE_STANDARD_DEDUCTION_AMOUNTS[jurisdiction];
+  const jurisdictionDeductions =
+    STATE_STANDARD_DEDUCTION_AMOUNTS[taxYear][jurisdiction];
   if (!jurisdictionDeductions) {
     return 0;
   }
@@ -552,6 +581,7 @@ export function calculateTaxFromBrackets(income, brackets) {
  * Core bracket-based income tax calculation.
  */
 export function calculateIncomeTax({
+  taxYear = TAX_YEAR,
   jurisdiction,
   filingStatus,
   ordinaryIncome,
@@ -560,8 +590,8 @@ export function calculateIncomeTax({
 }) {
   const isFederal = jurisdiction === JurisdictionEnum.FEDERAL.name;
   const bracketsConfig = isFederal
-    ? FEDERAL_INCOME_TAX_BRACKETS
-    : STATE_TAX_DATA[jurisdiction]?.income_tax_brackets;
+    ? FEDERAL_INCOME_TAX_BRACKETS[taxYear]
+    : STATE_TAX_DATA[taxYear][jurisdiction]?.income_tax_brackets;
 
   if (!bracketsConfig) {
     return 0;
@@ -583,6 +613,7 @@ export function calculateIncomeTax({
  * Dedicated LTCG tax calculation for jurisdictions with separate LTCG brackets (Federal, WA).
  */
 export function calculateLongTermCapitalGainsTax({
+  taxYear = TAX_YEAR,
   jurisdiction,
   filingStatus,
   ordinaryIncome,
@@ -590,7 +621,7 @@ export function calculateLongTermCapitalGainsTax({
   longTermCapitalGains = 0,
 }) {
   if (jurisdiction !== JurisdictionEnum.FEDERAL.name) {
-    const stateData = STATE_TAX_DATA[jurisdiction];
+    const stateData = STATE_TAX_DATA[taxYear][jurisdiction];
     const stateLtcgBrackets =
       filingStatus === FilingStatusEnum.MARRIED_FILING_SEPARATELY.name
         ? stateData?.separate_long_term_capital_gains_brackets
@@ -600,7 +631,8 @@ export function calculateLongTermCapitalGainsTax({
     }
     return calculateTaxFromBrackets(longTermCapitalGains, stateLtcgBrackets);
   }
-  const taxBrackets = FILING_STATUS_TO_LONG_TERM_BRACKETS[filingStatus];
+  const taxBrackets =
+    FILING_STATUS_TO_LONG_TERM_BRACKETS[taxYear][filingStatus];
   let accountedIncome = ordinaryIncome + shortTermCapitalGains;
   let longTermCapitalGainsTax = 0;
   let unaccountedLongTermCapitalGains = longTermCapitalGains;
@@ -630,6 +662,7 @@ export function calculateLongTermCapitalGainsTax({
  * for state and local taxes would not.
  */
 export function calculateAlternativeMinimumTax({
+  taxYear = TAX_YEAR,
   filingStatus,
   ordinaryIncome,
   shortTermCapitalGains = 0,
@@ -645,7 +678,7 @@ export function calculateAlternativeMinimumTax({
     longTermCapitalGains,
   });
   const { exemption, minExemption, phaseoutStart, highRateStart } =
-    AMT_PARAMETERS[filingStatus];
+    AMT_PARAMETERS[taxYear][filingStatus];
   const income = Math.max(
     0,
     ordinary + shortTerm + longTerm - itemizedDeduction,
@@ -663,6 +696,7 @@ export function calculateAlternativeMinimumTax({
     ]);
   const gains = Math.min(base, longTerm);
   const gainsTax = calculateLongTermCapitalGainsTax({
+    taxYear,
     jurisdiction: JurisdictionEnum.FEDERAL.name,
     filingStatus,
     ordinaryIncome: taxableOrdinaryIncome,
@@ -672,10 +706,10 @@ export function calculateAlternativeMinimumTax({
   return Math.max(0, minimumTax - regularTax);
 }
 
-export function calculateSocialSecurityTax(ordinaryIncome) {
+export function calculateSocialSecurityTax(ordinaryIncome, taxYear = TAX_YEAR) {
   const applicableIncome = Math.min(
     ordinaryIncome,
-    SOCIAL_SECURITY_WAGE_BASE_LIMIT,
+    SOCIAL_SECURITY_WAGE_BASE_LIMIT[taxYear],
   );
   return applicableIncome * SOCIAL_SECURITY_RATE;
 }
@@ -726,8 +760,13 @@ export function calculateNetInvestmentIncomeTax(
  * Federal income tax (no FICA/NIIT) on ordinary income with the standard
  * deduction.
  */
-export function calculateFederalIncomeTax(ordinaryIncome, filingStatus) {
+export function calculateFederalIncomeTax(
+  ordinaryIncome,
+  filingStatus,
+  taxYear = TAX_YEAR,
+) {
   return calculateTax({
+    taxYear,
     jurisdiction: JurisdictionEnum.FEDERAL.name,
     filingStatus,
     ordinaryIncome,

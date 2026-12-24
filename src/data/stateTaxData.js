@@ -1,5 +1,9 @@
 import { FilingStatusEnum, JurisdictionEnum } from "../constants";
 import { FEDERAL_STANDARD_DEDUCTIONS } from "./federalTaxData.js";
+import {
+  INCOME_TAX_BRACKETS_2027,
+  STANDARD_DEDUCTIONS_2027,
+} from "./stateTaxData2027.js";
 
 /**
  * Helper to create identical tax brackets for all filing statuses (Flat Tax).
@@ -14,14 +18,14 @@ const createFlatTaxBrackets = (rate) => {
   };
 };
 
-export const STATE_STANDARD_DEDUCTION_AMOUNTS = {
+const STATE_STANDARD_DEDUCTION_AMOUNTS_2026 = {
   [JurisdictionEnum.ALABAMA.name]: {
     [FilingStatusEnum.SINGLE.name]: 3000,
     [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: 8500,
     [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: 4250,
     [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: 5200,
   },
-  [JurisdictionEnum.ARIZONA.name]: FEDERAL_STANDARD_DEDUCTIONS,
+  [JurisdictionEnum.ARIZONA.name]: FEDERAL_STANDARD_DEDUCTIONS[2026],
   [JurisdictionEnum.ARKANSAS.name]: {
     [FilingStatusEnum.SINGLE.name]: 2470,
     [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: 4940,
@@ -34,7 +38,7 @@ export const STATE_STANDARD_DEDUCTION_AMOUNTS = {
     [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: 5900,
     [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: 11800,
   },
-  [JurisdictionEnum.COLORADO.name]: FEDERAL_STANDARD_DEDUCTIONS,
+  [JurisdictionEnum.COLORADO.name]: FEDERAL_STANDARD_DEDUCTIONS[2026],
   [JurisdictionEnum.CONNECTICUT.name]: {
     [FilingStatusEnum.SINGLE.name]: 0,
     [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: 0,
@@ -66,7 +70,7 @@ export const STATE_STANDARD_DEDUCTION_AMOUNTS = {
     [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: 8000,
     [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: 12000,
   },
-  [JurisdictionEnum.IDAHO.name]: FEDERAL_STANDARD_DEDUCTIONS,
+  [JurisdictionEnum.IDAHO.name]: FEDERAL_STANDARD_DEDUCTIONS[2026],
   [JurisdictionEnum.ILLINOIS.name]: {
     [FilingStatusEnum.SINGLE.name]: 0,
     [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: 0,
@@ -79,7 +83,7 @@ export const STATE_STANDARD_DEDUCTION_AMOUNTS = {
     [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: 0,
     [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: 0,
   },
-  [JurisdictionEnum.IOWA.name]: FEDERAL_STANDARD_DEDUCTIONS,
+  [JurisdictionEnum.IOWA.name]: FEDERAL_STANDARD_DEDUCTIONS[2026],
   [JurisdictionEnum.KANSAS.name]: {
     [FilingStatusEnum.SINGLE.name]: 3605,
     [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: 8240,
@@ -134,8 +138,8 @@ export const STATE_STANDARD_DEDUCTION_AMOUNTS = {
     [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: 2300,
     [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: 3400,
   },
-  [JurisdictionEnum.MISSOURI.name]: FEDERAL_STANDARD_DEDUCTIONS,
-  [JurisdictionEnum.MONTANA.name]: FEDERAL_STANDARD_DEDUCTIONS,
+  [JurisdictionEnum.MISSOURI.name]: FEDERAL_STANDARD_DEDUCTIONS[2026],
+  [JurisdictionEnum.MONTANA.name]: FEDERAL_STANDARD_DEDUCTIONS[2026],
   [JurisdictionEnum.NEBRASKA.name]: {
     [FilingStatusEnum.SINGLE.name]: 8850,
     [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: 17700,
@@ -148,7 +152,7 @@ export const STATE_STANDARD_DEDUCTION_AMOUNTS = {
     [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: 0,
     [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: 0,
   },
-  [JurisdictionEnum.NEW_MEXICO.name]: FEDERAL_STANDARD_DEDUCTIONS,
+  [JurisdictionEnum.NEW_MEXICO.name]: FEDERAL_STANDARD_DEDUCTIONS[2026],
   [JurisdictionEnum.NEW_YORK.name]: {
     [FilingStatusEnum.SINGLE.name]: 8000,
     [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: 16050,
@@ -161,7 +165,7 @@ export const STATE_STANDARD_DEDUCTION_AMOUNTS = {
     [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: 12750,
     [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: 19125,
   },
-  [JurisdictionEnum.NORTH_DAKOTA.name]: FEDERAL_STANDARD_DEDUCTIONS,
+  [JurisdictionEnum.NORTH_DAKOTA.name]: FEDERAL_STANDARD_DEDUCTIONS[2026],
   [JurisdictionEnum.OHIO.name]: {
     [FilingStatusEnum.SINGLE.name]: 0,
     [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: 0,
@@ -198,7 +202,7 @@ export const STATE_STANDARD_DEDUCTION_AMOUNTS = {
     [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: 15000,
     [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: 22500,
   },
-  [JurisdictionEnum.UTAH.name]: FEDERAL_STANDARD_DEDUCTIONS,
+  [JurisdictionEnum.UTAH.name]: FEDERAL_STANDARD_DEDUCTIONS[2026],
   [JurisdictionEnum.VERMONT.name]: {
     [FilingStatusEnum.SINGLE.name]: 7850,
     [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: 15700,
@@ -226,14 +230,14 @@ export const STATE_STANDARD_DEDUCTION_AMOUNTS = {
 };
 
 /**
- * Per state: `income_tax_brackets` for 2026 and two average rates, from Tax
- * Foundation tables:
+ * Per state: `income_tax_brackets` for 2026 and two average rates used for every
+ * tax year, from Tax Foundation tables:
  * - `property_tax_rate`: tax paid on owner-occupied homes as a share of their
  *   value in 2024 (Facts & Figures 2026, Table 33, from Census data)
  * - `sales_tax_rate`: state plus average local rate, July 2026 ("State and
  *   Local Sales Tax Rates, Midyear 2026")
  */
-export const STATE_TAX_DATA = {
+const STATE_TAX_DATA_2026 = {
   [JurisdictionEnum.ALABAMA.name]: {
     income_tax_brackets: {
       [FilingStatusEnum.SINGLE.name]: [
@@ -1361,4 +1365,26 @@ export const STATE_TAX_DATA = {
     property_tax_rate: 0.0053,
     sales_tax_rate: 0.0539,
   },
+};
+
+/** Standard deductions by tax year, then state and filing status. */
+export const STATE_STANDARD_DEDUCTION_AMOUNTS = {
+  2026: STATE_STANDARD_DEDUCTION_AMOUNTS_2026,
+  2027: {
+    ...STATE_STANDARD_DEDUCTION_AMOUNTS_2026,
+    ...STANDARD_DEDUCTIONS_2027,
+  },
+};
+
+/** Brackets and average rates by tax year, then state. */
+export const STATE_TAX_DATA = {
+  2026: STATE_TAX_DATA_2026,
+  2027: Object.fromEntries(
+    Object.entries(STATE_TAX_DATA_2026).map(([state, data]) => [
+      state,
+      state in INCOME_TAX_BRACKETS_2027
+        ? { ...data, income_tax_brackets: INCOME_TAX_BRACKETS_2027[state] }
+        : data,
+    ]),
+  ),
 };

@@ -30,6 +30,22 @@ describe("PresetList", () => {
     );
   });
 
+  test("adds shared params to every link", () => {
+    render(
+      <MemoryRouter>
+        <PresetList
+          basePath="/x"
+          presets={[{ name: "A", params: { ordinaryIncome: 1000 } }]}
+          sharedParams={{ year: 2027 }}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "A" })).toHaveAttribute(
+      "href",
+      "/x?year=2027&ordinaryIncome=1000",
+    );
+  });
+
   test("renders every shipped Tax Rate Explorer preset", () => {
     render(
       <MemoryRouter>

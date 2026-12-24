@@ -10,7 +10,7 @@ const rows = compareStateTaxes({
 
 describe("compareStateTaxes", () => {
   test("returns one row per state with totals that add up", () => {
-    expect(rows).toHaveLength(Object.keys(STATE_TAX_DATA).length);
+    expect(rows).toHaveLength(Object.keys(STATE_TAX_DATA[2026]).length);
     rows.forEach((r) => {
       expect(r.totalTax).toBeCloseTo(
         r.incomeTax + r.payrollTax + r.propertyTax + r.salesTax,
@@ -23,7 +23,7 @@ describe("compareStateTaxes", () => {
     const wa = rows.find((r) => r.stateName === "Washington");
     expect(wa.incomeTax).toBe(0);
     expect(wa.propertyTax).toBeCloseTo(
-      500000 * STATE_TAX_DATA.washington.property_tax_rate,
+      500000 * STATE_TAX_DATA[2026].washington.property_tax_rate,
     );
   });
 

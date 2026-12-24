@@ -38,7 +38,8 @@ import {
   ExpandMore as ExpandMoreIcon,
   Tune as InputsIcon,
 } from "@mui/icons-material";
-import { TaxYearBadge } from "./common/TaxYearBadge";
+import { TaxYearPicker } from "./common/TaxYearPicker";
+import { useTaxYear } from "./common/useTaxYear";
 import { ShareButton } from "./common/ShareButton";
 
 // Total comes second so it shows without scrolling on a phone.
@@ -137,7 +138,10 @@ export function StateTaxComparison({
       "Compare estimated income, payroll, property and sales tax in all 50 states and D.C.",
   });
 
-  const url = { searchParams, setSearchParams };
+  const { taxYear, setTaxYear, url } = useTaxYear({
+    searchParams,
+    setSearchParams,
+  });
   const [income, setIncome] = useUrlState(
     url,
     "income",
@@ -173,7 +177,7 @@ export function StateTaxComparison({
       orderBy === property ? otherOrder : firstOrderFor(property);
     setOrder(newOrder);
     setOrderBy(property);
-    applySearchParams(searchParams, setSearchParams, {
+    applySearchParams(url.searchParams, url.setSearchParams, {
       order: newOrder,
       orderBy: property,
     });
@@ -181,13 +185,16 @@ export function StateTaxComparison({
 
   // Taxes only depend on the inputs; re-sorting doesn't recompute 50 states.
   const rows = useMemo(
-    () => compareStateTaxes({ income, homeValue, spending, filingStatus }),
-    [income, homeValue, spending, filingStatus],
+    () =>
+      compareStateTaxes({ taxYear, income, homeValue, spending, filingStatus }),
+    [taxYear, income, homeValue, spending, filingStatus],
   );
   const results = useMemo(
     () => sortStateRows(rows, orderBy, order),
     [rows, orderBy, order],
   );
+
+  const hasAwaiting = rows.some(({ awaitsFigures }) => awaitsFigures);
 
   return (
     <Box sx={{ flexGrow: 1, padding: 2 }}>
@@ -206,7 +213,7 @@ export function StateTaxComparison({
             <Typography variant="h4" component="h1">
               State Tax Comparison
             </Typography>
-            <TaxYearBadge />
+            <TaxYearPicker taxYear={taxYear} onChange={setTaxYear} />
           </Box>
           <Typography variant="body2" color="text.secondary">
             See what you'd pay in income, payroll, property and sales tax in
@@ -237,20 +244,21 @@ export function StateTaxComparison({
           <ul>
             <li>
               <Typography>
-                <strong>Income tax:</strong> Uses each state's 2026 brackets,
-                standard deduction, personal exemptions and credits for your
-                filing status, assuming wages, no dependents and an age under
-                65. In Maryland and Indiana, where every county charges its own
-                income tax, it adds a typical county rate: 3.2% in Maryland, and
-                Indianapolis's 2.02% in Indiana.
+                <strong>Income tax:</strong> Uses each state's {taxYear}{" "}
+                brackets, standard deduction, personal exemptions and credits
+                for your filing status, assuming wages, no dependents and an age
+                under 65. In Maryland and Indiana, where every county charges
+                its own income tax, it adds a typical county rate: 3.2% in
+                Maryland, and Indianapolis's 2.02% in Indiana.
               </Typography>
             </li>
             <li>
               <Typography>
-                <strong>Payroll tax:</strong> Adds 2026 state taxes taken out of
-                paychecks, such as disability insurance and paid leave. It
-                treats your income as one person's wages and leaves out federal
-                Social Security and Medicare, which are the same everywhere.
+                <strong>Payroll tax:</strong> Adds {taxYear} state taxes taken
+                out of paychecks, such as disability insurance and paid leave.
+                It treats your income as one person's wages and leaves out
+                federal Social Security and Medicare, which are the same
+                everywhere.
               </Typography>
             </li>
             <li>
@@ -354,7 +362,10 @@ export function StateTaxComparison({
         color="text.secondary"
         sx={{ mt: 2 }}
       >
-        Property tax uses 2024 average rates. The other taxes use 2026 rates.
+        Property tax uses 2024 average rates. Sales tax uses July 2026 rates.
+        Income and payroll tax use {taxYear} rates.
+        {hasAwaiting &&
+          ` States marked "some ${taxYear - 1} amounts" hadn't published all their ${taxYear} ones as of December ${taxYear - 1}.`}
         <Box component="span" sx={{ display: { sm: "none" } }}>
           {" "}
           Swipe the table sideways to see each tax.
@@ -399,6 +410,15 @@ export function StateTaxComparison({
                       color="text.secondary"
                     >
                       with county tax
+                    </Typography>
+                  )}
+                  {result.awaitsFigures && (
+                    <Typography
+                      variant="caption"
+                      component="div"
+                      color="text.secondary"
+                    >
+                      some {taxYear - 1} amounts
                     </Typography>
                   )}
                 </TableCell>

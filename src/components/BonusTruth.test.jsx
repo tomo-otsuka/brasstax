@@ -17,7 +17,7 @@ describe("BonusTruth Component", () => {
     render(<BonusTruth searchParams={new URLSearchParams(query)} />);
 
   test("opens on an example with a refund, split by bracket", () => {
-    render(<BonusTruth />);
+    renderWith("year=2026");
 
     // $60k - $16,100 = $43,900 taxable, so $6,500 of the $10k bonus is taxed at
     // 12% and the rest at 22%.
@@ -37,7 +37,7 @@ describe("BonusTruth Component", () => {
     const setSearchParams = jest.fn();
     render(
       <BonusTruth
-        searchParams={new URLSearchParams()}
+        searchParams={new URLSearchParams("year=2026")}
         setSearchParams={setSearchParams}
       />,
     );
@@ -45,7 +45,7 @@ describe("BonusTruth Component", () => {
       target: { value: "7000" },
     });
     expect(setSearchParams.mock.calls[0][0].toString()).toBe(
-      "annualSalary=60000&bonusAmount=7000&filingStatus=single",
+      "year=2026&annualSalary=60000&bonusAmount=7000&filingStatus=single",
     );
   });
 

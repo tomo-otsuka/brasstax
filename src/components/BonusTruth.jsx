@@ -21,7 +21,8 @@ import { FilingStatusEnum, FILING_STATUS_VALUES } from "../constants";
 import { numberParam, enumParam } from "./common/useUrlState";
 import { updateSearchParams } from "../utils/urlParams";
 import { usePageMeta } from "./common/usePageMeta";
-import { TaxYearBadge } from "./common/TaxYearBadge";
+import { TaxYearPicker } from "./common/TaxYearPicker";
+import { useTaxYear } from "./common/useTaxYear";
 import { ShareButton } from "./common/ShareButton";
 
 const CENTS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
@@ -57,6 +58,10 @@ export function BonusTruth({
       "See how much federal income tax you actually owe on a bonus, and whether the amount withheld means a refund or a bill.",
   });
 
+  const { taxYear, setTaxYear, url } = useTaxYear({
+    searchParams,
+    setSearchParams,
+  });
   const [inputs, setInputs] = useState(() => readInputs(searchParams));
   const { annualSalary, bonusAmount, filingStatus } = inputs;
   // Not useUrlState: every edit writes all three inputs, so new links never
@@ -64,11 +69,17 @@ export function BonusTruth({
   const updateInputs = (changes) => {
     const next = { ...inputs, ...changes };
     setInputs(next);
-    updateSearchParams(searchParams, setSearchParams, next);
+    updateSearchParams(url.searchParams, url.setSearchParams, next);
   };
 
-  const results = useMemo(() => analyzeBonus(inputs), [inputs]);
-  const brackets = useMemo(() => bonusTaxByBracket(inputs), [inputs]);
+  const results = useMemo(
+    () => analyzeBonus({ ...inputs, taxYear }),
+    [inputs, taxYear],
+  );
+  const brackets = useMemo(
+    () => bonusTaxByBracket({ ...inputs, taxYear }),
+    [inputs, taxYear],
+  );
 
   const hasBonus = bonusAmount > 0;
   const isOverThreshold = bonusAmount > SUPPLEMENTAL_THRESHOLD;
@@ -182,7 +193,7 @@ export function BonusTruth({
                 >
                   The Truth About Your Bonus
                 </Typography>
-                <TaxYearBadge />
+                <TaxYearPicker taxYear={taxYear} onChange={setTaxYear} />
               </Box>
             </Grid>
             <Grid>

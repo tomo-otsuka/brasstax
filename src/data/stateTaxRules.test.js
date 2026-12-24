@@ -3,6 +3,7 @@ import {
   FilingStatusEnum,
   JurisdictionEnum,
   STATE_VALUES,
+  TAX_YEARS,
 } from "../constants";
 import {
   calculateDeduction,
@@ -194,7 +195,9 @@ describe("state income tax rules", () => {
     expect(tax).toBeCloseTo(720 + 0.0575 * (50000 - 20000 - 930 - 17000));
   });
 
-  test.each(STATE_VALUES)("%s tax never falls as income rises", (state) => {
+  test.each(
+    TAX_YEARS.flatMap((year) => STATE_VALUES.map((state) => [year, state])),
+  )("%d: %s tax never falls as income rises", (taxYear, state) => {
     const wagesOnly = (x) => [x, 0];
     const mostlyGains = (x) => [80000, x];
     // Missouri exempts gains but deducts part of the federal tax on them, so
@@ -209,6 +212,7 @@ describe("state income tax rules", () => {
         for (let x = 0; x <= 1500000; x += 2500) {
           const [ordinaryIncome, longTermCapitalGains] = split(x);
           const tax = calculateTax({
+            taxYear,
             jurisdiction: state,
             filingStatus,
             ordinaryIncome,
@@ -224,8 +228,8 @@ describe("state income tax rules", () => {
     });
   });
 
-  test("rules exist only for states that tax income", () => {
-    Object.keys(STATE_TAX_RULES).forEach((state) =>
+  test.each(TAX_YEARS)("%d rules exist only for known states", (year) => {
+    Object.keys(STATE_TAX_RULES[year]).forEach((state) =>
       expect(STATE_VALUES).toContain(state),
     );
   });
@@ -253,6 +257,36 @@ describe("state income tax rules", () => {
   });
 });
 
+describe("2027 state income tax", () => {
+  // Worked out by hand from the published 2027 amounts.
+  test.each([
+    // 183,400 taxable: 25,000 at 3.7%, 75,000 at 4.2%, 83,400 at 4.4%
+    ["COLORADO", SINGLE, 200000, 925 + 3150 + 3669.6],
+    ["ILLINOIS", SINGLE, 100000, 0.0495 * (100000 - 3025)],
+    ["INDIANA", SINGLE, 100000, 0.029 * 99000],
+    ["KENTUCKY", SINGLE, 100000, 0.035 * (100000 - 3470)],
+    ["MICHIGAN", JOINT, 100000, 0.0425 * (100000 - 12200)],
+    ["NORTH_CAROLINA", SINGLE, 100000, 0.0349 * (100000 - 12750)],
+    // 83,400 taxable: 65,000 at 4.7%, 18,400 at 5.4%
+    ["MONTANA", SINGLE, 100000, 3055 + 993.6],
+    // 83,050 taxable at 3.75%
+    ["RHODE_ISLAND", SINGLE, 100000, 0.0375 * (100000 - 11550 - 5400)],
+    // 77,950 taxable: 28,250 at 5.8%, 38,600 at 6.75%, 11,100 at 7.15%
+    ["MAINE", SINGLE, 100000, 1638.5 + 2605.5 + 793.65],
+    // 84,200 taxable: 34,390 at 5.35%, 49,810 at 6.8%
+    ["MINNESOTA", SINGLE, 100000, 1839.865 + 3387.08],
+  ])("%s, %s, on wages of %d", (state, filingStatus, wages, expected) => {
+    expect(
+      calculateTax({
+        taxYear: 2027,
+        jurisdiction: JurisdictionEnum[state].name,
+        filingStatus,
+        ordinaryIncome: wages,
+      })["Total Tax"],
+    ).toBeCloseTo(expected);
+  });
+});
+
 describe("state payroll taxes", () => {
   test.each([
     ["CALIFORNIA", [100000], 1300],
@@ -268,6 +302,19 @@ describe("state payroll taxes", () => {
   ])("%s on wages of %j", (state, earners, expected) => {
     expect(
       calculateStatePayrollTax(JurisdictionEnum[state].name, earners),
+    ).toBeCloseTo(expected);
+  });
+
+  test.each([
+    ["CALIFORNIA", [100000], 1400],
+    ["MARYLAND", [300000], 192300 * 0.0045],
+    // 46,400 at 0.425% plus 177,100 at 0.48%
+    ["NEW_JERSEY", [500000], 197.2 + 850.08],
+    ["NEW_YORK", [500000], 451.81 + 31.2],
+    ["RHODE_ISLAND", [150000], 1200],
+  ])("%s in 2027 on wages of %j", (state, earners, expected) => {
+    expect(
+      calculateStatePayrollTax(JurisdictionEnum[state].name, earners, 2027),
     ).toBeCloseTo(expected);
   });
 
@@ -289,8 +336,8 @@ describe("state payroll taxes", () => {
     ).not.toHaveProperty("California Payroll Tax");
   });
 
-  test("cover only known states, with sensible rates", () => {
-    Object.entries(STATE_PAYROLL_TAXES).forEach(([state, taxes]) => {
+  test.each(TAX_YEARS)("%d: only known states, sensible rates", (year) => {
+    Object.entries(STATE_PAYROLL_TAXES[year]).forEach(([state, taxes]) => {
       expect(STATE_VALUES).toContain(state);
       taxes.forEach(({ rate }) => {
         expect(rate).toBeGreaterThan(0);

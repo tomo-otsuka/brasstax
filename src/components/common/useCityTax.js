@@ -9,7 +9,7 @@ const readString = (searchParams, key) => searchParams?.get(key) || "";
  * City tax inputs, kept in the URL. `city` goes to `calculateTax` (null when no
  * city in `selectedState` is chosen) and `fieldProps` to `CityTaxField`.
  */
-export function useCityTax(url, selectedState) {
+export function useCityTax(url, selectedState, taxYear) {
   const [cityId, setCityId] = useUrlState(url, "city", readString);
   const [cityTie, setCityTie] = useUrlState(
     url,
@@ -22,7 +22,7 @@ export function useCityTax(url, selectedState) {
     numberParam(1, { min: 0, max: 100 }),
   );
 
-  const cities = getCityOptions(selectedState);
+  const cities = getCityOptions(selectedState, taxYear);
   const selected = cities.find(({ id }) => id === cityId);
   const id = selected?.id;
   const worksOnly =

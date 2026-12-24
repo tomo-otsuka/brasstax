@@ -254,7 +254,7 @@ describe("Tax Functions - Comprehensive Tests", () => {
       });
       // longTermCapitalGains becomes 0, shortTermCapitalGains becomes 1000 - 500 = 500
       expect(ordinary).toBe(
-        50000 - FEDERAL_STANDARD_DEDUCTIONS[FilingStatusEnum.SINGLE.name],
+        50000 - FEDERAL_STANDARD_DEDUCTIONS[2026][FilingStatusEnum.SINGLE.name],
       );
       expect(short).toBe(500);
       expect(long).toBe(0);
@@ -303,7 +303,7 @@ describe("Tax Functions - Comprehensive Tests", () => {
         itemizedDeduction: 10000,
       });
       expect(deduction).toBe(
-        FEDERAL_STANDARD_DEDUCTIONS[FilingStatusEnum.SINGLE.name],
+        FEDERAL_STANDARD_DEDUCTIONS[2026][FilingStatusEnum.SINGLE.name],
       );
     });
 
@@ -315,9 +315,9 @@ describe("Tax Functions - Comprehensive Tests", () => {
         itemizedDeduction: 10000,
       });
       expect(deduction).toBe(
-        STATE_STANDARD_DEDUCTION_AMOUNTS[JurisdictionEnum.CALIFORNIA.name][
-          FilingStatusEnum.MARRIED_FILING_JOINTLY.name
-        ],
+        STATE_STANDARD_DEDUCTION_AMOUNTS[2026][
+          JurisdictionEnum.CALIFORNIA.name
+        ][FilingStatusEnum.MARRIED_FILING_JOINTLY.name],
       );
     });
 
@@ -724,5 +724,31 @@ describe("Tax Functions - Comprehensive Tests", () => {
       );
       expect(tax).toBe(0);
     });
+  });
+});
+
+describe("2027 federal tax", () => {
+  const tax = (inputs) =>
+    calculateTax({
+      taxYear: 2027,
+      jurisdiction: "federal",
+      filingStatus: "single",
+      ...inputs,
+    });
+
+  test("uses the 2027 deduction, brackets and Social Security cap", () => {
+    const taxes = tax({ ordinaryIncome: 200000 });
+    // 183,400 taxable
+    expect(taxes["Federal Income Tax"]).toBeCloseTo(
+      1280 + 0.12 * 39225 + 0.22 * 57100 + 0.24 * 74275,
+    );
+    expect(taxes["Social Security Tax"]).toBeCloseTo(192300 * 0.062);
+  });
+
+  test("uses the 2027 long-term gains brackets", () => {
+    // 70,000 of gains after the deduction, 51,050 of it untaxed
+    expect(
+      tax({ ordinaryIncome: 0, longTermCapitalGains: 86600 })["Total Tax"],
+    ).toBeCloseTo(0.15 * (70000 - 51050));
   });
 });

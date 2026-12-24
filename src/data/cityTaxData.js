@@ -1,7 +1,8 @@
-import { FilingStatusEnum, JurisdictionEnum } from "../constants";
+import { FilingStatusEnum, JurisdictionEnum, TAX_YEAR } from "../constants";
 
 /**
- * 2026 city income taxes, grouped by state. Each city sets one of:
+ * City income taxes, grouped by state, for 2026 and later unless a city has
+ * `years`, with what differs in another tax year. Each city sets one of:
  * - `brackets`: graduated tax on state taxable income
  * - `resident` / `nonresident`: how each group is taxed. `nonresident` is left
  *   out when commuters owe nothing.
@@ -74,6 +75,14 @@ export const CITY_TAX_DATA = {
       label: "Philadelphia Tax",
       resident: { rate: 0.037375, base: "wages" },
       nonresident: { rate: 0.034275, base: "wages" },
+      // The rates since July 1, 2026. The next cut, due in July 2027, had not
+      // been announced in December 2026.
+      years: {
+        2027: {
+          resident: { rate: 0.03735, base: "wages" },
+          nonresident: { rate: 0.03425, base: "wages" },
+        },
+      },
       note: "Its separate tax on dividends and gains held six months or less isn't included.",
     },
   ],
@@ -126,8 +135,11 @@ const STATES_WITH_OTHER_CITIES = [
  * City choices for a state; empty when it has none. Ids are unique across
  * states, so a city left over from another state never matches.
  */
-export function getCityOptions(stateName) {
-  const cities = CITY_TAX_DATA[stateName] || [];
+export function getCityOptions(stateName, taxYear = TAX_YEAR) {
+  const cities = (CITY_TAX_DATA[stateName] || []).map((city) => ({
+    ...city,
+    ...city.years?.[taxYear],
+  }));
   if (!STATES_WITH_OTHER_CITIES.includes(stateName)) return cities;
   return [
     ...cities,

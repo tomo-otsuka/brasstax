@@ -81,6 +81,18 @@ describe("EstimatedTaxes Component", () => {
         target: { value: "5000" },
       });
       expect(setSearchParams.mock.calls[0][0].get("timePeriod")).toBe("3");
+      expect(setSearchParams.mock.calls[0][0].get("year")).toBe("2026");
+    });
+
+    test("switches to 2027 and keeps the period in the link", () => {
+      const { setSearchParams } = renderPage("");
+      fireEvent.click(screen.getByRole("button", { name: "2027" }));
+      expect(
+        screen.getByText("Payment due January 18, 2028"),
+      ).toBeInTheDocument();
+      expect(setSearchParams.mock.calls[0][0].toString()).toBe(
+        "year=2027&timePeriod=3",
+      );
     });
 
     test("opens older links without a period on the first one", () => {

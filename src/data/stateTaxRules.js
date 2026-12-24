@@ -7,19 +7,19 @@ import {
 } from "../constants";
 
 /**
- * 2026 state income tax rules that brackets and a flat standard deduction
+ * State income tax rules that brackets and a flat standard deduction
  * (see `stateTaxData.js`) can't express. Everyone is assumed to be under 65
  * with no dependents. Gains are assumed to be on ordinary investments such as
  * stocks, not on farms, small businesses or in-state property.
  *
  * Each state may set any of these. They take the taxpayer's context,
- * `{ filingStatus, people, spouses, income, ordinaryIncome,
+ * `{ taxYear, filingStatus, people, spouses, income, ordinaryIncome,
  * shortTermCapitalGains, longTermCapitalGains, federalTax }`, where `income`
  * is the total before deductions (roughly adjusted gross income) and `spouses`
  * lists each spouse's own incomes on a joint return, or is null if unknown:
  * - `standardDeduction(amount, context)`: the deduction after any phase-out
- *   (`calculateDeduction` gives this one and `maxDeduction` only the filing
- *   status, people, spouses, income and ordinary income)
+ *   (`calculateDeduction` gives this one and `maxDeduction` only the tax year,
+ *   filing status, people, spouses, income and ordinary income)
  * - `maxDeduction(context)`: limit on the standard or itemized deduction
  * - `exemption(context)`: personal exemptions, taken with either deduction type
  * - `federalTaxDeduction(context)`: deductible part of the federal income tax
@@ -79,14 +79,17 @@ const creditPerPerson =
     tax - amount * people;
 
 /** Each earner's Social Security and Medicare tax, up to `max` apiece. */
-const federalPayrollTax = ({ spouses, ordinaryIncome }, max = Infinity) =>
+const federalPayrollTax = (
+  { taxYear, spouses, ordinaryIncome },
+  max = Infinity,
+) =>
   (spouses || [{ ordinaryIncome }]).reduce(
     (total, { ordinaryIncome: wages }) =>
       total +
       Math.min(
         max,
         wages * MEDICARE_RATE +
-          Math.min(wages, SOCIAL_SECURITY_WAGE_BASE_LIMIT) *
+          Math.min(wages, SOCIAL_SECURITY_WAGE_BASE_LIMIT[taxYear]) *
             SOCIAL_SECURITY_RATE,
       ),
     0,
@@ -200,15 +203,53 @@ const CONNECTICUT = byStatus(
   },
 );
 
-const HAWAII_TOP_OF_7_2_BRACKET = byStatus(48000, 96000, 48000, 72000);
+// tax.hawaii.gov: Form N-11 instructions. Tax on long-term gains is capped at
+// 7.25%, so they are taxed at regular rates up to the top of the 7.2% bracket.
+const hawaii = (topOf72Bracket) => ({
+  exemption: perPerson(1144),
+  adjustTax: (tax, { taxableIncome, taxableLongTerm, filingStatus, taxOn }) => {
+    const atRegularRates = Math.max(
+      taxableIncome - taxableLongTerm,
+      Math.min(taxableIncome, topOf72Bracket[filingStatus]),
+    );
+    return Math.min(
+      tax,
+      taxOn(atRegularRates) + 0.0725 * (taxableIncome - atRegularRates),
+    );
+  },
+});
+
+// tax.illinois.gov: no exemption above $250,000 ($500,000 joint).
+const illinois = (exemption) => ({
+  exemption: ({ income, people }) =>
+    income > 250000 * people ? 0 : exemption * people,
+});
 
 const IOWA_CREDIT = byStatus(40, 80, 40, 80);
 
-const MAINE = byStatus(
+// maine.gov/revenue: rate schedules. The deduction and exemption phase out
+// separately, over `[start, width]`; the 2% surcharge is in the brackets.
+const maine = (exemption, phaseouts) => ({
+  standardDeduction: (amount, { income, filingStatus }) =>
+    amount * (1 - phaseShare(income, ...phaseouts[filingStatus].deduction)),
+  exemption: ({ income, people, filingStatus }) =>
+    exemption *
+    people *
+    (1 - phaseShare(income, ...phaseouts[filingStatus].exemption)),
+});
+const MAINE_PHASEOUTS_2026 = byStatus(
   { deduction: [102250, 75000], exemption: [341000, 125000] },
   { deduction: [204550, 150000], exemption: [409150, 125000] },
   { deduction: [102250, 75000], exemption: [204575, 62500] },
   { deduction: [153400, 112500], exemption: [375050, 125000] },
+);
+// The single and joint deduction starts are published (2027 withholding
+// tables). The rest are the 2026 amounts raised by the same 3.1%.
+const MAINE_PHASEOUTS_2027 = byStatus(
+  { deduction: [105400, 75000], exemption: [351500, 125000] },
+  { deduction: [210850, 150000], exemption: [421750, 125000] },
+  { deduction: [105400, 75000], exemption: [210875, 62500] },
+  { deduction: [158100, 112500], exemption: [386600, 125000] },
 );
 
 const MARYLAND_EXEMPTION_STEPS = (starts) => [
@@ -228,22 +269,73 @@ const MARYLAND_EXEMPTIONS = byStatus(
 
 const MASSACHUSETTS_EXEMPTION = byStatus(4400, 8800, 4400, 6800);
 
-const MINNESOTA_DEDUCTION_LIMITS = byStatus(
-  [244400, 337800],
-  [244400, 337800],
-  [122200, 168900],
-  [244400, 337800],
-);
-
-const minnesotaMarriageCredit = (tax, { spouses, taxableIncome, taxOn }) => {
+// revenue.state.mn.us: standard deduction limits, and a 1% tax on net investment
+// income over $1 million. The marriage credit (Schedule M1MA) gives back what a
+// two-earner couple would save on single rates.
+const minnesota = ({ deductionLimits, highIncome, marriageCredit }) => ({
+  standardDeduction: (amount, { income, filingStatus }) => {
+    const [low, high] = deductionLimits[filingStatus];
+    const most = 0.8 * amount;
+    const reduction =
+      0.03 * clamp(income - low, 0, high - low) +
+      0.1 * Math.max(0, income - high);
+    return amount - (income > highIncome ? most : Math.min(most, reduction));
+  },
+  adjustTax: (tax, context) => {
+    const { shortTermCapitalGains, longTermCapitalGains } = context;
+    const gains = shortTermCapitalGains + longTermCapitalGains;
+    return (
+      tax -
+      minnesotaMarriageCredit(tax, context, marriageCredit) +
+      0.01 * Math.max(0, gains - 1000000)
+    );
+  },
+});
+const minnesotaMarriageCredit = (
+  tax,
+  { spouses, taxableIncome, taxOn },
+  { minWages, minTaxable, halfJointDeduction, max },
+) => {
   const lower = lowerWages(spouses);
-  if (lower < 31000 || taxableIncome < 49000) return 0;
-  const lowerTaxable = lower - 15300; // half the joint standard deduction
+  if (lower < minWages || taxableIncome < minTaxable) return 0;
+  const lowerTaxable = lower - halfJointDeduction;
   if (taxableIncome <= lowerTaxable) return 0;
   const single = FilingStatusEnum.SINGLE.name;
   const asSingles =
     taxOn(lowerTaxable, single) + taxOn(taxableIncome - lowerTaxable, single);
-  return clamp(tax - asSingles, 0, 1894);
+  return clamp(tax - asSingles, 0, max);
+};
+const MINNESOTA_2026 = {
+  deductionLimits: byStatus(
+    [244400, 337800],
+    [244400, 337800],
+    [122200, 168900],
+    [244400, 337800],
+  ),
+  highIncome: 1107750,
+  marriageCredit: {
+    minWages: 31000,
+    minTaxable: 49000,
+    halfJointDeduction: 15300,
+    max: 1894,
+  },
+};
+const MINNESOTA_2027 = {
+  deductionLimits: byStatus(
+    [252350, 348750],
+    [252350, 348750],
+    [126175, 174375],
+    [252350, 348750],
+  ),
+  highIncome: 1143700,
+  // Schedule M1MA for 2027 is not out. The maximum is the most the brackets can
+  // give, which is how the 2026 one works out. The two minimums are from 2026.
+  marriageCredit: {
+    minWages: 31000,
+    minTaxable: 49000,
+    halfJointDeduction: 15800,
+    max: 1955,
+  },
 };
 
 const MISSOURI_FEDERAL_TAX_SHARE = [
@@ -254,7 +346,21 @@ const MISSOURI_FEDERAL_TAX_SHARE = [
   [125000, 0],
 ];
 
-const MONTANA_GAINS_THRESHOLD = byStatus(47500, 95000, 47500, 71250);
+// revenue.mt.gov: Publication 1. Long-term gains sit on top of other income and
+// are taxed at 3%, then 4.1% above the threshold.
+const montana = (gainsThreshold) => ({
+  adjustTax: (tax, { taxableIncome, taxableLongTerm, filingStatus, taxOn }) => {
+    const other = taxableIncome - taxableLongTerm;
+    const atLowRate = clamp(
+      gainsThreshold[filingStatus] - other,
+      0,
+      taxableLongTerm,
+    );
+    return (
+      taxOn(other) + 0.03 * atLowRate + 0.041 * (taxableLongTerm - atLowRate)
+    );
+  },
+});
 
 const NEW_MEXICO_EXEMPTION = byStatus(
   { start: 20000, rate: 0.15, limit: 36667 },
@@ -297,9 +403,16 @@ const OREGON = byStatus(
   { cap: OREGON_FEDERAL_TAX_CAP(8750, 250000, 10000), creditLimit: 200000 },
 );
 
-// The deduction and exemptions shrink by 20% for each $7,450 over $261,000.
-const rhodeIslandShare = ({ income }) =>
-  1 - clamp(Math.ceil((income - 261000) / 7450) * 0.2, 0, 1);
+// tax.ri.gov: inflation-adjusted amounts. The deduction and exemptions shrink by
+// 20% for each `step` of income over `start`.
+const rhodeIsland = ({ exemption, start, step }) => {
+  const share = ({ income }) =>
+    1 - clamp(Math.ceil((income - start) / step) * 0.2, 0, 1);
+  return {
+    standardDeduction: (amount, context) => amount * share(context),
+    exemption: (context) => exemption * context.people * share(context),
+  };
+};
 
 const SOUTH_CAROLINA_PHASEOUT = byStatus(
   [40000, 55000],
@@ -318,7 +431,7 @@ const WISCONSIN_PHASEOUT = byStatus(
 );
 const WISCONSIN_SINGLE_DEDUCTION = 13960;
 
-export const STATE_TAX_RULES = {
+const STATE_TAX_RULES_2026 = {
   // revenue.alabama.gov: Form 40 instructions (standard deduction chart).
   // Federal income tax is deductible in full. Social Security and Medicare tax
   // can be itemized, which beats the standard deduction at most incomes.
@@ -395,31 +508,10 @@ export const STATE_TAX_RULES = {
   [JurisdictionEnum.DISTRICT_OF_COLUMBIA.name]: {
     adjustTax: combinedReturnTax,
   },
-  // tax.hawaii.gov: Form N-11 instructions. Tax on long-term gains is capped
-  // at 7.25%.
-  [JurisdictionEnum.HAWAII.name]: {
-    exemption: perPerson(1144),
-    adjustTax: (
-      tax,
-      { taxableIncome, taxableLongTerm, filingStatus, taxOn },
-    ) => {
-      const atRegularRates = Math.max(
-        taxableIncome - taxableLongTerm,
-        Math.min(taxableIncome, HAWAII_TOP_OF_7_2_BRACKET[filingStatus]),
-      );
-      return Math.min(
-        tax,
-        taxOn(atRegularRates) + 0.0725 * (taxableIncome - atRegularRates),
-      );
-    },
-  },
+  [JurisdictionEnum.HAWAII.name]: hawaii(byStatus(48000, 96000, 48000, 72000)),
   // tax.idaho.gov: grocery credit.
   [JurisdictionEnum.IDAHO.name]: { adjustTax: creditPerPerson(155) },
-  // tax.illinois.gov: no exemption above $250,000 ($500,000 joint).
-  [JurisdictionEnum.ILLINOIS.name]: {
-    exemption: ({ income, people }) =>
-      income > 250000 * people ? 0 : 2925 * people,
-  },
+  [JurisdictionEnum.ILLINOIS.name]: illinois(2925),
   [JurisdictionEnum.INDIANA.name]: { exemption: perPerson(1000) },
   // revenue.iowa.gov: personal exemption credit, doubled for heads of household.
   [JurisdictionEnum.IOWA.name]: {
@@ -431,16 +523,7 @@ export const STATE_TAX_RULES = {
   },
   // revenue.ky.gov: Form 740 filing status 2, with a deduction for each spouse.
   [JurisdictionEnum.KENTUCKY.name]: { separateOnSameReturn: true },
-  // maine.gov/revenue: 2026 rate schedules. The deduction and exemption phase
-  // out separately; the 2% surcharge is in the brackets.
-  [JurisdictionEnum.MAINE.name]: {
-    standardDeduction: (amount, { income, filingStatus }) =>
-      amount * (1 - phaseShare(income, ...MAINE[filingStatus].deduction)),
-    exemption: ({ income, people, filingStatus }) =>
-      5300 *
-      people *
-      (1 - phaseShare(income, ...MAINE[filingStatus].exemption)),
-  },
+  [JurisdictionEnum.MAINE.name]: maine(5300, MAINE_PHASEOUTS_2026),
   // marylandcomptroller.gov: Form 502 instructions and Technical Bulletin 58
   // (2% on net capital gains when income is over $350,000). Couples with two
   // incomes subtract up to $1,200.
@@ -460,29 +543,7 @@ export const STATE_TAX_RULES = {
     adjustTax: (tax, { taxableShortTerm }) => tax + 0.035 * taxableShortTerm,
   },
   [JurisdictionEnum.MICHIGAN.name]: { exemption: perPerson(5900) },
-  // revenue.state.mn.us: 2026 standard deduction limits, and a 1% tax on net
-  // investment income over $1 million. The marriage credit (Schedule M1MA) gives
-  // back what a two-earner couple would save on single rates.
-  [JurisdictionEnum.MINNESOTA.name]: {
-    standardDeduction: (amount, { income, filingStatus }) => {
-      const [low, high] = MINNESOTA_DEDUCTION_LIMITS[filingStatus];
-      const most = 0.8 * amount;
-      const reduction =
-        0.03 * clamp(income - low, 0, high - low) +
-        0.1 * Math.max(0, income - high);
-      return amount - (income > 1107750 ? most : Math.min(most, reduction));
-    },
-    adjustTax: (tax, context) =>
-      tax -
-      minnesotaMarriageCredit(tax, context) +
-      0.01 *
-        Math.max(
-          0,
-          context.shortTermCapitalGains +
-            context.longTermCapitalGains -
-            1000000,
-        ),
-  },
+  [JurisdictionEnum.MINNESOTA.name]: minnesota(MINNESOTA_2026),
   // dor.ms.gov: Form 80-100 instructions (combined returns).
   [JurisdictionEnum.MISSISSIPPI.name]: {
     exemption: fixed(byStatus(6000, 12000, 6000, 8000)),
@@ -510,24 +571,9 @@ export const STATE_TAX_RULES = {
       );
     },
   },
-  // revenue.mt.gov: Publication 1 (2026). Long-term gains sit on top of other
-  // income and are taxed at 3% and 4.1%.
-  [JurisdictionEnum.MONTANA.name]: {
-    adjustTax: (
-      tax,
-      { taxableIncome, taxableLongTerm, filingStatus, taxOn },
-    ) => {
-      const other = taxableIncome - taxableLongTerm;
-      const atLowRate = clamp(
-        MONTANA_GAINS_THRESHOLD[filingStatus] - other,
-        0,
-        taxableLongTerm,
-      );
-      return (
-        taxOn(other) + 0.03 * atLowRate + 0.041 * (taxableLongTerm - atLowRate)
-      );
-    },
-  },
+  [JurisdictionEnum.MONTANA.name]: montana(
+    byStatus(47500, 95000, 47500, 71250),
+  ),
   // revenue.nebraska.gov: 2026 personal exemption credit.
   [JurisdictionEnum.NEBRASKA.name]: { adjustTax: creditPerPerson(176) },
   [JurisdictionEnum.NEW_JERSEY.name]: { exemption: perPerson(1000) },
@@ -616,11 +662,11 @@ export const STATE_TAX_RULES = {
     adjustTax: (tax, { income, people, filingStatus }) =>
       tax - (income <= OREGON[filingStatus].creditLimit ? 263 * people : 0),
   },
-  // tax.ri.gov: 2026 inflation-adjusted amounts.
-  [JurisdictionEnum.RHODE_ISLAND.name]: {
-    standardDeduction: (amount, context) => amount * rhodeIslandShare(context),
-    exemption: (context) => 5250 * context.people * rhodeIslandShare(context),
-  },
+  [JurisdictionEnum.RHODE_ISLAND.name]: rhodeIsland({
+    exemption: 5250,
+    start: 261000,
+    step: 7450,
+  }),
   // scstatehouse.gov: H.4216 (2026) replaced the federal standard deduction
   // with one that phases out by income. 44% of long-term gains are deducted.
   // Section 12-6-3330: credit of 0.7% of the lower earner's wages, up to $350.
@@ -690,4 +736,33 @@ export const STATE_TAX_RULES = {
     adjustTax: (tax, { spouses }) =>
       tax - Math.min(480, 0.03 * lowerWages(spouses)),
   },
+};
+
+// Only what changed. See `STATES_AWAITING_FIGURES` for states that had not
+// published their 2027 amounts.
+const STATE_TAX_RULES_2027 = {
+  ...STATE_TAX_RULES_2026,
+  [JurisdictionEnum.HAWAII.name]: hawaii(
+    byStatus(125000, 250000, 125000, 187500),
+  ),
+  [JurisdictionEnum.ILLINOIS.name]: illinois(3025),
+  [JurisdictionEnum.MAINE.name]: maine(5450, MAINE_PHASEOUTS_2027),
+  // michigan.gov/taxes: calendar year tax information
+  [JurisdictionEnum.MICHIGAN.name]: { exemption: perPerson(6100) },
+  [JurisdictionEnum.MINNESOTA.name]: minnesota(MINNESOTA_2027),
+  [JurisdictionEnum.MONTANA.name]: montana(
+    byStatus(65000, 130000, 65000, 97500),
+  ),
+  [JurisdictionEnum.NEBRASKA.name]: { adjustTax: creditPerPerson(181) },
+  [JurisdictionEnum.RHODE_ISLAND.name]: rhodeIsland({
+    exemption: 5400,
+    start: 269550,
+    step: 7700,
+  }),
+};
+
+/** By tax year, then state. */
+export const STATE_TAX_RULES = {
+  2026: STATE_TAX_RULES_2026,
+  2027: STATE_TAX_RULES_2027,
 };

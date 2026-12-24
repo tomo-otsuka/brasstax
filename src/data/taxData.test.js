@@ -1,5 +1,5 @@
 import { CITY_TAX_DATA, getCityOptions } from "./cityTaxData";
-import { FILING_STATUS_VALUES, STATE_VALUES } from "../constants";
+import { FILING_STATUS_VALUES, STATE_VALUES, TAX_YEARS } from "../constants";
 import {
   FEDERAL_STANDARD_DEDUCTIONS,
   FEDERAL_INCOME_TAX_BRACKETS,
@@ -9,6 +9,7 @@ import {
   STATE_TAX_DATA,
   STATE_STANDARD_DEDUCTION_AMOUNTS,
 } from "./stateTaxData";
+import { STATES_AWAITING_FIGURES } from "./stateTaxData2027";
 
 // calculateTaxFromBrackets walks brackets from the top down, so tables must be
 // sorted by bracketStart descending and end with a 0 bracket.
@@ -33,19 +34,19 @@ const expectDeductionsForEveryStatus = (deductions) => {
   });
 };
 
-describe("federal tax data", () => {
+describe.each(TAX_YEARS)("federal tax data for %d", (year) => {
   test("has a standard deduction for every filing status", () => {
-    expectDeductionsForEveryStatus(FEDERAL_STANDARD_DEDUCTIONS);
+    expectDeductionsForEveryStatus(FEDERAL_STANDARD_DEDUCTIONS[year]);
   });
 
   test.each(FILING_STATUS_VALUES)("%s income brackets are valid", (status) => {
-    expectValidBrackets(FEDERAL_INCOME_TAX_BRACKETS[status]);
+    expectValidBrackets(FEDERAL_INCOME_TAX_BRACKETS[year][status]);
   });
 
   test.each(FILING_STATUS_VALUES)(
     "%s LTCG brackets ascend and end at Infinity",
     (status) => {
-      const brackets = FILING_STATUS_TO_LONG_TERM_BRACKETS[status];
+      const brackets = FILING_STATUS_TO_LONG_TERM_BRACKETS[year][status];
       const ends = brackets.map(({ bracketEnd }) => bracketEnd);
       expect(ends).toEqual([...ends].sort((a, b) => a - b));
       expect(new Set(ends).size).toBe(ends.length);
@@ -54,18 +55,18 @@ describe("federal tax data", () => {
   );
 });
 
-describe("state tax data", () => {
+describe.each(TAX_YEARS)("state tax data for %d", (year) => {
   test("covers every state and only known states", () => {
-    expect(Object.keys(STATE_TAX_DATA).sort()).toEqual(
+    expect(Object.keys(STATE_TAX_DATA[year]).sort()).toEqual(
       [...STATE_VALUES].sort(),
     );
-    Object.keys(STATE_STANDARD_DEDUCTION_AMOUNTS).forEach((state) => {
+    Object.keys(STATE_STANDARD_DEDUCTION_AMOUNTS[year]).forEach((state) => {
       expect(STATE_VALUES).toContain(state);
     });
   });
 
   test.each(STATE_VALUES)("%s has valid rates and brackets", (state) => {
-    const data = STATE_TAX_DATA[state];
+    const data = STATE_TAX_DATA[year][state];
     expect(data.property_tax_rate).toBeGreaterThanOrEqual(0);
     expect(data.property_tax_rate).toBeLessThan(0.05);
     expect(data.sales_tax_rate).toBeGreaterThanOrEqual(0);
@@ -80,8 +81,10 @@ describe("state tax data", () => {
       expectValidBrackets(data.long_term_capital_gains_brackets);
       expectValidBrackets(data.separate_long_term_capital_gains_brackets);
     }
-    if (STATE_STANDARD_DEDUCTION_AMOUNTS[state]) {
-      expectDeductionsForEveryStatus(STATE_STANDARD_DEDUCTION_AMOUNTS[state]);
+    if (STATE_STANDARD_DEDUCTION_AMOUNTS[year][state]) {
+      expectDeductionsForEveryStatus(
+        STATE_STANDARD_DEDUCTION_AMOUNTS[year][state],
+      );
     }
   });
 });
@@ -115,4 +118,35 @@ describe("city tax data", () => {
       });
     },
   );
+});
+
+describe("2027 amounts", () => {
+  // Yearly amounts are indexed up, so a lower one is likely a typo. These laws
+  // changed the brackets themselves.
+  const REWRITTEN = ["colorado", "hawaii", "montana", "rhode-island"];
+
+  test.each(STATE_VALUES.filter((state) => !REWRITTEN.includes(state)))(
+    "%s brackets rise by less than 5%%",
+    (state) => {
+      const brackets = (year) =>
+        STATE_TAX_DATA[year][state].income_tax_brackets;
+      if (!brackets(2026)) return;
+      FILING_STATUS_VALUES.forEach((status) => {
+        const [before, after] = [2026, 2027].map((year) =>
+          brackets(year)[status].map(({ bracketStart }) => bracketStart),
+        );
+        expect(after).toHaveLength(before.length);
+        after.forEach((start, i) => {
+          expect(start).toBeGreaterThanOrEqual(before[i]);
+          expect(start).toBeLessThanOrEqual(before[i] * 1.05);
+        });
+      });
+    },
+  );
+
+  test("states waiting on 2027 amounts still use 2026 brackets", () => {
+    STATES_AWAITING_FIGURES[2027].forEach((state) =>
+      expect(STATE_TAX_DATA[2027][state]).toEqual(STATE_TAX_DATA[2026][state]),
+    );
+  });
 });

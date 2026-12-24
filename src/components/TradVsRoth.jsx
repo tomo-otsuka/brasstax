@@ -26,7 +26,6 @@ import {
   FILING_STATUS_VALUES,
   STATE_JURISDICTIONS,
   STATE_VALUES,
-  TAX_YEAR,
 } from "../constants";
 import {
   AccountTypeEnum,
@@ -50,7 +49,9 @@ import { usePageMeta } from "./common/usePageMeta";
 import { InputSection } from "./common/InputSection";
 import { ResultCard } from "./common/ResultCard";
 import { CHART_COLORS } from "../constants/colors";
-import { TaxYearBadge } from "./common/TaxYearBadge";
+import { TaxYearPicker } from "./common/TaxYearPicker";
+import { useTaxYear } from "./common/useTaxYear";
+import { AwaitingFiguresNote } from "./common/AwaitingFiguresNote";
 import { ShareButton } from "./common/ShareButton";
 import { formatCompactCurrency, formatCurrency } from "../utils/formatters";
 
@@ -60,17 +61,17 @@ const SAME_STATE = "same";
 const ACCOUNT_TYPES = Object.values(AccountTypeEnum);
 
 /** Contribution and income limits that could rule out this comparison. */
-const EligibilityAlerts = ({ eligibility, accountType, amount }) => {
+const EligibilityAlerts = ({ eligibility, accountType, amount, taxYear }) => {
   const { limit, roth, deduction, spouseDeduction } = eligibility;
-  const { base, most } = CONTRIBUTION_LIMITS[accountType];
+  const { base, most } = CONTRIBUTION_LIMITS[taxYear][accountType];
   const messages = [];
   if (limit === "over") {
     messages.push(
-      `${formatCurrency(amount)} is over the ${TAX_YEAR} limit of ${formatCurrency(base)}, or up to ${formatCurrency(most)} with age-based extras.`,
+      `${formatCurrency(amount)} is over the ${taxYear} limit of ${formatCurrency(base)}, or up to ${formatCurrency(most)} with age-based extras.`,
     );
   } else if (limit === "age") {
     messages.push(
-      `${formatCurrency(amount)} is over the ${TAX_YEAR} limit of ${formatCurrency(base)}. You need to be 50 or older to put in more.`,
+      `${formatCurrency(amount)} is over the ${taxYear} limit of ${formatCurrency(base)}. You need to be 50 or older to put in more.`,
     );
   }
   if (roth !== "full") {
@@ -124,7 +125,10 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
       "See whether a Traditional or Roth contribution leaves you with more to spend in retirement.",
   });
 
-  const url = { searchParams, setSearchParams };
+  const { taxYear, setTaxYear, url } = useTaxYear({
+    searchParams,
+    setSearchParams,
+  });
   const [currentIncome, setCurrentIncome] = useUrlState(
     url,
     "currentIncome",
@@ -206,6 +210,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
   const results = useMemo(() => {
     const stateOrNull = (state) => (state === NO_STATE ? null : state);
     return compareTradVsRoth({
+      taxYear,
       taxInputMode,
       currentIncome,
       retirementIncome,
@@ -223,6 +228,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
       capitalGainsRate: customGainsRate,
     });
   }, [
+    taxYear,
     taxInputMode,
     currentIncome,
     retirementIncome,
@@ -239,13 +245,14 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
   ]);
 
   const eligibility = checkEligibility({
+    taxYear,
     accountType,
     filingStatus,
     income: taxInputMode === "income" ? currentIncome : null,
     rothContribution: investmentAmount,
     traditionalContribution: results.traditionalContribution,
   });
-  const contributionLimits = CONTRIBUTION_LIMITS[accountType];
+  const contributionLimits = CONTRIBUTION_LIMITS[taxYear][accountType];
 
   const isTied = results.higherValueStrategy === "Equal";
   const resultTitle = isTied
@@ -382,7 +389,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
               <Typography variant="h4" component="h1">
                 Traditional vs Roth
               </Typography>
-              <TaxYearBadge />
+              <TaxYearPicker taxYear={taxYear} onChange={setTaxYear} />
             </Box>
             <Typography variant="body2" color="text.secondary">
               See which account leaves you with more to spend in retirement
@@ -565,6 +572,15 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                       ]}
                     />
                   </Grid>
+                  <Grid
+                    size={{ xs: 12 }}
+                    sx={{ "&:empty": { display: "none" } }}
+                  >
+                    <AwaitingFiguresNote
+                      states={[currentState, retirementState]}
+                      taxYear={taxYear}
+                    />
+                  </Grid>
                 </>
               ) : (
                 <>
@@ -664,7 +680,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                     color="textSecondary"
                     gutterBottom
                   >
-                    {TAX_YEAR} limit: {formatCurrency(contributionLimits.base)},
+                    {taxYear} limit: {formatCurrency(contributionLimits.base)},
                     or {formatCurrency(contributionLimits.from50)} from age 50.
                   </Typography>
                   <Typography
@@ -706,6 +722,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                     )}
                 </Box>
                 <EligibilityAlerts
+                  taxYear={taxYear}
                   eligibility={eligibility}
                   accountType={accountType}
                   amount={Math.max(

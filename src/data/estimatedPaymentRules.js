@@ -1,7 +1,7 @@
-import { JurisdictionEnum } from "../constants";
+import { JurisdictionEnum, TAX_YEAR } from "../constants";
 
 /**
- * 2026 estimated tax rules for individuals, checked against each tax agency's
+ * Estimated tax rules for individuals, checked against each tax agency's
  * forms or statutes in December 2026. A jurisdiction overrides these defaults:
  * - `currentYearShare` / `priorYearShare`: share of this year's or last year's
  *   tax that avoids an underpayment penalty
@@ -10,7 +10,8 @@ import { JurisdictionEnum } from "../constants";
  * - `minOwed`: roughly, no penalty applies when less than this is owed after
  *   withholding, or null; `minOwedSeparate` if married filing separately
  * - `cumulativeDue`: share of the year's payments due by each due date
- * - `dueDates`: moved to the next business day when on a weekend
+ * - `dueDates`: by tax year, moved to the next business day when on a weekend
+ *   or holiday
  * - `notRequired`: why nobody has to pay during the year
  * - `requiredOverIncome`: payments are only required above this income
  */
@@ -20,7 +21,10 @@ const DEFAULT_RULES = {
   highIncome: null,
   minOwed: null,
   cumulativeDue: [0.25, 0.5, 0.75, 1],
-  dueDates: ["2026-04-15", "2026-06-15", "2026-09-15", "2027-01-15"],
+  dueDates: {
+    2026: ["2026-04-15", "2026-06-15", "2026-09-15", "2027-01-15"],
+    2027: ["2027-04-15", "2027-06-15", "2027-09-15", "2028-01-18"],
+  },
 };
 
 const HIGH_INCOME = { agi: 150000, agiSeparate: 75000, share: 1.1 };
@@ -61,7 +65,10 @@ const RULES = {
   [JurisdictionEnum.DELAWARE.name]: {
     highIncome: HIGH_INCOME,
     minOwed: 800,
-    dueDates: ["2026-04-30", "2026-06-15", "2026-09-15", "2027-01-15"],
+    dueDates: {
+      2026: ["2026-04-30", "2026-06-15", "2026-09-15", "2027-01-15"],
+      2027: ["2027-04-30", "2027-06-15", "2027-09-15", "2028-01-18"],
+    },
   },
   // Ga. Code 48-7-120
   [JurisdictionEnum.GEORGIA.name]: { currentYearShare: 0.7 },
@@ -69,7 +76,10 @@ const RULES = {
   [JurisdictionEnum.HAWAII.name]: {
     currentYearShare: 0.6,
     minOwed: 500,
-    dueDates: ["2026-04-20", "2026-06-22", "2026-09-21", "2027-01-20"],
+    dueDates: {
+      2026: ["2026-04-20", "2026-06-22", "2026-09-21", "2027-01-20"],
+      2027: ["2027-04-20", "2027-06-21", "2027-09-20", "2028-01-20"],
+    },
   },
   // tax.idaho.gov
   [JurisdictionEnum.IDAHO.name]: { notRequired: "voluntary" },
@@ -81,7 +91,10 @@ const RULES = {
   [JurisdictionEnum.IOWA.name]: {
     highIncome: HIGH_INCOME,
     minOwed: 1000,
-    dueDates: ["2026-04-30", "2026-06-30", "2026-09-30", "2027-02-01"],
+    dueDates: {
+      2026: ["2026-04-30", "2026-06-30", "2026-09-30", "2027-02-01"],
+      2027: ["2027-04-30", "2027-06-30", "2027-09-30", "2028-01-31"],
+    },
   },
   // ksrevenue.gov: K-40ES
   [JurisdictionEnum.KANSAS.name]: { minOwed: 500 },
@@ -152,7 +165,10 @@ const RULES = {
   // tax.virginia.gov: 760ES
   [JurisdictionEnum.VIRGINIA.name]: {
     minOwed: 1000,
-    dueDates: ["2026-05-01", "2026-06-15", "2026-09-15", "2027-01-15"],
+    dueDates: {
+      2026: ["2026-05-01", "2026-06-15", "2026-09-15", "2027-01-15"],
+      2027: ["2027-05-03", "2027-06-15", "2027-09-15", "2028-01-18"],
+    },
   },
   // dor.wa.gov: capital gains tax questions
   [JurisdictionEnum.WASHINGTON.name]: { notRequired: "gainsOnly" },
@@ -174,10 +190,11 @@ const RULES = {
   ),
 };
 
-export const getEstimatedPaymentRules = (jurisdiction) => ({
-  ...DEFAULT_RULES,
-  ...RULES[jurisdiction],
-});
+/** A jurisdiction's rules, with only the due dates for `taxYear`. */
+export function getEstimatedPaymentRules(jurisdiction, taxYear = TAX_YEAR) {
+  const rules = { ...DEFAULT_RULES, ...RULES[jurisdiction] };
+  return { ...rules, dueDates: rules.dueDates[taxYear] };
+}
 
 /**
  * States whose income tax doesn't allow the federal deduction for half of

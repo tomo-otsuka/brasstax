@@ -4,6 +4,8 @@
 
 ## Tools
 
+The tax pages cover 2026 and 2027. Pick the tax year at the top of each one.
+
 - **Estimated Taxes:** How much to pay the IRS or your state by each due date, using the annualized income method and the prior-year safe harbor, with each state's own rules.
 - **Tax Rate Explorer:** Total tax by federal, payroll, capital gains and state, and the tax on your next dollar of wages or long-term gains at and around your income, including the alternative minimum tax and optional city income tax.
 - **Trad vs Roth:** Which account leaves you with more to spend in retirement, with optional state tax now and in retirement.

@@ -7,6 +7,7 @@ import {
   DeductionTypeEnum,
   FilingStatusEnum,
   JurisdictionEnum,
+  TAX_YEAR,
 } from "../constants";
 import { FEDERAL_STANDARD_DEDUCTIONS } from "../data/federalTaxData";
 import {
@@ -37,11 +38,12 @@ const DEFAULT_GAINS_RATE = 15;
 const clampRate = (rate, max = 1) => Math.min(max, Math.max(0, rate));
 
 /** Federal plus state income tax on wages. */
-function workingTax({ income, filingStatus, state }) {
+function workingTax({ taxYear, income, filingStatus, state }) {
   return (
-    calculateFederalIncomeTax(income, filingStatus) +
+    calculateFederalIncomeTax(income, filingStatus, taxYear) +
     (state
       ? calculateStateIncomeTax({
+          taxYear,
           jurisdiction: state,
           filingStatus,
           ordinaryIncome: income,
@@ -54,19 +56,21 @@ function workingTax({ income, filingStatus, state }) {
  * Federal plus state tax on taxable retirement income and long-term gains, with
  * the larger federal standard deduction from age 65.
  */
-function retirementTax({ income, gains = 0, filingStatus, state }) {
+function retirementTax({ taxYear, income, gains = 0, filingStatus, state }) {
   const federal = calculateTax({
+    taxYear,
     jurisdiction: JurisdictionEnum.FEDERAL.name,
     filingStatus,
     ordinaryIncome: income,
     longTermCapitalGains: gains,
     deductionType: DeductionTypeEnum.ITEMIZED.name,
     itemizedDeduction:
-      FEDERAL_STANDARD_DEDUCTIONS[filingStatus] +
-      AGE_65_DEDUCTION[filingStatus],
+      FEDERAL_STANDARD_DEDUCTIONS[taxYear][filingStatus] +
+      AGE_65_DEDUCTION[taxYear][filingStatus],
   });
   const stateTax = state
     ? calculateTax({
+        taxYear,
         jurisdiction: state,
         filingStatus,
         ordinaryIncome: STATES_EXEMPTING_RETIREMENT_INCOME.has(state)
@@ -88,6 +92,7 @@ function retirementTax({ income, gains = 0, filingStatus, state }) {
  * off the top of `income`, so it can span more than one bracket.
  */
 export function contributionTaxRate({
+  taxYear = TAX_YEAR,
   income,
   contribution,
   filingStatus,
@@ -96,14 +101,20 @@ export function contributionTaxRate({
   const amount = Math.max(contribution, MIN_RATE_WINDOW);
   const reducedIncome = Math.max(0, income - amount);
   const saved = (taxState) =>
-    workingTax({ income, filingStatus, state: taxState }) -
-    workingTax({ income: reducedIncome, filingStatus, state: taxState });
+    workingTax({ taxYear, income, filingStatus, state: taxState }) -
+    workingTax({
+      taxYear,
+      income: reducedIncome,
+      filingStatus,
+      state: taxState,
+    });
   const taxState = STATES_TAXING_CONTRIBUTIONS.has(state) ? null : state;
   return clampRate(saved(taxState) / amount, MAX_CURRENT_RATE);
 }
 
 /** Tax rate on `withdrawal` a year on top of other retirement `income`. */
 export function withdrawalTaxRate({
+  taxYear = TAX_YEAR,
   income,
   withdrawal,
   filingStatus,
@@ -111,15 +122,27 @@ export function withdrawalTaxRate({
 }) {
   const amount = Math.max(withdrawal, MIN_RATE_WINDOW);
   const taxAt = (total) =>
-    retirementTax({ income: total, filingStatus, state });
+    retirementTax({ taxYear, income: total, filingStatus, state });
   return clampRate((taxAt(income + amount) - taxAt(income)) / amount);
 }
 
 /** Tax rate on `gains` a year of long-term gains on top of `income`. */
-export function gainsTaxRate({ income, gains, filingStatus, state = null }) {
+export function gainsTaxRate({
+  taxYear = TAX_YEAR,
+  income,
+  gains,
+  filingStatus,
+  state = null,
+}) {
   const amount = Math.max(gains, MIN_RATE_WINDOW);
   const taxOn = (longTermGains) =>
-    retirementTax({ income, gains: longTermGains, filingStatus, state });
+    retirementTax({
+      taxYear,
+      income,
+      gains: longTermGains,
+      filingStatus,
+      state,
+    });
   return clampRate((taxOn(amount) - taxOn(0)) / amount);
 }
 
@@ -192,6 +215,7 @@ function grossUp(takeHomeCost, rateFor) {
  * percentage, or null to work it out from retirement income.
  */
 export function compareTradVsRoth({
+  taxYear = TAX_YEAR,
   taxInputMode,
   currentIncome,
   retirementIncome,
@@ -211,6 +235,7 @@ export function compareTradVsRoth({
     usesRates
       ? clampRate(customCurrentRate / 100, MAX_CURRENT_RATE)
       : contributionTaxRate({
+          taxYear,
           income: currentIncome,
           contribution,
           filingStatus,
@@ -229,6 +254,7 @@ export function compareTradVsRoth({
   const futureRate = usesRates
     ? clampRate(customFutureRate / 100)
     : withdrawalTaxRate({
+        taxYear,
         income: retirementIncome,
         withdrawal,
         filingStatus,
@@ -241,6 +267,7 @@ export function compareTradVsRoth({
     : Math.round(
         1000 *
           gainsTaxRate({
+            taxYear,
             income: retirementIncome + withdrawal,
             gains:
               taxableGain(brokeragePrincipal, annualReturn, yearsToGrow) /
@@ -300,13 +327,14 @@ const phaseStatus = (income, [start, end]) => {
  * `spouseDeduction` (only a spouse has one) are "full", "reduced" or "none".
  */
 export function checkEligibility({
+  taxYear = TAX_YEAR,
   accountType,
   filingStatus,
   income,
   rothContribution,
   traditionalContribution,
 }) {
-  const { base, most } = CONTRIBUTION_LIMITS[accountType];
+  const { base, most } = CONTRIBUTION_LIMITS[taxYear][accountType];
   // Whole dollars, so that float noise can't push an amount over.
   const largest = Math.round(
     Math.max(rothContribution, traditionalContribution),
@@ -322,11 +350,14 @@ export function checkEligibility({
   }
   return {
     limit,
-    roth: phaseStatus(income, ROTH_IRA_PHASEOUT[filingStatus]),
-    deduction: phaseStatus(income, TRADITIONAL_IRA_PHASEOUT[filingStatus]),
+    roth: phaseStatus(income, ROTH_IRA_PHASEOUT[taxYear][filingStatus]),
+    deduction: phaseStatus(
+      income,
+      TRADITIONAL_IRA_PHASEOUT[taxYear][filingStatus],
+    ),
     spouseDeduction:
       filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name
-        ? phaseStatus(income, TRADITIONAL_IRA_SPOUSE_PHASEOUT)
+        ? phaseStatus(income, TRADITIONAL_IRA_SPOUSE_PHASEOUT[taxYear])
         : "full",
   };
 }

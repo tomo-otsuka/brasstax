@@ -3,6 +3,7 @@ import {
   FilingStatusEnum,
   JurisdictionEnum,
   JurisdictionNameToEnum,
+  TAX_YEAR,
 } from "../constants";
 import { calculateTax } from "../taxFunctions";
 
@@ -76,8 +77,9 @@ export function calculateMarriagePenalty(
   person2,
   stateJurisdiction,
   city = null,
+  taxYear = TAX_YEAR,
 ) {
-  const location = { stateJurisdiction, city };
+  const location = { stateJurisdiction, city, taxYear };
   const { SINGLE, MARRIED_FILING_JOINTLY, MARRIED_FILING_SEPARATELY } =
     FilingStatusEnum;
 

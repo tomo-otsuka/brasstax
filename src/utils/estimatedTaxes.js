@@ -7,7 +7,12 @@ import {
   netCapitalLosses,
   totalAfterCredits,
 } from "../taxFunctions";
-import { FilingStatusEnum, JurisdictionEnum } from "../constants";
+import {
+  FilingStatusEnum,
+  JurisdictionEnum,
+  TAX_YEAR,
+  TAX_YEARS,
+} from "../constants";
 import {
   getEstimatedPaymentRules,
   STATES_WITHOUT_SELF_EMPLOYMENT_TAX_DEDUCTION,
@@ -34,12 +39,22 @@ const toIsoDate = (date) =>
     .map((part) => String(part).padStart(2, "0"))
     .join("-");
 
-/** The income period (0-3) whose federal payment is due next on `date`. */
-export function nextPaymentPeriod(date) {
+/**
+ * The tax year and income period (0-3) whose federal payment is due next on
+ * `date`, as `{ taxYear, timePeriod }`. The last payment for a year is due in
+ * January of the next one.
+ */
+export function nextPayment(date) {
   const today = toIsoDate(date);
-  const { dueDates } = getEstimatedPaymentRules(JurisdictionEnum.FEDERAL.name);
-  const next = dueDates.findIndex((dueDate) => today <= dueDate);
-  return next === -1 ? LAST_PERIOD : next;
+  for (const taxYear of TAX_YEARS) {
+    const { dueDates } = getEstimatedPaymentRules(
+      JurisdictionEnum.FEDERAL.name,
+      taxYear,
+    );
+    const timePeriod = dueDates.findIndex((dueDate) => today <= dueDate);
+    if (timePeriod !== -1) return { taxYear, timePeriod };
+  }
+  return { taxYear: Math.max(...TAX_YEARS), timePeriod: LAST_PERIOD };
 }
 
 /**
@@ -82,6 +97,7 @@ function totalIncome(filingStatus, year) {
  * Medicare tax withheld from wages, which isn't part of estimated tax.
  */
 function calculateYear({
+  taxYear,
   jurisdiction,
   filingStatus,
   deductionType,
@@ -99,6 +115,7 @@ function calculateYear({
   const selfEmploymentTax = calculateSelfEmploymentTax(
     year.selfEmploymentIncome,
     isJoint(filingStatus) && !sameEarner ? 0 : year.wages,
+    taxYear,
   );
   const halfDeduction = STATES_WITHOUT_SELF_EMPLOYMENT_TAX_DEDUCTION.has(
     jurisdiction,
@@ -112,6 +129,7 @@ function calculateYear({
   const netted = netCapitalLosses({ filingStatus, ordinaryIncome, ...gains });
   const adjustedIncome = netted.reduce((sum, amount) => sum + amount, 0);
   const deduction = calculateDeduction({
+    taxYear,
     jurisdiction,
     filingStatus,
     deductionType,
@@ -121,6 +139,7 @@ function calculateYear({
   });
   const qbiDeduction = isFederal
     ? calculateQbiDeduction({
+        taxYear,
         filingStatus,
         businessIncome,
         taxableIncome: Math.max(0, adjustedIncome - deduction),
@@ -129,6 +148,7 @@ function calculateYear({
     : 0;
 
   const taxes = calculateTax({
+    taxYear,
     jurisdiction,
     filingStatus,
     ordinaryIncome: ordinaryIncome - qbiDeduction,
@@ -213,6 +233,7 @@ function expectedYear({
  * `sameEarner` says joint wages belong to the self-employed spouse.
  */
 export function calculateEstimatedTaxes({
+  taxYear = TAX_YEAR,
   jurisdiction,
   filingStatus,
   timePeriod,
@@ -232,7 +253,7 @@ export function calculateEstimatedTaxes({
   priorYearTax = null,
   withholding = 0,
 }) {
-  const rules = getEstimatedPaymentRules(jurisdiction);
+  const rules = getEstimatedPaymentRules(jurisdiction, taxYear);
   const factor = ANNUALIZATION_MULTIPLIERS[timePeriod];
   const ordinary = {
     selfEmploymentIncome,
@@ -244,6 +265,7 @@ export function calculateEstimatedTaxes({
   const calculate = (year) => ({
     income: totalIncome(filingStatus, year),
     ...calculateYear({
+      taxYear,
       jurisdiction,
       filingStatus,
       deductionType,

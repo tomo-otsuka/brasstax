@@ -39,7 +39,9 @@ import {
 } from "@mui/material";
 import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 
-import { TaxYearBadge } from "./common/TaxYearBadge";
+import { TaxYearPicker } from "./common/TaxYearPicker";
+import { useTaxYear } from "./common/useTaxYear";
+import { AwaitingFiguresNote } from "./common/AwaitingFiguresNote";
 import { ShareButton } from "./common/ShareButton";
 
 /** The kinds of income the chart can vary, by `chartIncome` value. */
@@ -67,7 +69,10 @@ export const TaxRateExplorer = ({
       "See where your income goes, by tax, and how much tax takes from the next dollar you earn in any state.",
   });
 
-  const url = { searchParams, setSearchParams };
+  const { taxYear, setTaxYear, url } = useTaxYear({
+    searchParams,
+    setSearchParams,
+  });
   const [filingStatus, setFilingStatus] = useUrlState(
     url,
     "filingStatus",
@@ -103,7 +108,7 @@ export const TaxRateExplorer = ({
     city,
     hasCities,
     fieldProps: cityFieldProps,
-  } = useCityTax(url, selectedState);
+  } = useCityTax(url, selectedState, taxYear);
 
   const [chartIncome, setChartIncome] = useUrlState(
     url,
@@ -130,6 +135,7 @@ export const TaxRateExplorer = ({
       // Tax with `amount` of the charted income and everything else as entered
       const taxAt = (amount) =>
         calculateTax({
+          taxYear,
           jurisdiction: JurisdictionEnum.FEDERAL.name,
           filingStatus,
           // Listed apart because payroll taxes apply to each earner
@@ -170,6 +176,7 @@ export const TaxRateExplorer = ({
         }),
       };
     }, [
+      taxYear,
       ordinaryIncome,
       spouseIncome,
       shortTermCapitalGains,
@@ -212,7 +219,7 @@ export const TaxRateExplorer = ({
             >
               Tax Rate Explorer
             </Typography>
-            <TaxYearBadge />
+            <TaxYearPicker taxYear={taxYear} onChange={setTaxYear} />
           </Box>
           <Typography variant="body2" color="text.secondary">
             See where your income goes and what tax takes from the next dollar
@@ -254,6 +261,7 @@ export const TaxRateExplorer = ({
           <PresetList
             presets={TAX_CHART_PRESETS}
             basePath="/tax-rate-explorer"
+            sharedParams={{ year: taxYear }}
           />
         </Box>
         <Grid container spacing={2} alignItems="flex-start">
@@ -347,6 +355,11 @@ export const TaxRateExplorer = ({
             />
           </Grid>
         </Grid>
+        <AwaitingFiguresNote
+          states={[selectedState]}
+          taxYear={taxYear}
+          sx={{ mt: 2 }}
+        />
       </Card>
 
       {/* Tier 3: Analysis Area */}
@@ -530,8 +543,8 @@ export const TaxRateExplorer = ({
                   <li>
                     <strong>Social Security cap:</strong> Social Security tax
                     stops after $
-                    {SOCIAL_SECURITY_WAGE_BASE_LIMIT.toLocaleString()} in wages.
-                    Each spouse has their own cap.
+                    {SOCIAL_SECURITY_WAGE_BASE_LIMIT[taxYear].toLocaleString()}{" "}
+                    in wages. Each spouse has their own cap.
                   </li>
                   <li>
                     <strong>Tax brackets:</strong> Most steps up in the chart
