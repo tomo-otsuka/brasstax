@@ -68,4 +68,82 @@ describe("calculateMarriagePenalty", () => {
     expect(r.taxDifference["New York City Tax"]).toBeGreaterThan(0);
     expect(r.taxMFSCombined["New York City Tax"]).toBeGreaterThan(0);
   });
+
+  test("community property states split shared income on separate returns", () => {
+    const r = calculateMarriagePenalty(person(300000), person(0), "california");
+    // Halves of the income land in the same brackets as a joint return.
+    ["Federal Income Tax", "California Income Tax"].forEach((key) =>
+      expect(r.taxMFSCombined[key]).toBeCloseTo(r.taxMarried[key]),
+    );
+    // Payroll taxes still follow the earner: 0.9% over $125,000.
+    expect(r.taxMFS1["Additional Medicare Tax"]).toBeCloseTo(1575);
+    expect(r.taxMFS2["Social Security Tax"]).toBe(0);
+    expect(r.taxMFSCombined["Total Tax"]).toBeCloseTo(
+      r.taxMarried["Total Tax"] + 1575 - 450,
+    );
+  });
+
+  test("other states tax each spouse on their own income", () => {
+    const r = calculateMarriagePenalty(person(300000), person(0), "florida");
+    expect(r.taxMFS2["Total Tax"]).toBe(0);
+  });
+
+  test("Washington spouses share one capital gains deduction", () => {
+    const r = calculateMarriagePenalty(
+      person(0, 0, 500000),
+      person(0, 0, 500000),
+      "washington",
+    );
+    const key = "Washington Income Tax";
+    expect(r.taxMarried[key]).toBeCloseTo(0.07 * 710000);
+    expect(r.taxMFSCombined[key]).toBeCloseTo(0.07 * 710000);
+  });
+
+  test.each([
+    ["arkansas", "Arkansas"],
+    ["delaware", "Delaware"],
+    ["district-of-columbia", "District of Columbia"],
+    ["kentucky", "Kentucky"],
+    ["mississippi", "Mississippi"],
+  ])("%s has no state penalty for equal earners", (state, name) => {
+    const r = calculateMarriagePenalty(person(75000), person(75000), state);
+    expect(r.taxMarried[`${name} Income Tax`]).toBeGreaterThan(0);
+    expect(
+      Math.round(r.taxDifference[`${name} Income Tax`]),
+    ).toBeLessThanOrEqual(0);
+  });
+
+  test("Missouri taxes each spouse's share of joint taxable income", () => {
+    // (150,000 - 32,200) / 2 each; no federal tax deduction over $125,000
+    const r = calculateMarriagePenalty(
+      person(75000),
+      person(75000),
+      "missouri",
+    );
+    const single = calculateTax({
+      jurisdiction: "missouri",
+      filingStatus: "single",
+      ordinaryIncome: 58900 + 16100,
+      deductionType: "standard",
+    })["Total Tax"];
+    // Singles this size also deduct 15% of their $7,670 of federal tax.
+    expect(r.taxMarried["Missouri Income Tax"]).toBeCloseTo(
+      2 * (single + 0.047 * 0.15 * 7670),
+    );
+  });
+
+  test("gains count toward the spouse who has them", () => {
+    const key = "Delaware Income Tax";
+    const even = calculateMarriagePenalty(
+      person(20000, 40000),
+      person(60000),
+      "delaware",
+    );
+    const uneven = calculateMarriagePenalty(
+      person(20000),
+      person(60000, 40000),
+      "delaware",
+    );
+    expect(even.taxMarried[key]).toBeLessThan(uneven.taxMarried[key]);
+  });
 });

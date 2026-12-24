@@ -78,6 +78,7 @@ describe("state tax data", () => {
     }
     if (data.long_term_capital_gains_brackets) {
       expectValidBrackets(data.long_term_capital_gains_brackets);
+      expectValidBrackets(data.separate_long_term_capital_gains_brackets);
     }
     if (STATE_STANDARD_DEDUCTION_AMOUNTS[state]) {
       expectDeductionsForEveryStatus(STATE_STANDARD_DEDUCTION_AMOUNTS[state]);
