@@ -6,23 +6,19 @@ import {
 import {
   INDEX_BENCHMARKS,
   calendarDaysBetween,
-  indexFloatPercentForDate,
+  floatPercentForDate,
+  indexSharesForDate,
 } from "../../data/ipoConfigs";
 
 /**
- * Index weight (percent) of the IPO in `benchmark` at share price `price`
- * when `floatPct` percent of listed shares count toward the index.
- * "qqq3x" benchmarks cap the effective cap at 3x float, up to the full
- * listed market cap.
+ * Index weight (percent) of the IPO in `benchmark` at share price `price` when
+ * the index counts `indexSharesB` billion shares, up to the benchmark's
+ * weight limit if it has one.
  */
-export function indexWeightPct({ benchmark, listedSharesB, price, floatPct }) {
-  const listedCapB = price * listedSharesB;
-  const floatCapB = listedCapB * (floatPct / 100);
-  const effectiveCapB =
-    benchmark.weightingType === "qqq3x"
-      ? Math.min(listedCapB, 3 * floatCapB)
-      : floatCapB;
-  return (effectiveCapB / (benchmark.marketCapB + effectiveCapB)) * 100;
+export function indexWeightPct({ benchmark, price, indexSharesB }) {
+  const countedCapB = price * indexSharesB;
+  const weight = (countedCapB / (benchmark.marketCapB + countedCapB)) * 100;
+  return Math.min(weight, benchmark.maxWeightPct ?? 100);
 }
 
 /**
@@ -50,15 +46,7 @@ export function simulateIndexWeights({
     actualPrices.push(actualClose);
     const priceForDate = actualClose !== null ? actualClose : price;
 
-    floatValues.push(
-      config.floatPercentForDay(calendarDays, floatToggleEnabled),
-    );
-    const indexFloat = indexFloatPercentForDate(
-      config,
-      dateStr,
-      floatToggleEnabled,
-    );
-
+    floatValues.push(floatPercentForDate(config, dateStr, floatToggleEnabled));
     INDEX_BENCHMARKS.forEach((benchmark) => {
       const included = config.inclusions[benchmark.id].isIncluded(
         dateStr,
@@ -70,9 +58,13 @@ export function simulateIndexWeights({
         included
           ? indexWeightPct({
               benchmark,
-              listedSharesB: config.listedSharesB,
               price: priceForDate,
-              floatPct: indexFloat,
+              indexSharesB: indexSharesForDate(
+                config,
+                benchmark,
+                dateStr,
+                floatToggleEnabled,
+              ),
             })
           : 0,
       );
@@ -82,31 +74,30 @@ export function simulateIndexWeights({
   return { dates, floatValues, weightsByBenchmark, actualPrices };
 }
 
-/** Trading days on which the index float percentage changes. */
-export function floatChangeEvents({ config, dates, floatToggleEnabled }) {
+/** Trading days on which the shares counted by `benchmark` change. */
+export function indexShareChanges({
+  config,
+  benchmark,
+  dates,
+  floatToggleEnabled,
+}) {
+  const sharesOn = (dateStr) =>
+    indexSharesForDate(config, benchmark, dateStr, floatToggleEnabled);
   const events = [];
   for (let i = 1; i < dates.length; i++) {
-    const floatBeforePct = indexFloatPercentForDate(
-      config,
-      dates[i - 1],
-      floatToggleEnabled,
-    );
-    const floatAfterPct = indexFloatPercentForDate(
-      config,
-      dates[i],
-      floatToggleEnabled,
-    );
-    if (floatAfterPct !== floatBeforePct) {
-      events.push({ date: dates[i], floatBeforePct, floatAfterPct });
+    const sharesBeforeB = sharesOn(dates[i - 1]);
+    const sharesAfterB = sharesOn(dates[i]);
+    if (sharesAfterB !== sharesBeforeB) {
+      events.push({ date: dates[i], sharesBeforeB, sharesAfterB });
     }
   }
   return events;
 }
 
 /**
- * Per-benchmark ledger of the shares each index fund buys at inclusion and at
- * later float changes, marked to `latestClose`. S&P 500 is null until the
- * profitability requirement is met.
+ * Per-benchmark ledger of what index funds bought at inclusion and at later
+ * reviews, up to and including `asOfDate`, valued at `latestClose`. S&P 500 is
+ * null until the profit rule is met.
  */
 export function buildInclusionLedgers({
   config,
@@ -114,8 +105,8 @@ export function buildInclusionLedgers({
   floatToggleEnabled,
   sp500ProfitabilityMet,
   latestClose,
+  asOfDate,
 }) {
-  const changes = floatChangeEvents({ config, dates, floatToggleEnabled });
   const result = {};
   INDEX_BENCHMARKS.forEach((benchmark) => {
     if (benchmark.id === "sp500" && !sp500ProfitabilityMet) {
@@ -123,30 +114,31 @@ export function buildInclusionLedgers({
       return;
     }
     const inc = config.inclusions[benchmark.id];
+    const events = [
+      {
+        date: inc.executionDate,
+        sharesBeforeB: null,
+        sharesAfterB: indexSharesForDate(
+          config,
+          benchmark,
+          inc.executionDate,
+          floatToggleEnabled,
+        ),
+      },
+      ...indexShareChanges({
+        config,
+        benchmark,
+        dates,
+        floatToggleEnabled,
+      }).filter((ev) => ev.date > inc.effectiveDate),
+    ].filter((ev) => ev.date <= asOfDate);
     result[benchmark.id] = aggregateLots(
       buildLots({
-        events: [
-          {
-            date: inc.executionDate,
-            floatBeforePct: null,
-            floatAfterPct: indexFloatPercentForDate(
-              config,
-              inc.executionDate,
-              floatToggleEnabled,
-            ),
-          },
-          ...changes.filter((ev) => ev.date > inc.effectiveDate),
-        ],
+        events,
         aumB: benchmark.aumB,
-        weightPct: (p, floatPct) =>
-          indexWeightPct({
-            benchmark,
-            listedSharesB: config.listedSharesB,
-            price: p,
-            floatPct,
-          }),
+        weightPct: (price, indexSharesB) =>
+          indexWeightPct({ benchmark, price, indexSharesB }),
         closes: config.actuals.closes,
-        disclosedLot: config.disclosedLots[benchmark.id] || null,
       }),
       latestClose,
     );

@@ -91,33 +91,110 @@ export const getTodayIndex = (dates) => {
   return index - 1;
 };
 
-// The float indexes actually weight on for a given date: the real float as of
-// the most recent quarterly review on/before that date. Before the first
-// post-IPO review this stays at the inclusion-day float.
-export const indexFloatPercentForDate = (
+// Quarterly index reviews. New float only counts if it was tradable by the
+// provider's cutoff, which falls weeks before the review itself.
+// - cutoff: last trading day of the month before (Nasdaq's rule, also used
+//   here for S&P and CRSP).
+// - ftseCutoff: FTSE Global Equity Index Series schedule. The 2027 dates
+//   follow the 2026 pattern.
+export const INDEX_REVIEWS = [
+  { date: "2026-09-18", cutoff: "2026-08-31", ftseCutoff: "2026-07-31" },
+  { date: "2026-12-18", cutoff: "2026-11-30", ftseCutoff: "2026-10-30" },
+  { date: "2027-03-19", cutoff: "2027-02-26", ftseCutoff: "2027-01-29" },
+  { date: "2027-06-17", cutoff: "2027-05-28", ftseCutoff: "2027-04-30" },
+  { date: "2027-09-17", cutoff: "2027-08-31", ftseCutoff: "2027-07-30" },
+  { date: "2027-12-17", cutoff: "2027-11-30", ftseCutoff: "2027-10-29" },
+];
+
+// CRSP keeps the IPO-day float until the first review at least this many
+// calendar days after the IPO.
+const CRSP_FLOAT_HOLD_DAYS = 180;
+
+/** Listed shares (billions) that can trade on `dateStr`. */
+export const tradableSharesB = (config, dateStr, floatToggleEnabled) => {
+  const { sharesB, from, until } = config.floatToggle;
+  const toggled =
+    floatToggleEnabled && dateStr >= from && dateStr < until ? sharesB : 0;
+  const unlocked = config.unlocks
+    .filter((unlock) => unlock.date <= dateStr)
+    .reduce((sum, unlock) => sum + unlock.sharesB, config.ipoFloatB);
+  return Math.min(config.listedSharesB, unlocked + toggled);
+};
+
+/** Public float on `dateStr`, as a percent of listed shares (1 decimal). */
+export const floatPercentForDate = (config, dateStr, floatToggleEnabled) =>
+  Number(
+    (
+      (tradableSharesB(config, dateStr, floatToggleEnabled) /
+        config.listedSharesB) *
+      100
+    ).toFixed(1),
+  );
+
+// The date whose float a benchmark is using on `dateStr`.
+const floatAsOfDate = (config, benchmark, dateStr) => {
+  let asOf = config.ipoDate;
+  INDEX_REVIEWS.forEach((review) => {
+    if (review.date > dateStr) return;
+    if (benchmark.provider === "crsp") {
+      const daysListed = calendarDaysBetween(config.ipoDate, review.date);
+      if (daysListed < CRSP_FLOAT_HOLD_DAYS) return;
+      asOf =
+        calendarDaysBetween(config.ipoDate, review.cutoff) <
+        CRSP_FLOAT_HOLD_DAYS
+          ? review.date
+          : review.cutoff;
+      return;
+    }
+    const cutoff =
+      benchmark.provider === "ftse" ? review.ftseCutoff : review.cutoff;
+    if (cutoff > asOf) asOf = cutoff;
+  });
+  return asOf;
+};
+
+/**
+ * Shares (billions) a benchmark counts on `dateStr`: the float as of its
+ * latest review, or 3x that (up to all listed shares) for the Nasdaq-100.
+ * Where a fund's reported holdings show what the index really counted,
+ * `config.observedIndexShares` takes over.
+ */
+export const indexSharesForDate = (
   config,
+  benchmark,
   dateStr,
   floatToggleEnabled,
 ) => {
-  const lastReview = config.indexReviewDates
-    .filter((reviewDate) => reviewDate <= dateStr)
+  const observed = (config.observedIndexShares?.[benchmark.id] ?? [])
+    .filter((entry) => entry.date <= dateStr)
     .pop();
-  const effectiveDate = lastReview || config.ipoDate;
-  return config.floatPercentForDay(
-    calendarDaysBetween(config.ipoDate, effectiveDate),
+  if (observed) {
+    return floatToggleEnabled && observed.toggledSharesB
+      ? observed.toggledSharesB
+      : observed.sharesB;
+  }
+  const floatB = tradableSharesB(
+    config,
+    floatAsOfDate(config, benchmark, dateStr),
     floatToggleEnabled,
   );
+  return benchmark.weightingType === "qqq3x"
+    ? Math.min(config.listedSharesB, 3 * floatB)
+    : floatB;
 };
 
-// Shared benchmark constants in display order.
+// Shared benchmark constants in display order. `marketCapB` is the value of
+// everything else in the index, checked against fund holdings and index totals
+// from December 2026.
 export const INDEX_BENCHMARKS = [
   {
     id: "vti",
+    provider: "crsp",
     name: "US total market",
     shortLabel: "US total market weight",
     chartLabel: "US total market (%)",
     aumB: 3000, // $3.0 Trillion AUM (CRSP US Total Market)
-    marketCapB: 55000, // $55 Trillion
+    marketCapB: 76000, // $76 Trillion
     exampleFunds: "VTI, ITOT, VTSAX, FSKAX",
     colorKey: "indigo",
     cardBorderColor: "rgba(96, 165, 250, 0.35)",
@@ -129,11 +206,12 @@ export const INDEX_BENCHMARKS = [
   },
   {
     id: "vt",
+    provider: "ftse",
     name: "Global stock market",
     shortLabel: "Global stock market weight",
     chartLabel: "Global stock market (%)",
     aumB: 2400, // $2.4 Trillion AUM (FTSE Global All Cap)
-    marketCapB: 91667, // $91.67 Trillion (~60% US weight alignment)
+    marketCapB: 121000, // $121 Trillion (US is about 63% of VT)
     exampleFunds: "VT, VTWAX",
     colorKey: "emerald",
     cardBorderColor: "rgba(16, 185, 129, 0.35)",
@@ -145,11 +223,15 @@ export const INDEX_BENCHMARKS = [
   },
   {
     id: "qqq",
+    provider: "nasdaq",
     name: "Nasdaq-100",
     shortLabel: "Nasdaq-100 weight",
     chartLabel: "Nasdaq-100 (%)",
     aumB: 800, // $800 Billion AUM (Nasdaq-100)
-    marketCapB: 25000, // $25 Trillion
+    // QQQ's assets divided by the share of Costco and Cisco it owns: the
+    // index's value after Nasdaq trims its largest companies.
+    marketCapB: 22200,
+    maxWeightPct: 4.4, // Nasdaq's limit outside the five largest
     exampleFunds: "QQQ, QQQM",
     colorKey: "purple",
     cardBorderColor: "rgba(212, 175, 87, 0.35)",
@@ -157,15 +239,16 @@ export const INDEX_BENCHMARKS = [
       "linear-gradient(135deg, rgba(212, 175, 87, 0.08) 0%, rgba(212, 175, 87, 0.02) 100%)",
     weightingType: "qqq3x",
     weightingRule:
-      "By full market value once at least 33.33% of shares are publicly traded. Below that, the weight is capped at 3x the value of the public float.",
+      "By full market value once at least 33.33% of shares are publicly traded. Below that, the weight is capped at 3x the value of the public float. Nasdaq also trims its largest companies.",
   },
   {
     id: "sp500",
+    provider: "sp",
     name: "S&P 500",
     shortLabel: "S&P 500 weight",
     chartLabel: "S&P 500 (%)",
     aumB: 16000, // $16.0 Trillion AUM (S&P 500)
-    marketCapB: 45000, // $45 Trillion
+    marketCapB: 67000, // $67 Trillion
     exampleFunds: "SPY, VOO, VFIAX, FXAIX",
     colorKey: "amber",
     cardBorderColor: "rgba(245, 158, 11, 0.35)",
@@ -182,7 +265,7 @@ export const INDEX_BENCHMARKS = [
 const SPCX_ACTUALS = {
   ipoPrice: 135,
   isSample: false,
-  asOf: "2026-12-22",
+  asOf: "2026-12-23",
   closes: {
     "2026-06-12": 160.95,
     "2026-06-15": 192.5,
@@ -318,23 +401,16 @@ const SPCX_ACTUALS = {
     "2026-12-18": 154.0,
     "2026-12-21": 151.77,
     "2026-12-22": 150.35,
+    "2026-12-23": 154.91,
   },
 };
 
-// Actual disclosed initial-inclusion positions for SPCX, sourced from each
-// fund's reported holdings shortly after inclusion.
-const SPCX_DISCLOSED_LOTS = {
-  vti: { date: "2026-06-18", buyPrice: 185.0, sharesB: 0.018738438 },
-  vt: { date: "2026-06-18", buyPrice: 185.0, sharesB: 0.000441613 },
-  qqq: { date: "2026-07-06", buyPrice: 160.42, sharesB: 0.039678634 },
-};
-
 // Anthropic recorded daily closes (source: Investing.com / Yahoo Finance
-// daily history from Nov 19, 2026 debut through Dec 22, 2026).
+// daily history from Nov 19, 2026 debut through Dec 23, 2026).
 const ANT_ACTUALS = {
   ipoPrice: 83,
   isSample: false,
-  asOf: "2026-12-22",
+  asOf: "2026-12-23",
   closes: {
     "2026-11-19": 97.17,
     "2026-11-20": 88.91,
@@ -359,6 +435,7 @@ const ANT_ACTUALS = {
     "2026-12-18": 155.07,
     "2026-12-21": 148.5,
     "2026-12-22": 137.85,
+    "2026-12-23": 152.91,
   },
 };
 
@@ -375,42 +452,47 @@ export const IPO_CONFIGS = {
     ipoPrice: 135,
     defaultPrice: 185,
     priceSlider: { min: 25, max: 500, step: 5 },
-    impliedSharesB: 13.17,
-    listedSharesB: 7.57,
-    listedSharesNote: "Percent of the 7.57B listed shares that indexes count",
-    indexReviewDates: ["2026-09-18", "2026-12-18", "2027-03-19", "2027-06-17"],
+    impliedSharesB: 13.58, // 10-Q cover, Oct 15, 2026
+    listedSharesB: 8.247, // Class A on the same cover
+    ipoFloatB: 0.639, // 555.6M IPO shares + 83.3M extra allotment
+    listedSharesNote:
+      "Percent of the 8.25B listed Class A shares. Leaves out 5.33B unlisted Class B shares.",
+    // Prospectus maximums, on the first day the shares could trade.
+    unlocks: [
+      { date: "2026-08-06", sharesB: 0.9115 },
+      { date: "2026-08-21", sharesB: 0.319 },
+      { date: "2026-09-10", sharesB: 0.3781 }, // 319.0M + 59.1M affiliates
+      { date: "2026-09-25", sharesB: 0.3284 },
+      { date: "2026-10-10", sharesB: 0.3284 },
+      { date: "2026-10-22", sharesB: 1.3 }, // after Q3 earnings
+      { date: "2026-10-25", sharesB: 0.3284 },
+      { date: "2026-12-09", sharesB: 0.7976 },
+      // Extended lockup, about 1.76B shares held by large holders
+      { date: "2027-02-04", sharesB: 0.3519 }, // after Q4 earnings (assumed)
+      { date: "2027-03-18", sharesB: 0.176 },
+      { date: "2027-05-06", sharesB: 0.3519 }, // after Q1 earnings (assumed)
+      { date: "2027-05-17", sharesB: 0.176 },
+      { date: "2027-06-14", sharesB: 0.3519 },
+    ],
+    // Shares the Nasdaq-100 counted after each review. September: scaled from
+    // SPCX's weight going from 1.28% to 2.82%. December: QQQ held 109.3M shares
+    // on Dec 21, and owns about 2.08% of each company Nasdaq doesn't trim.
+    observedIndexShares: {
+      qqq: [
+        { date: "2026-09-18", sharesB: 4.29, toggledSharesB: 5.66 },
+        { date: "2026-12-18", sharesB: 5.26 },
+      ],
+    },
     floatToggle: {
       paramKey: "bonus",
-      label: "Add the 10% Q2 performance unlock",
+      sharesB: 0.4558,
+      from: "2026-08-06",
+      until: "2026-12-09", // the 180-day unlock included these shares
+      label: "Add the Q2 performance unlock (455.8M shares)",
       tooltipTitle: "Q2 performance unlock",
       tooltipBody:
-        "Another 10% of shares would have unlocked if SPCX had closed at or above $175.50 (30% above the $135 IPO price) on at least 5 of the 10 trading days ending on the Q2 earnings date. That didn't happen. Turn this on to see what would have changed.",
+        "Another 455.8M shares (10% of those in the 180-day lockup) would have unlocked if SPCX had closed at or above $175.50 (30% above the $135 IPO price) on at least 5 of the 10 trading days ending on the Q2 earnings date. That didn't happen. Turn this on to see what would have changed.",
       defaultValue: false,
-    },
-    floatPercentForDay: (calendarDays, includePerformanceBonus) => {
-      let currentFloat = 5.0;
-
-      if (calendarDays >= 180) {
-        currentFloat = 100.0;
-      } else if (calendarDays >= 135) {
-        currentFloat = 46.8;
-      } else if (calendarDays >= 120) {
-        currentFloat = 39.8;
-      } else if (calendarDays >= 105) {
-        currentFloat = 32.8;
-      } else if (calendarDays >= 90) {
-        currentFloat = 25.8;
-      } else if (calendarDays >= 70) {
-        currentFloat = 18.8;
-      } else if (calendarDays >= 55) {
-        currentFloat = 11.8; // actual: 2026-08-06 unlock, 911.5M shares
-      }
-
-      if (includePerformanceBonus && calendarDays >= 55) {
-        currentFloat = Math.min(100.0, currentFloat + 10.0);
-      }
-
-      return currentFloat;
     },
     inclusions: {
       vti: {
@@ -427,7 +509,7 @@ export const IPO_CONFIGS = {
         inclusionLabel: "June 18, 2026",
         isIncluded: (dateStr, tradingDaysSinceIpo) => tradingDaysSinceIpo >= 5,
         inclusionRule:
-          "Fast-tracked after the close of the 5th trading day. Because its float started so low (about 5%), it must be more than 10x the regional size cutoff, and public voting rights must be expected to pass 5% within 12 months as lockups end.",
+          "Fast-tracked after the close of the 5th trading day. Because its float started so low (about 5% of the company), it must be more than 10x the regional size cutoff, and public voting rights must be expected to pass 5% within 12 months as lockups end.",
       },
       qqq: {
         executionDate: "2026-07-06",
@@ -448,17 +530,16 @@ export const IPO_CONFIGS = {
           sp500Profitable,
         ) => dateStr >= "2027-06-21" && sp500Profitable,
         inclusionRule:
-          "Needs at least 1 year of trading and must meet the S&P 500 profit rule: positive earnings in the latest quarter and in total over the latest four. Funds would buy at the June 17 close, and it would join at the June 21 open. Markets are closed June 18 for Juneteenth.",
+          "Needs at least 1 year of trading and must meet the S&P 500 profit rule: positive earnings in the latest quarter and in total over the latest four. SpaceX earned $4.4B in the third quarter of 2026 but lost $413M over the first nine months. Funds would buy at the June 17 close, and it would join at the June 21 open. Markets are closed June 18 for Juneteenth.",
       },
     },
     actuals: SPCX_ACTUALS,
-    disclosedLots: SPCX_DISCLOSED_LOTS,
     events: [
       {
         date: "2026-06-12",
         title: "SPCX IPO",
         description:
-          "SpaceX went public with only about 5% of its shares available to trade.",
+          "SpaceX sold 639M shares at $135, including the underwriters' extra allotment. That is about 5% of the company, or 7.7% of the listed Class A shares.",
         type: "neutral",
       },
       {
@@ -479,64 +560,111 @@ export const IPO_CONFIGS = {
         date: "2026-08-06",
         title: "First unlock after earnings",
         description:
-          "911.5M shares unlocked 2 days after Q2 earnings, raising the float from about 4.9% to about 11.8%. The stock rose that day. Index funds didn't buy yet, because the new float wasn't counted until the September 18 review.",
+          "911.5M shares unlocked 2 days after Q2 earnings, raising the float from about 7.7% to 18.8%. The stock rose that day. Index funds didn't buy yet, because they wait for a quarterly review.",
         type: "downward",
       },
       {
         date: "2026-08-21",
         title: "70-day lockup ends",
         description:
-          "The first scheduled unlock, adding about 7 percentage points to the float.",
+          "The first scheduled unlock: up to 319M shares, or about 4 percentage points of float.",
         type: "downward",
       },
       {
         date: "2026-09-10",
         title: "90-day lockup ends",
         description:
-          "The second scheduled unlock, adding about 7 percentage points to the float.",
+          "The second scheduled unlock: up to 319M shares, plus 59M held by insiders and affiliates.",
         type: "downward",
       },
       {
         date: "2026-09-18",
-        title: "Q3 index review counts the new float",
+        title: "Nasdaq-100 counts more of the float",
         description:
-          "CRSP, FTSE Russell and the Nasdaq-100 all counted the 55-, 70- and 90-day unlocks at this close. This is when index funds had to buy, not on the unlock dates. 335.7M shares traded, about 4x the daily average around then and the most since IPO week. TD Securities had expected SPCX's Nasdaq-100 weight to go from about 1% to above 3.5% as the 3x float cap lifted.",
+          "SPCX's Nasdaq-100 weight went from 1.28% to 2.82%, so funds tracking it had to buy at this close. 335.7M shares traded, about 4x the daily average around then. The total and global market indexes didn't count new float yet: CRSP waits 180 days after an IPO, and FTSE's cutoff for this review was July 31, before the first unlock.",
         type: "upward",
       },
       {
         date: "2026-09-25",
         title: "105-day lockup ends",
         description:
-          "The third scheduled unlock, adding about 7 percentage points to the float.",
+          "The third scheduled unlock: up to 328.4M shares, or about 4 percentage points of float.",
         type: "downward",
       },
       {
         date: "2026-10-10",
         title: "120-day lockup ends",
         description:
-          "The fourth scheduled unlock, adding about 7 percentage points to the float.",
+          "The fourth scheduled unlock: up to 328.4M shares, or about 4 percentage points of float.",
+        type: "downward",
+      },
+      {
+        date: "2026-10-22",
+        title: "Unlock after Q3 earnings",
+        description:
+          "The largest unlock so far: up to 1.3B shares, or about 16 percentage points of float, 2 days after Q3 earnings.",
         type: "downward",
       },
       {
         date: "2026-10-25",
         title: "135-day lockup ends",
         description:
-          "The fifth scheduled unlock, adding about 7 percentage points to the float.",
+          "The fifth scheduled unlock: up to 328.4M shares, or about 4 percentage points of float.",
         type: "downward",
       },
       {
         date: "2026-12-09",
         title: "180-day lockup ends",
         description:
-          "About 797.6M Class A shares unlocked after the December 8 close, including the Q2 performance shares that hadn't unlocked earlier. Elon Musk's roughly 6.4B shares stay locked up until June 12, 2027, under a separate 366-day lockup.",
+          "About 797.6M Class A shares unlocked after the December 8 close, including the Q2 performance shares that hadn't unlocked earlier. That took the float to about 65%. Large holders with about 1.76B shares have a longer lockup, and Elon Musk's roughly 6.4B shares stay locked up until June 12, 2027.",
         type: "downward",
       },
       {
         date: "2026-12-18",
-        title: "Q4 index review counts the rest of the float",
+        title: "Q4 index review counts more of the float",
         description:
-          "Indexes counted the 105-, 120-, 135- and 180-day unlocks at this close, taking SPCX to full float. It closed at $154.00 with 383.9M shares traded, about 3.5x its recent daily volume.",
+          "CRSP counted every unlock so far, its first update since the IPO. FTSE counted unlocks through its October 30 cutoff. The Nasdaq-100 raised SPCX's weight to about 3.5%, less than its full size because Nasdaq trims its largest companies. SPCX closed at $154.00 with 383.9M shares traded, about 3.5x its recent daily volume.",
         type: "upward",
+      },
+      {
+        date: "2027-02-04",
+        title: "Unlock after Q4 earnings (assumed date)",
+        description:
+          "The first release from the longer lockup for large holders: up to 351.9M shares.",
+        type: "downward",
+      },
+      {
+        date: "2027-03-18",
+        title: "Second release for large holders",
+        description:
+          "Up to 176M more shares can be sold. That is after the cutoff for the March 19 index review, so most indexes would count them in June.",
+        type: "downward",
+      },
+      {
+        date: "2027-03-19",
+        title: "Q1 index review",
+        description:
+          "CRSP would count the unlock after Q4 earnings. FTSE would count the December 9 unlock, which missed its last cutoff.",
+        type: "upward",
+      },
+      {
+        date: "2027-05-06",
+        title: "Unlock after Q1 earnings (assumed date)",
+        description: "Up to 351.9M more shares from large holders.",
+        type: "downward",
+      },
+      {
+        date: "2027-05-17",
+        title: "Fourth release for large holders",
+        description: "Up to 176M more shares can be sold.",
+        type: "downward",
+      },
+      {
+        date: "2027-06-14",
+        title: "366-day lockup ends for Elon Musk",
+        description:
+          "Musk's roughly 6.4B shares can be sold, along with up to 351.9M from large holders. This page leaves Musk's shares out of the float even then, because indexes usually don't count big insider stakes.",
+        type: "downward",
       },
       {
         date: "2027-06-21",
@@ -548,16 +676,20 @@ export const IPO_CONFIGS = {
     ],
     assumptions: [
       {
+        title: "Float",
+        body: "The float adds up the most shares that could be sold after each unlock, from the prospectus. It leaves out Elon Musk's 849M Class A shares. Indexes can leave out other large holders too, so what they count may be lower.",
+      },
+      {
         title: "Earnings dates",
-        body: "The Q2 2026 earnings date (August 4) and the 911.5M-share unlock (August 6) are actual. Later earnings dates are assumed, and the unlocks tied to them would move if the dates did.",
+        body: "Unlocks through December 2026 use actual dates. The ones after Q4 2026 and Q1 2027 earnings use assumed dates and would move with them.",
       },
       {
         title: "Delay before indexes react",
-        body: "Indexes don't count newly unlocked shares right away. They wait for the next quarterly review, usually after the close on the third Friday of March, June, September and December. So the float line rises before the weight lines, and the forced buying comes in bursts on review dates.",
+        body: "Indexes count new shares at quarterly reviews, usually the third Friday of March, June, September and December, and only shares that were tradable by an earlier cutoff. CRSP also waits until 180 days after the IPO, then spreads the change over five days. This page puts it all on the review date.",
       },
       {
-        title: "Float schedule",
-        body: "The 55-day step is actual: the August 6, 2026 unlock freed 911.5M shares and raised the float from about 4.9% to about 11.8%. Each later step up to 135 days is assumed to add about 7 percentage points.",
+        title: "Nasdaq-100 weight",
+        body: "The September and December 2026 weights are set from SPCX's reported weight and QQQ's holdings, because Nasdaq trims its largest companies in ways a simple formula can't match. Later dates keep the same number of shares.",
       },
       {
         title: "Rest of the market",
@@ -576,43 +708,49 @@ export const IPO_CONFIGS = {
     ipoPrice: 83,
     defaultPrice: 125,
     priceSlider: { min: 25, max: 350, step: 5 },
-    impliedSharesB: 13.37, // 13.22B post-IPO Class A + Class N + 0.147B exercised greenshoe
+    impliedSharesB: 13.37, // Class A + Class N, incl. 0.147B exercised greenshoe
     listedSharesB: 7.73, // 7.583B base Class A + 0.147B exercised greenshoe
+    ipoFloatB: 1.127, // incl. 147M greenshoe
     listedSharesNote:
       "Percent of the 7.73B listed Class A shares. Leaves out 5.64B unlisted Class N shares.",
-    indexReviewDates: ["2027-03-19", "2027-06-17", "2027-09-17", "2027-12-17"],
+    // Class A maximums from the prospectus. Releases tied to earnings (March
+    // 2027 on) are scaled to 65% so the total matches the listed shares, since
+    // the maximums include shares that don't exist as Class A yet. Assumes
+    // results on March 5, May 14 and August 5, 2027.
+    unlocks: [
+      { date: "2026-12-15", sharesB: 0.174 },
+      { date: "2027-01-05", sharesB: 0.174 },
+      { date: "2027-01-19", sharesB: 0.203 },
+      { date: "2027-02-02", sharesB: 0.203 },
+      { date: "2027-03-09", sharesB: 0.981 },
+      { date: "2027-03-18", sharesB: 0.1799 },
+      { date: "2027-04-01", sharesB: 0.1799 },
+      { date: "2027-04-15", sharesB: 0.1799 },
+      { date: "2027-04-29", sharesB: 0.1799 },
+      { date: "2027-05-13", sharesB: 0.1799 },
+      { date: "2027-05-18", sharesB: 2.0808 }, // plus the day-one shares
+      { date: "2027-06-17", sharesB: 0.0896 },
+      { date: "2027-07-01", sharesB: 0.0896 },
+      { date: "2027-07-15", sharesB: 0.0896 },
+      { date: "2027-07-29", sharesB: 0.0896 },
+      { date: "2027-08-09", sharesB: 0.1118 },
+      { date: "2027-09-01", sharesB: 0.1007 },
+      { date: "2027-09-15", sharesB: 0.1007 },
+      { date: "2027-09-29", sharesB: 0.1007 },
+      { date: "2027-10-13", sharesB: 0.1007 },
+      { date: "2027-10-27", sharesB: 0.1007 },
+      { date: "2027-11-19", sharesB: 7.73 }, // everything left (capped)
+    ],
     floatToggle: {
       paramKey: "earlyUnlock",
-      label: "Add the day-one employee unlock (up to 315M shares)",
+      sharesB: 0.315,
+      from: "2026-11-19",
+      until: "2027-05-18",
+      label: "Count the day-one employee unlock (up to 315M shares)",
       tooltipTitle: "Day-one employee unlock",
       tooltipBody:
-        "Anthropic's S-1 let employees, officers and directors other than the founders sell up to 10% of their locked-up shares from the first trading day. That is up to about 315M shares, or 4.1% of listed Class A. Turn this on to count those shares in the float before the 180-day lockup ends.",
-      defaultValue: false,
-    },
-    floatPercentForDay: (calendarDays, includeEarlyUnlock) => {
-      let currentFloat = 14.6; // 1.127B IPO Class A (incl. 147M greenshoe) / 7.73B
-
-      if (calendarDays >= 365) {
-        currentFloat = 100.0; // Nov 19, 2027: 365-day co-founder & >0.5% holder lockup
-      } else if (calendarDays >= 180) {
-        currentFloat = 65.0; // May 18, 2027: 180-day standard lockup expiry
-      } else if (calendarDays >= 110) {
-        currentFloat = 31.3; // Mar 9, 2027: post-FY2026 earnings window (modeled)
-      } else if (calendarDays >= 75) {
-        currentFloat = 24.3; // Feb 2, 2027: 4th staggered calendar tranche
-      } else if (calendarDays >= 61) {
-        currentFloat = 21.7; // Jan 19, 2027: 3rd staggered tranche (+203M Class A)
-      } else if (calendarDays >= 47) {
-        currentFloat = 19.1; // Jan 5, 2027: 2nd staggered tranche (+174M Class A)
-      } else if (calendarDays >= 26) {
-        currentFloat = 16.8; // Dec 15, 2026: 1st staggered tranche (+174M Class A)
-      }
-
-      if (includeEarlyUnlock && calendarDays < 180) {
-        currentFloat = Math.min(100.0, Number((currentFloat + 4.1).toFixed(1)));
-      }
-
-      return currentFloat;
+        "Anthropic's S-1 let employees, officers and directors other than the founders sell up to 10% of their locked-up shares from the first trading day. That is up to about 315M shares, or 4.1% of listed Class A. It's on because QQQ's holdings show the Nasdaq-100 counted them. Turn it off to leave them out until the 180-day lockup ends.",
+      defaultValue: true,
     },
     inclusions: {
       vti: {
@@ -654,7 +792,6 @@ export const IPO_CONFIGS = {
       },
     },
     actuals: ANT_ACTUALS,
-    disclosedLots: {},
     events: [
       {
         date: "2026-11-19",
@@ -674,7 +811,7 @@ export const IPO_CONFIGS = {
         date: "2026-12-15",
         title: "First scheduled unlock",
         description:
-          "Up to 303M shares held by early investors unlocked (about 174M Class A and 129M Class N). That was too late for the December 18 review, so indexes won't count them until March 2027.",
+          "Up to 303M shares held by early investors unlocked (about 174M Class A and 129M Class N). That was too late for the December 18 review, so no index counts them until March 2027 at the earliest.",
         type: "downward",
       },
       {
@@ -702,35 +839,35 @@ export const IPO_CONFIGS = {
         date: "2027-02-02",
         title: "Fourth scheduled unlock",
         description:
-          "Up to 353M more shares can be sold (about 203M Class A and 150M Class N).  This is the fourth unlock date set in the prospectus.",
+          "Up to 353M more shares can be sold (about 203M Class A and 150M Class N).",
         type: "downward",
       },
       {
         date: "2027-03-09",
         title: "Unlock after full-year earnings (assumed date)",
         description:
-          "The first unlock tied to earnings, after full-year 2026 results.",
+          "Up to 1.5B Class A shares can be sold after full-year 2026 results. Five more releases of up to 275M each follow through mid-May.",
         type: "downward",
       },
       {
         date: "2027-03-19",
         title: "Q1 index review counts the new float",
         description:
-          "Indexes count every unlock from December 15 through early March at once. That brings the float close to or past 33.33%, the point where the Nasdaq-100's 3x cap lifts.",
+          "The Nasdaq-100 counts unlocks through its February 26 cutoff, and FTSE through January 29. The March 9 unlock misses both. CRSP doesn't count any new float until June, because it waits 180 days after an IPO.",
         type: "upward",
       },
       {
         date: "2027-05-18",
         title: "180-day lockup ends",
         description:
-          "The standard lockup ends for employees and institutions that invested before the IPO. Co-founders and holders of more than 0.5% stay locked up until day 365.",
+          "Up to 2.7B Class A shares can be sold, on this date or after Q1 earnings if those come first. Smaller releases follow Q1 and Q2 earnings. Co-founders and holders of more than 0.5% stay locked up until day 365.",
         type: "downward",
       },
       {
         date: "2027-06-17",
-        title: "Q2 index review counts the 180-day unlock",
+        title: "Q2 index review counts the big unlocks",
         description:
-          "Indexes count the 180-day unlock at the June 17 close, a day early because markets are closed June 18 for Juneteenth.",
+          "CRSP counts new float for the first time, and the Nasdaq-100 counts the 180-day unlock. FTSE's April 30 cutoff comes before that one, so it waits until September. Funds buy at the June 17 close, a day early because markets are closed June 18 for Juneteenth.",
         type: "upward",
       },
       {
@@ -744,7 +881,7 @@ export const IPO_CONFIGS = {
         date: "2027-12-17",
         title: "Q4 index review and earliest S&P 500 entry",
         description:
-          "Indexes count the rest of the float. ANT will have traded for more than a year, so it can join the S&P 500 if it meets the profit rule.",
+          "CRSP counts the last unlock. FTSE's October 29 cutoff comes before it. ANT will have traded for more than a year, so it can join the S&P 500 if it meets the profit rule.",
         type: "upward",
       },
     ],
@@ -755,11 +892,15 @@ export const IPO_CONFIGS = {
       },
       {
         title: "Delay before indexes react",
-        body: "Indexes count unlocked shares at the next quarterly review. The December 15 unlock missed the late-November cutoff for the December 18 review, so it is counted on March 19, 2027, along with the January 5, January 19 and February 2 unlocks.",
+        body: "Indexes count new shares at quarterly reviews, and only shares that were tradable by an earlier cutoff: the end of the month before for the Nasdaq-100, and about seven weeks before for FTSE. CRSP waits until 180 days after the IPO, then spreads the change over five days. This page puts it all on the review date. FTSE's 2027 cutoffs are assumed from its 2026 schedule.",
       },
       {
         title: "Unlock schedule",
-        body: "The December 15, January 5, January 19 and February 2 unlocks come from the prospectus (Form 424B4). The March unlock after earnings, and the exact Class A percentages at 180 and 365 days, are assumptions.",
+        body: "The December 15, January 5, January 19 and February 2 unlocks come from the prospectus (Form 424B4). Later ones depend on earnings dates, which are assumed. Their published maximums add up to more than the listed Class A shares, so this page scales them down to about 65%.",
+      },
+      {
+        title: "Nasdaq-100 limits",
+        body: "Nasdaq trims its largest companies. This page caps ANT's weight at 4.4%, but Nasdaq could trim it further.",
       },
       {
         title: "Rest of the market",

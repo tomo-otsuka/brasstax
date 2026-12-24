@@ -11,6 +11,7 @@ import {
   Switch,
   FormControlLabel,
   Chip,
+  IconButton,
   Alert,
   ToggleButton,
   ToggleButtonGroup,
@@ -98,10 +99,48 @@ const EventIcon = ({ type }) =>
     <RocketLaunchIcon sx={{ color: eventColor(type), fontSize: 22 }} />
   );
 
+const InfoTip = ({ title, children }) => (
+  <MuiTooltip
+    title={
+      <Box sx={{ p: 0.5 }}>
+        <Typography
+          variant="subtitle2"
+          sx={{ fontWeight: 700, mb: 1, color: "#fff" }}
+        >
+          {title}
+        </Typography>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "rgba(255,255,255,0.85)",
+            fontSize: "0.8rem",
+            lineHeight: 1.4,
+          }}
+        >
+          {children}
+        </Typography>
+      </Box>
+    }
+    arrow
+    describeChild
+    placement="top"
+    enterTouchDelay={0}
+    slotProps={tooltipSlotProps}
+  >
+    <IconButton
+      size="small"
+      aria-label={`About: ${title}`}
+      sx={{ p: 0.5, color: "text.secondary" }}
+    >
+      <InfoOutlinedIcon sx={{ fontSize: 16 }} />
+    </IconButton>
+  </MuiTooltip>
+);
+
 // Compact per-card ledger for a fund's purchase lots: the inclusion buy
 // plus one incremental buy per float increase, with the aggregate
 // mark-to-market P&L as the anchor.
-const LedgerBlock = ({ ledger }) => {
+const LedgerBlock = ({ ledger, closeLabel }) => {
   if (!ledger) return null;
   const gain = ledger.totalMarkToMarketB >= 0;
   const accent = gain ? "#34d399" : "#f87171";
@@ -125,18 +164,6 @@ const LedgerBlock = ({ ledger }) => {
           <Typography variant="caption" color="text.secondary">
             Bought{multiLot ? ` (${ledger.lots.length} purchases)` : ""}
           </Typography>
-          {!multiLot && ledger.lots[0].source === "disclosed" && (
-            <Chip
-              label="Disclosed"
-              size="small"
-              variant="outlined"
-              sx={{
-                height: 16,
-                fontSize: "0.6rem",
-                "& .MuiChip-label": { px: 0.6 },
-              }}
-            />
-          )}
         </Box>
         <Typography variant="caption" sx={{ fontWeight: 600 }}>
           {formatMoneyShort(ledger.totalDeployedB)} @ $
@@ -149,7 +176,6 @@ const LedgerBlock = ({ ledger }) => {
           <Box sx={row} key={lot.date}>
             <Typography variant="caption" color="text.secondary" sx={{ pl: 1 }}>
               {formatDate(lot.date)}
-              {lot.source === "disclosed" ? " (disclosed)" : ""}
             </Typography>
             <Typography variant="caption" color="text.secondary">
               {formatMoneyShort(lot.capitalDeployedB)} @ $
@@ -163,7 +189,7 @@ const LedgerBlock = ({ ledger }) => {
             {formatDate(ledger.lots[0].date)}
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            now ${ledger.latestClose.toFixed(2)}
+            {closeLabel} ${ledger.latestClose.toFixed(2)}
           </Typography>
         </Box>
       )}
@@ -171,7 +197,7 @@ const LedgerBlock = ({ ledger }) => {
         <Box sx={row}>
           <Box />
           <Typography variant="caption" color="text.secondary">
-            now ${ledger.latestClose.toFixed(2)}
+            {closeLabel} ${ledger.latestClose.toFixed(2)}
           </Typography>
         </Box>
       )}
@@ -354,7 +380,11 @@ export const MegaCapIpoVisualizer = ({
 
   const latestActual = getLatestActual(config.actuals.closes);
   const hasActuals = latestActual !== null;
-  const latestClose = latestActual ? latestActual.close : null;
+  // On a past date, the ledger stops there: later purchases and prices are
+  // left out.
+  const ledgerActual = getLatestActual(config.actuals.closes, selectedDateStr);
+  const ledgerClose = ledgerActual ? ledgerActual.close : null;
+  const isPastView = hasActuals && selectedDateStr < latestActual.date;
 
   // ──────── Inclusion ledger (actual-price reality check) ────────
   const ledgersById = useMemo(
@@ -364,16 +394,18 @@ export const MegaCapIpoVisualizer = ({
         dates: simulatedDates,
         floatToggleEnabled,
         sp500ProfitabilityMet,
-        latestClose,
+        latestClose: ledgerClose,
+        asOfDate: selectedDateStr,
       }),
-    // latestClose is a primitive: getLatestActual returns a new object on
+    // ledgerClose is a primitive: getLatestActual returns a new object on
     // every render, which would otherwise rebuild the ledgers each time.
     [
       config,
       floatToggleEnabled,
       simulatedDates,
       sp500ProfitabilityMet,
-      latestClose,
+      ledgerClose,
+      selectedDateStr,
     ],
   );
 
@@ -389,10 +421,6 @@ export const MegaCapIpoVisualizer = ({
   );
   const totalPercentChange =
     totalDeployedB > 0 ? (totalMarkToMarketB / totalDeployedB) * 100 : null;
-
-  const disclosedFundNames = Object.keys(config.disclosedLots).map((k) =>
-    k.toUpperCase(),
-  );
 
   const floatChart = buildFloatChart({
     config,
@@ -675,42 +703,9 @@ export const MegaCapIpoVisualizer = ({
                   </Typography>
                 }
               />
-              <MuiTooltip
-                title={
-                  <Box sx={{ p: 0.5 }}>
-                    <Typography
-                      variant="subtitle2"
-                      sx={{ fontWeight: 700, mb: 1, color: "#fff" }}
-                    >
-                      {config.floatToggle.tooltipTitle}
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        color: "rgba(255,255,255,0.85)",
-                        fontSize: "0.8rem",
-                        lineHeight: 1.4,
-                      }}
-                    >
-                      {config.floatToggle.tooltipBody}
-                    </Typography>
-                  </Box>
-                }
-                arrow
-                placement="top"
-                enterTouchDelay={0}
-                slotProps={tooltipSlotProps}
-              >
-                <InfoOutlinedIcon
-                  sx={{
-                    fontSize: 16,
-                    color: "text.secondary",
-                    cursor: "pointer",
-                    opacity: 0.8,
-                    "&:hover": { opacity: 1 },
-                  }}
-                />
-              </MuiTooltip>
+              <InfoTip title={config.floatToggle.tooltipTitle}>
+                {config.floatToggle.tooltipBody}
+              </InfoTip>
             </Box>
 
             <Box
@@ -735,44 +730,10 @@ export const MegaCapIpoVisualizer = ({
                   </Typography>
                 }
               />
-              <MuiTooltip
-                title={
-                  <Box sx={{ p: 0.5 }}>
-                    <Typography
-                      variant="subtitle2"
-                      sx={{ fontWeight: 700, mb: 1, color: "#fff" }}
-                    >
-                      S&P 500 profit rule
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        color: "rgba(255,255,255,0.85)",
-                        fontSize: "0.8rem",
-                        lineHeight: 1.4,
-                      }}
-                    >
-                      To join the S&P 500, a company needs positive GAAP
-                      earnings in its latest quarter and in total over its
-                      latest four quarters.
-                    </Typography>
-                  </Box>
-                }
-                arrow
-                placement="top"
-                enterTouchDelay={0}
-                slotProps={tooltipSlotProps}
-              >
-                <InfoOutlinedIcon
-                  sx={{
-                    fontSize: 16,
-                    color: "text.secondary",
-                    cursor: "pointer",
-                    opacity: 0.8,
-                    "&:hover": { opacity: 1 },
-                  }}
-                />
-              </MuiTooltip>
+              <InfoTip title="S&P 500 profit rule">
+                To join the S&P 500, a company needs positive GAAP earnings in
+                its latest quarter and in total over its latest four quarters.
+              </InfoTip>
             </Box>
 
             <Box
@@ -823,11 +784,12 @@ export const MegaCapIpoVisualizer = ({
             >
               <Box>
                 <Typography variant="body1">
-                  <strong>Estimated index fund buying</strong>
+                  <strong>Estimated value index funds hold</strong>
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  Based on {formatMoneyShort(totalBenchmarkedAumB)} that tracks
-                  these indexes in ETFs, mutual funds and institutional accounts
+                  On {formatDate(selectedDateStr)}, based on{" "}
+                  {formatMoneyShort(totalBenchmarkedAumB)} that tracks these
+                  indexes in ETFs, mutual funds and institutional accounts
                 </Typography>
               </Box>
               <Typography
@@ -869,7 +831,12 @@ export const MegaCapIpoVisualizer = ({
                   gap={2}
                 >
                   <Typography variant="body1">
-                    <strong>Index funds&apos; gain or loss so far</strong>
+                    <strong>
+                      Index funds&apos; gain or loss{" "}
+                      {isPastView
+                        ? `through ${formatDate(selectedDateStr)}`
+                        : "so far"}
+                    </strong>
                   </Typography>
                   <Box sx={{ textAlign: "right" }}>
                     <Typography
@@ -900,11 +867,9 @@ export const MegaCapIpoVisualizer = ({
                   </Box>
                 </Box>
                 <Typography variant="caption" color="text.secondary">
-                  {disclosedFundNames.length > 0
-                    ? `Uses the first purchases that ${disclosedFundNames.join(", ")} disclosed. Later purchases are modeled from index weights.`
-                    : "Purchases are modeled from index weights at the closing price on each buying day."}{" "}
-                  Assumes the funds still hold every share they bought, so this
-                  isn't a fund's reported performance.
+                  Purchases are modeled from index weights at the closing price
+                  on each buying day. Assumes the funds still hold every share
+                  they bought, so this isn't a fund's reported performance.
                 </Typography>
               </Box>
             )}
@@ -952,12 +917,11 @@ export const MegaCapIpoVisualizer = ({
                 const isIncluded = weightPct > 0;
                 const forcedBuyingB = forcedBuyingByBenchmark[benchmark.id];
                 const ledger = ledgersById[benchmark.id];
-                const isInclusionPast = Boolean(ledger);
                 const inc = config.inclusions[benchmark.id];
                 const accentColor = IPO_CHART_COLORS[benchmark.colorKey].border;
 
                 return (
-                  <Grid key={benchmark.id} size={{ xs: 12, sm: 6, md: 3 }}>
+                  <Grid key={benchmark.id} size={{ xs: 12, sm: 6, lg: 3 }}>
                     <Card
                       variant="outlined"
                       sx={{
@@ -1002,10 +966,7 @@ export const MegaCapIpoVisualizer = ({
                           color="text.secondary"
                           sx={{ mt: 0.5 }}
                         >
-                          {isInclusionPast
-                            ? "Estimated holding"
-                            : "Forced buying"}
-                          :{" "}
+                          Estimated holding:{" "}
                           <strong>
                             {isIncluded
                               ? formatMoneyShort(forcedBuyingB)
@@ -1020,7 +981,10 @@ export const MegaCapIpoVisualizer = ({
                           Example funds:{" "}
                           <strong>{benchmark.exampleFunds}</strong>
                         </Typography>
-                        <LedgerBlock ledger={ledger} />
+                        <LedgerBlock
+                          ledger={ledger}
+                          closeLabel={isPastView ? "then" : "now"}
+                        />
                         <Box
                           sx={{
                             display: "flex",
@@ -1032,46 +996,9 @@ export const MegaCapIpoVisualizer = ({
                           <Typography variant="body2" color="text.secondary">
                             Joins index: <strong>{inc.inclusionLabel}</strong>
                           </Typography>
-                          <MuiTooltip
-                            title={
-                              <Box sx={{ p: 0.5 }}>
-                                <Typography
-                                  variant="subtitle2"
-                                  sx={{
-                                    fontWeight: 700,
-                                    mb: 1,
-                                    color: "#fff",
-                                  }}
-                                >
-                                  {benchmark.name}
-                                </Typography>
-                                <Typography
-                                  variant="body2"
-                                  sx={{
-                                    color: "rgba(255,255,255,0.85)",
-                                    fontSize: "0.8rem",
-                                  }}
-                                >
-                                  <strong>How it gets in:</strong>{" "}
-                                  {inc.inclusionRule}
-                                </Typography>
-                              </Box>
-                            }
-                            arrow
-                            placement="top"
-                            enterTouchDelay={0}
-                            slotProps={tooltipSlotProps}
-                          >
-                            <InfoOutlinedIcon
-                              sx={{
-                                fontSize: 16,
-                                color: "text.secondary",
-                                cursor: "pointer",
-                                opacity: 0.8,
-                                "&:hover": { opacity: 1 },
-                              }}
-                            />
-                          </MuiTooltip>
+                          <InfoTip title={`How it joins: ${benchmark.name}`}>
+                            {inc.inclusionRule}
+                          </InfoTip>
                         </Box>
                         <Box
                           sx={{
@@ -1084,46 +1011,11 @@ export const MegaCapIpoVisualizer = ({
                           <Typography variant="body2" color="text.secondary">
                             How it's weighted
                           </Typography>
-                          <MuiTooltip
-                            title={
-                              <Box sx={{ p: 0.5 }}>
-                                <Typography
-                                  variant="subtitle2"
-                                  sx={{
-                                    fontWeight: 700,
-                                    mb: 1,
-                                    color: "#fff",
-                                  }}
-                                >
-                                  {benchmark.name}
-                                </Typography>
-                                <Typography
-                                  variant="body2"
-                                  sx={{
-                                    color: "rgba(255,255,255,0.85)",
-                                    fontSize: "0.8rem",
-                                  }}
-                                >
-                                  <strong>How it's weighted:</strong>{" "}
-                                  {benchmark.weightingRule}
-                                </Typography>
-                              </Box>
-                            }
-                            arrow
-                            placement="top"
-                            enterTouchDelay={0}
-                            slotProps={tooltipSlotProps}
+                          <InfoTip
+                            title={`How it's weighted: ${benchmark.name}`}
                           >
-                            <InfoOutlinedIcon
-                              sx={{
-                                fontSize: 16,
-                                color: "text.secondary",
-                                cursor: "pointer",
-                                opacity: 0.8,
-                                "&:hover": { opacity: 1 },
-                              }}
-                            />
-                          </MuiTooltip>
+                            {benchmark.weightingRule}
+                          </InfoTip>
                         </Box>
                       </CardContent>
                     </Card>

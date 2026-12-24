@@ -1,61 +1,36 @@
 import { getActualClose, getLatestActual } from "../../data/ipoActuals";
 import {
   INDEX_BENCHMARKS,
+  INDEX_REVIEWS,
   IPO_CONFIGS,
   generateTradingDates,
-  indexFloatPercentForDate,
 } from "../../data/ipoConfigs";
 import {
   buildInclusionLedgers,
-  floatChangeEvents,
+  indexShareChanges,
   indexWeightPct,
   simulateIndexWeights,
 } from "./simulation";
 
-const freeFloat = { weightingType: "freeFloat", marketCapB: 900 };
-const qqq3x = { weightingType: "qqq3x", marketCapB: 900 };
-
 describe("indexWeightPct", () => {
-  test("free-float weight uses only the float cap", () => {
-    // 10B shares * $10 * 10% float = $10B; 10 / (900 + 10) = 1.0989%
+  const benchmark = { marketCapB: 900 };
+
+  test("is the counted value over the whole index", () => {
+    // 10B shares * $10 = $100B; 100 / (900 + 100) = 10%
     expect(
-      indexWeightPct({
-        benchmark: freeFloat,
-        listedSharesB: 10,
-        price: 10,
-        floatPct: 10,
-      }),
-    ).toBeCloseTo((10 / 910) * 100);
+      indexWeightPct({ benchmark, price: 10, indexSharesB: 10 }),
+    ).toBeCloseTo(10);
+    expect(indexWeightPct({ benchmark, price: 10, indexSharesB: 0 })).toBe(0);
   });
 
-  test("qqq3x weight counts 3x float, capped at listed market cap", () => {
+  test("stops at the benchmark's weight limit", () => {
     expect(
       indexWeightPct({
-        benchmark: qqq3x,
-        listedSharesB: 10,
+        benchmark: { ...benchmark, maxWeightPct: 4.4 },
         price: 10,
-        floatPct: 10,
+        indexSharesB: 10,
       }),
-    ).toBeCloseTo((30 / 930) * 100);
-    expect(
-      indexWeightPct({
-        benchmark: qqq3x,
-        listedSharesB: 10,
-        price: 10,
-        floatPct: 50,
-      }),
-    ).toBeCloseTo((100 / 1000) * 100);
-  });
-
-  test("zero float has zero weight", () => {
-    expect(
-      indexWeightPct({
-        benchmark: freeFloat,
-        listedSharesB: 10,
-        price: 10,
-        floatPct: 0,
-      }),
-    ).toBe(0);
+    ).toBe(4.4);
   });
 });
 
@@ -110,16 +85,36 @@ describe.each(Object.values(IPO_CONFIGS))("$ticker simulation", (config) => {
     });
   });
 
-  test("float change events match indexFloatPercentForDate", () => {
-    const ft = config.floatToggle.defaultValue;
-    floatChangeEvents({ config, dates, floatToggleEnabled: ft }).forEach(
-      (ev) => {
-        expect(ev.floatAfterPct).not.toBe(ev.floatBeforePct);
-        expect(ev.floatAfterPct).toBe(
-          indexFloatPercentForDate(config, ev.date, ft),
-        );
-      },
+  test("index share changes only happen on review dates", () => {
+    const reviewDates = INDEX_REVIEWS.map((review) => review.date);
+    INDEX_BENCHMARKS.forEach((benchmark) => {
+      indexShareChanges({
+        config,
+        benchmark,
+        dates,
+        floatToggleEnabled: config.floatToggle.defaultValue,
+      }).forEach((ev) => {
+        expect(reviewDates).toContain(ev.date);
+        expect(ev.sharesAfterB).toBeGreaterThan(ev.sharesBeforeB);
+      });
+    });
+  });
+
+  test("ledgers leave out purchases after asOfDate", () => {
+    const at = (asOfDate) =>
+      buildInclusionLedgers({
+        config,
+        dates,
+        floatToggleEnabled: config.floatToggle.defaultValue,
+        sp500ProfitabilityMet: false,
+        latestClose: 100,
+        asOfDate,
+      });
+    expect(Object.values(at(config.ipoDate)).every((l) => l === null)).toBe(
+      true,
     );
+    const joined = config.inclusions.vti.executionDate;
+    expect(at(joined).vti.lots.map((lot) => lot.date)).toEqual([joined]);
   });
 
   test("ledgers omit S&P 500 until profitability is met", () => {
@@ -129,6 +124,7 @@ describe.each(Object.values(IPO_CONFIGS))("$ticker simulation", (config) => {
       dates,
       floatToggleEnabled: config.floatToggle.defaultValue,
       latestClose: latest ? latest.close : null,
+      asOfDate: config.endDate,
     };
     expect(
       buildInclusionLedgers({ ...args, sp500ProfitabilityMet: false }).sp500,
