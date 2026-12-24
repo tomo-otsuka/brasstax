@@ -13,22 +13,26 @@ import {
  * stocks, not on farms, small businesses or in-state property.
  *
  * Each state may set any of these. They take the taxpayer's context,
- * `{ filingStatus, people, income, ordinaryIncome,
+ * `{ filingStatus, people, spouses, income, ordinaryIncome,
  * shortTermCapitalGains, longTermCapitalGains, federalTax }`, where `income`
- * is the total before deductions (roughly adjusted gross income):
+ * is the total before deductions (roughly adjusted gross income) and `spouses`
+ * lists each spouse's own incomes on a joint return, or is null if unknown:
  * - `standardDeduction(amount, context)`: the deduction after any phase-out
  *   (`calculateDeduction` gives this one and `maxDeduction` only the filing
- *   status, people, income and ordinary income)
+ *   status, people, spouses, income and ordinary income)
  * - `maxDeduction(context)`: limit on the standard or itemized deduction
  * - `exemption(context)`: personal exemptions, taken with either deduction type
  * - `federalTaxDeduction(context)`: deductible part of the federal income tax
  * - `longTermExclusion(context)` / `shortTermExclusion(context)`: untaxed gains
  * - `deductionIsCredit`: the deduction is not subtracted from income, because
  *   `adjustTax` turns it into a credit
+ * - `separateOnSameReturn`: couples who file jointly with the IRS can work out
+ *   this tax as if they filed separately, so they owe the lower of the two
  * - `adjustTax(tax, context)`: credits, recapture and surtaxes, applied to the
  *   bracket tax. Its context adds `taxableIncome` (total), the taxable
  *   `taxableShortTerm` and `taxableLongTerm` in it, the `deduction` and
- *   `taxOn(income)`, the bracket tax on another income.
+ *   `taxOn(income, filingStatus)`, the bracket tax on another income, by
+ *   default with the same filing status.
  *
  * Phase-outs that move in small steps ($500 to $10,000 of income) are spread
  * evenly, so results can differ from a return by part of one step.
@@ -74,11 +78,44 @@ const creditPerPerson =
   (tax, { people }) =>
     tax - amount * people;
 
-/** Social Security and Medicare tax, treating joint wages as one earner's. */
-const federalPayrollTax = ({ ordinaryIncome }) =>
-  ordinaryIncome * MEDICARE_RATE +
-  Math.min(ordinaryIncome, SOCIAL_SECURITY_WAGE_BASE_LIMIT) *
-    SOCIAL_SECURITY_RATE;
+/** Each earner's Social Security and Medicare tax, up to `max` apiece. */
+const federalPayrollTax = ({ spouses, ordinaryIncome }, max = Infinity) =>
+  (spouses || [{ ordinaryIncome }]).reduce(
+    (total, { ordinaryIncome: wages }) =>
+      total +
+      Math.min(
+        max,
+        wages * MEDICARE_RATE +
+          Math.min(wages, SOCIAL_SECURITY_WAGE_BASE_LIMIT) *
+            SOCIAL_SECURITY_RATE,
+      ),
+    0,
+  );
+
+const lowerWages = (spouses) =>
+  spouses ? Math.min(...spouses.map((spouse) => spouse.ordinaryIncome)) : 0;
+
+const totalIncome = (spouse) =>
+  spouse.ordinaryIncome +
+  spouse.shortTermCapitalGains +
+  spouse.longTermCapitalGains;
+
+/**
+ * Tax on a combined return, where each spouse's income is taxed on its own but
+ * they can divide the deductions between them. The brackets are graduated, so
+ * the closer to an even split, the lower the tax.
+ */
+const combinedReturnTax = (tax, { spouses, income, taxableIncome, taxOn }) => {
+  if (!spouses) return tax;
+  const own = totalIncome(spouses[0]);
+  const deductions = income - taxableIncome;
+  const share = clamp(
+    taxableIncome / 2,
+    clamp(own - deductions, 0, taxableIncome),
+    clamp(own, 0, taxableIncome),
+  );
+  return Math.min(tax, taxOn(share) + taxOn(taxableIncome - share));
+};
 
 const ALABAMA_DEDUCTION = byStatus(
   { reduction: 25 / 500, start: 25500, min: 2500 },
@@ -198,6 +235,17 @@ const MINNESOTA_DEDUCTION_LIMITS = byStatus(
   [244400, 337800],
 );
 
+const minnesotaMarriageCredit = (tax, { spouses, taxableIncome, taxOn }) => {
+  const lower = lowerWages(spouses);
+  if (lower < 31000 || taxableIncome < 49000) return 0;
+  const lowerTaxable = lower - 15300; // half the joint standard deduction
+  if (taxableIncome <= lowerTaxable) return 0;
+  const single = FilingStatusEnum.SINGLE.name;
+  const asSingles =
+    taxOn(lowerTaxable, single) + taxOn(taxableIncome - lowerTaxable, single);
+  return clamp(tax - asSingles, 0, 1894);
+};
+
 const MISSOURI_FEDERAL_TAX_SHARE = [
   [0, 0.35],
   [25000, 0.25],
@@ -227,6 +275,15 @@ const OHIO_EXEMPTION_STEPS = [
   [80000, 1900],
   [499999, 0],
 ];
+
+const OHIO_JOINT_CREDIT_STEPS = [
+  [0, 0.2],
+  [25000, 0.15],
+  [50000, 0.1],
+  [75000, 0.05],
+];
+const ohioExemption = ({ income, people }) =>
+  people * stepValue(income, OHIO_EXEMPTION_STEPS);
 
 const OREGON_FEDERAL_TAX_CAP = (cap, start, step) =>
   [1, 0.8, 0.6, 0.4, 0.2, 0].map((share, i) => [
@@ -286,6 +343,7 @@ export const STATE_TAX_RULES = {
   [JurisdictionEnum.ARKANSAS.name]: {
     longTermExclusion: ({ longTermCapitalGains }) =>
       longTermCapitalGains - 0.5 * Math.min(longTermCapitalGains, 10000000),
+    separateOnSameReturn: true,
     adjustTax: (tax, { taxableIncome, filingStatus }) => {
       const over = taxableIncome - ARKANSAS_HIGH_INCOME;
       const total =
@@ -328,8 +386,15 @@ export const STATE_TAX_RULES = {
       return total * (1 - stepValue(income, credits));
     },
   },
-  // revenue.delaware.gov: personal credit.
-  [JurisdictionEnum.DELAWARE.name]: { adjustTax: creditPerPerson(110) },
+  // revenue.delaware.gov: personal credit, and PIT-RES filing status 4.
+  [JurisdictionEnum.DELAWARE.name]: {
+    separateOnSameReturn: true,
+    adjustTax: creditPerPerson(110),
+  },
+  // otr.cfo.dc.gov: Schedule S, Calculation J.
+  [JurisdictionEnum.DISTRICT_OF_COLUMBIA.name]: {
+    adjustTax: combinedReturnTax,
+  },
   // tax.hawaii.gov: Form N-11 instructions. Tax on long-term gains is capped
   // at 7.25%.
   [JurisdictionEnum.HAWAII.name]: {
@@ -364,6 +429,8 @@ export const STATE_TAX_RULES = {
   [JurisdictionEnum.KANSAS.name]: {
     exemption: fixed(byStatus(9160, 18320, 9160, 11480)),
   },
+  // revenue.ky.gov: Form 740 filing status 2, with a deduction for each spouse.
+  [JurisdictionEnum.KENTUCKY.name]: { separateOnSameReturn: true },
   // maine.gov/revenue: 2026 rate schedules. The deduction and exemption phase
   // out separately; the 2% surcharge is in the brackets.
   [JurisdictionEnum.MAINE.name]: {
@@ -375,10 +442,12 @@ export const STATE_TAX_RULES = {
       (1 - phaseShare(income, ...MAINE[filingStatus].exemption)),
   },
   // marylandcomptroller.gov: Form 502 instructions and Technical Bulletin 58
-  // (2% on net capital gains when income is over $350,000).
+  // (2% on net capital gains when income is over $350,000). Couples with two
+  // incomes subtract up to $1,200.
   [JurisdictionEnum.MARYLAND.name]: {
-    exemption: ({ income, people, filingStatus }) =>
-      people * stepValue(income, MARYLAND_EXEMPTIONS[filingStatus]),
+    exemption: ({ income, people, spouses, filingStatus }) =>
+      people * stepValue(income, MARYLAND_EXEMPTIONS[filingStatus]) +
+      (spouses ? clamp(Math.min(...spouses.map(totalIncome)), 0, 1200) : 0),
     adjustTax: (tax, { income, longTermCapitalGains }) =>
       tax + (income > 350000 ? 0.02 * longTermCapitalGains : 0),
   },
@@ -387,12 +456,13 @@ export const STATE_TAX_RULES = {
   [JurisdictionEnum.MASSACHUSETTS.name]: {
     exemption: (context) =>
       MASSACHUSETTS_EXEMPTION[context.filingStatus] +
-      Math.min(2000 * context.people, federalPayrollTax(context)),
+      federalPayrollTax(context, 2000),
     adjustTax: (tax, { taxableShortTerm }) => tax + 0.035 * taxableShortTerm,
   },
   [JurisdictionEnum.MICHIGAN.name]: { exemption: perPerson(5900) },
   // revenue.state.mn.us: 2026 standard deduction limits, and a 1% tax on net
-  // investment income over $1 million.
+  // investment income over $1 million. The marriage credit (Schedule M1MA) gives
+  // back what a two-earner couple would save on single rates.
   [JurisdictionEnum.MINNESOTA.name]: {
     standardDeduction: (amount, { income, filingStatus }) => {
       const [low, high] = MINNESOTA_DEDUCTION_LIMITS[filingStatus];
@@ -402,16 +472,25 @@ export const STATE_TAX_RULES = {
         0.1 * Math.max(0, income - high);
       return amount - (income > 1107750 ? most : Math.min(most, reduction));
     },
-    adjustTax: (tax, { shortTermCapitalGains, longTermCapitalGains }) =>
-      tax +
+    adjustTax: (tax, context) =>
+      tax -
+      minnesotaMarriageCredit(tax, context) +
       0.01 *
-        Math.max(0, shortTermCapitalGains + longTermCapitalGains - 1000000),
+        Math.max(
+          0,
+          context.shortTermCapitalGains +
+            context.longTermCapitalGains -
+            1000000,
+        ),
   },
+  // dor.ms.gov: Form 80-100 instructions (combined returns).
   [JurisdictionEnum.MISSISSIPPI.name]: {
     exemption: fixed(byStatus(6000, 12000, 6000, 8000)),
+    adjustTax: combinedReturnTax,
   },
   // dor.mo.gov: MO-1040ES (2026). Capital gains are exempt, and part of the
-  // federal income tax is deductible.
+  // federal income tax is deductible. Joint filers split their taxable income
+  // by each one's share of income, and each part is taxed on its own.
   [JurisdictionEnum.MISSOURI.name]: {
     longTermExclusion: excludeLongTerm(1),
     shortTermExclusion: ({ shortTermCapitalGains }) => shortTermCapitalGains,
@@ -421,6 +500,15 @@ export const STATE_TAX_RULES = {
         5000 * people,
         federalTax * stepValue(ordinaryIncome, MISSOURI_FEDERAL_TAX_SHARE),
       ),
+    adjustTax: (tax, { spouses, taxableIncome, taxOn }) => {
+      const wages = spouses?.map((spouse) => spouse.ordinaryIncome) || [];
+      const total = wages.reduce((sum, amount) => sum + amount, 0);
+      if (total === 0) return tax;
+      return wages.reduce(
+        (sum, amount) => sum + taxOn((taxableIncome * amount) / total),
+        0,
+      );
+    },
   },
   // revenue.mt.gov: Publication 1 (2026). Long-term gains sit on top of other
   // income and are taxed at 3% and 4.1%.
@@ -497,13 +585,27 @@ export const STATE_TAX_RULES = {
   [JurisdictionEnum.NORTH_DAKOTA.name]: {
     longTermExclusion: excludeLongTerm(0.4),
   },
-  // tax.ohio.gov: 2026 IT 1040 booklet. Tax over $26,050 starts at $332.
+  // tax.ohio.gov: 2026 IT 1040 booklet. Tax over $26,050 starts at $332. Joint
+  // filing credit: Ohio Rev. Code 5747.05(E).
   [JurisdictionEnum.OHIO.name]: {
-    exemption: ({ income, people }) =>
-      people * stepValue(income, OHIO_EXEMPTION_STEPS),
-    adjustTax: (tax, { taxableIncome, people }) =>
-      (taxableIncome > 26050 ? tax + 332 : 0) -
-      (taxableIncome <= 30000 ? 20 * people : 0),
+    exemption: ohioExemption,
+    adjustTax: (tax, context) => {
+      const { taxableIncome, people, spouses, income } = context;
+      const afterCredits = Math.max(
+        0,
+        (taxableIncome > 26050 ? tax + 332 : 0) -
+          (taxableIncome <= 30000 ? 20 * people : 0),
+      );
+      const getsJointCredit = lowerWages(spouses) >= 500 && income < 500000;
+      const creditRate = stepValue(
+        income - ohioExemption(context),
+        OHIO_JOINT_CREDIT_STEPS,
+      );
+      return (
+        afterCredits -
+        (getsJointCredit ? Math.min(650, creditRate * afterCredits) : 0)
+      );
+    },
   },
   [JurisdictionEnum.OKLAHOMA.name]: { exemption: perPerson(1000) },
   // oregon.gov/dor: 2026 withholding formulas (federal tax subtraction) and
@@ -521,11 +623,14 @@ export const STATE_TAX_RULES = {
   },
   // scstatehouse.gov: H.4216 (2026) replaced the federal standard deduction
   // with one that phases out by income. 44% of long-term gains are deducted.
+  // Section 12-6-3330: credit of 0.7% of the lower earner's wages, up to $350.
   [JurisdictionEnum.SOUTH_CAROLINA.name]: {
     standardDeduction: (amount, { income, filingStatus }) =>
       amount *
       (1 - phaseShare(income, ...SOUTH_CAROLINA_PHASEOUT[filingStatus])),
     longTermExclusion: excludeLongTerm(0.44),
+    adjustTax: (tax, { spouses }) =>
+      tax - 0.007 * Math.min(50000, lowerWages(spouses)),
   },
   // le.utah.gov: Utah Code 59-10-1018, the taxpayer tax credit.
   [JurisdictionEnum.UTAH.name]: {
@@ -546,10 +651,25 @@ export const STATE_TAX_RULES = {
     longTermExclusion: ({ longTermCapitalGains }) =>
       Math.min(5000, longTermCapitalGains),
   },
-  [JurisdictionEnum.VIRGINIA.name]: { exemption: perPerson(930) },
+  // tax.virginia.gov: Form 760 instructions. The spouse tax adjustment, up to
+  // $259, taxes the lower earner's share (at most half) on its own.
+  [JurisdictionEnum.VIRGINIA.name]: {
+    exemption: perPerson(930),
+    adjustTax: (tax, { spouses, taxableIncome, taxOn }) => {
+      if (!spouses || taxableIncome <= 3000) return tax;
+      const share = clamp(
+        Math.min(...spouses.map(totalIncome)) - 930,
+        0,
+        taxableIncome / 2,
+      );
+      const separate = taxOn(share) + taxOn(taxableIncome - share);
+      return tax - clamp(tax - separate, 0, 259);
+    },
+  },
   [JurisdictionEnum.WEST_VIRGINIA.name]: { exemption: perPerson(2000) },
   // revenue.wi.gov: 2026 Form 1-ES instructions. The standard deduction phases
-  // out; heads of household get at least the single amount.
+  // out; heads of household get at least the single amount. The married couple
+  // credit (Wis. Stat. 71.07(6)) is 3% of the lower earner's wages, up to $480.
   [JurisdictionEnum.WISCONSIN.name]: {
     standardDeduction: (amount, { income, filingStatus }) => {
       const reduced = (max, [start, rate]) =>
@@ -567,5 +687,7 @@ export const STATE_TAX_RULES = {
     },
     exemption: perPerson(700),
     longTermExclusion: excludeLongTerm(0.3),
+    adjustTax: (tax, { spouses }) =>
+      tax - Math.min(480, 0.03 * lowerWages(spouses)),
   },
 };

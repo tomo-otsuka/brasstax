@@ -1,11 +1,14 @@
-import React, { useState, useMemo } from "react";
+import React, { useMemo } from "react";
 import { NumberField } from "./common/NumberField";
 import {
   JurisdictionEnum,
   STATE_VALUES,
   STATE_JURISDICTIONS,
 } from "../constants";
-import { calculateMarriagePenalty } from "../utils/marriagePenalty";
+import {
+  calculateMarriagePenalty,
+  isCommunityPropertyState,
+} from "../utils/marriagePenalty";
 import { useUrlState, numberParam, enumParam } from "./common/useUrlState";
 import { useCityTax } from "./common/useCityTax";
 import { CityTaxField } from "./common/CityTaxField";
@@ -34,6 +37,9 @@ import {
 
 import { TaxYearBadge } from "./common/TaxYearBadge";
 import { ShareButton } from "./common/ShareButton";
+
+// Tabs in order, as named in the URL.
+const TABS = ["single", "separate"];
 
 function TabPanel(props) {
   const { children, value, index, ...other } = props;
@@ -66,22 +72,22 @@ export function MarriagePenalty({
   const [ordinaryIncome1, setOrdinaryIncome1] = useUrlState(
     url,
     "ordinaryIncome1",
-    numberParam(75000, { min: 0 }),
+    numberParam(150000, { min: 0 }),
   );
   const [shortTermCapitalGains1, setShortTermCapitalGains1] = useUrlState(
     url,
     "shortTermCapitalGains1",
-    numberParam(5000),
+    numberParam(0),
   );
   const [longTermCapitalGains1, setLongTermCapitalGains1] = useUrlState(
     url,
     "longTermCapitalGains1",
-    numberParam(10000),
+    numberParam(0),
   );
   const [ordinaryIncome2, setOrdinaryIncome2] = useUrlState(
     url,
     "ordinaryIncome2",
-    numberParam(75000, { min: 0 }),
+    numberParam(50000, { min: 0 }),
   );
   const [shortTermCapitalGains2, setShortTermCapitalGains2] = useUrlState(
     url,
@@ -103,10 +109,11 @@ export function MarriagePenalty({
     hasCities,
     fieldProps: cityFieldProps,
   } = useCityTax(url, selectedState);
-  const [tabValue, setTabValue] = useState(0);
+  const [tab, setTab] = useUrlState(url, "tab", enumParam(TABS, TABS[0]));
+  const tabValue = TABS.indexOf(tab);
 
   const handleTabChange = (event, newValue) => {
-    setTabValue(newValue);
+    setTab(TABS[newValue]);
   };
 
   const { tax1, tax2, taxMarried, taxMFSCombined, taxDifference } = useMemo(
@@ -304,6 +311,15 @@ export function MarriagePenalty({
                 </Grid>
               </Grid>
             </Grid>
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ mt: { xs: 2, md: 2.5 } }}
+            >
+              Assumes you take the standard deduction and have no children or
+              other dependents. Children, itemizing or the Earned Income Tax
+              Credit can change the answer a lot.
+            </Typography>
           </CardContent>
         </Card>
       </Box>
@@ -344,6 +360,7 @@ export function MarriagePenalty({
         <FilingOptimizationTab
           taxMFSCombined={taxMFSCombined}
           taxMarried={taxMarried}
+          splitsIncome={isCommunityPropertyState(selectedState)}
         />
       </TabPanel>
 
@@ -381,6 +398,25 @@ export function MarriagePenalty({
               bracket together. Couples with very different incomes often pay
               less, because the lower earner's unused lower brackets cover some
               of the higher earner's income.
+            </Typography>
+            <Typography sx={{ mb: 2 }}>
+              Children matter too. An unmarried parent may be able to file as
+              head of household, which has wider brackets and a bigger standard
+              deduction, and loses that by marrying. This page doesn't include
+              that, tax credits for children or the Earned Income Tax Credit.
+            </Typography>
+            <Typography
+              variant="subtitle1"
+              sx={{ fontWeight: 700 }}
+              gutterBottom
+            >
+              How are state taxes handled?
+            </Typography>
+            <Typography sx={{ mb: 2 }}>
+              Some states shrink the penalty by taxing each spouse's income
+              separately on one return, or with a credit or deduction for
+              two-earner couples. The joint totals include these, and assume you
+              pick whichever costs less.
               <br />
               <br />
               <a

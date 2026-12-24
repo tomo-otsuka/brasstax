@@ -41,11 +41,12 @@ export const STATE_STANDARD_DEDUCTION_AMOUNTS = {
     [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: 0,
     [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: 0,
   },
+  // otr.cfo.dc.gov: Notice of Oct. 1, 2026, Tax Changes
   [JurisdictionEnum.DISTRICT_OF_COLUMBIA.name]: {
-    [FilingStatusEnum.SINGLE.name]: 15300,
-    [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: 30650,
-    [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: 15300,
-    [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: 23000,
+    [FilingStatusEnum.SINGLE.name]: 15000,
+    [FilingStatusEnum.MARRIED_FILING_JOINTLY.name]: 30000,
+    [FilingStatusEnum.MARRIED_FILING_SEPARATELY.name]: 15000,
+    [FilingStatusEnum.HEAD_OF_HOUSEHOLD.name]: 22500,
   },
   [JurisdictionEnum.DELAWARE.name]: {
     [FilingStatusEnum.SINGLE.name]: 3250,
@@ -224,6 +225,14 @@ export const STATE_STANDARD_DEDUCTION_AMOUNTS = {
   },
 };
 
+/**
+ * Per state: `income_tax_brackets` for 2026 and two average rates, from Tax
+ * Foundation tables:
+ * - `property_tax_rate`: tax paid on owner-occupied homes as a share of their
+ *   value in 2024 (Facts & Figures 2026, Table 33, from Census data)
+ * - `sales_tax_rate`: state plus average local rate, July 2026 ("State and
+ *   Local Sales Tax Rates, Midyear 2026")
+ */
 export const STATE_TAX_DATA = {
   [JurisdictionEnum.ALABAMA.name]: {
     income_tax_brackets: {
@@ -248,18 +257,18 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.02 },
       ],
     },
-    property_tax_rate: 0.004,
-    sales_tax_rate: 0.04,
+    property_tax_rate: 0.0037,
+    sales_tax_rate: 0.0946,
   },
   [JurisdictionEnum.ALASKA.name]: {
     income_tax_brackets: null,
-    property_tax_rate: 0.0104,
+    property_tax_rate: 0.0094,
     sales_tax_rate: 0.0182,
   },
   [JurisdictionEnum.ARIZONA.name]: {
     income_tax_brackets: createFlatTaxBrackets(0.025),
-    property_tax_rate: 0.0063,
-    sales_tax_rate: 0.084,
+    property_tax_rate: 0.0048,
+    sales_tax_rate: 0.0854,
   },
   [JurisdictionEnum.ARKANSAS.name]: {
     income_tax_brackets: {
@@ -292,8 +301,8 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0 },
       ],
     },
-    property_tax_rate: 0.0064,
-    sales_tax_rate: 0.0947,
+    property_tax_rate: 0.0056,
+    sales_tax_rate: 0.0948,
   },
   [JurisdictionEnum.CALIFORNIA.name]: {
     income_tax_brackets: {
@@ -346,13 +355,13 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.01 },
       ],
     },
-    property_tax_rate: 0.0075,
-    sales_tax_rate: 0.0882,
+    property_tax_rate: 0.007,
+    sales_tax_rate: 0.0903,
   },
   [JurisdictionEnum.COLORADO.name]: {
     income_tax_brackets: createFlatTaxBrackets(0.044),
-    property_tax_rate: 0.0055,
-    sales_tax_rate: 0.029,
+    property_tax_rate: 0.005,
+    sales_tax_rate: 0.0789,
   },
   [JurisdictionEnum.CONNECTICUT.name]: {
     income_tax_brackets: {
@@ -393,7 +402,7 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.02 },
       ],
     },
-    property_tax_rate: 0.0179,
+    property_tax_rate: 0.0154,
     sales_tax_rate: 0.0635,
   },
   [JurisdictionEnum.DISTRICT_OF_COLUMBIA.name]: {
@@ -435,7 +444,7 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.04 },
       ],
     },
-    property_tax_rate: 0.0085,
+    property_tax_rate: 0.006,
     sales_tax_rate: 0.06,
   },
   [JurisdictionEnum.DELAWARE.name]: {
@@ -477,18 +486,18 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0 },
       ],
     },
-    property_tax_rate: 0.0061,
+    property_tax_rate: 0.0054,
     sales_tax_rate: 0,
   },
   [JurisdictionEnum.FLORIDA.name]: {
     income_tax_brackets: null,
-    property_tax_rate: 0.0091,
-    sales_tax_rate: 0.0708,
+    property_tax_rate: 0.0078,
+    sales_tax_rate: 0.0698,
   },
   [JurisdictionEnum.GEORGIA.name]: {
     income_tax_brackets: createFlatTaxBrackets(0.0499),
-    property_tax_rate: 0.0092,
-    sales_tax_rate: 0.0738,
+    property_tax_rate: 0.0079,
+    sales_tax_rate: 0.0756,
   },
   [JurisdictionEnum.HAWAII.name]: {
     income_tax_brackets: {
@@ -550,7 +559,7 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.014 },
       ],
     },
-    property_tax_rate: 0.0032,
+    property_tax_rate: 0.0029,
     sales_tax_rate: 0.045,
   },
   [JurisdictionEnum.IDAHO.name]: {
@@ -572,23 +581,23 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0 },
       ],
     },
-    property_tax_rate: 0.0067,
-    sales_tax_rate: 0.06,
+    property_tax_rate: 0.005,
+    sales_tax_rate: 0.0603,
   },
   [JurisdictionEnum.ILLINOIS.name]: {
     income_tax_brackets: createFlatTaxBrackets(0.0495),
-    property_tax_rate: 0.0208,
-    sales_tax_rate: 0.0884,
+    property_tax_rate: 0.0188,
+    sales_tax_rate: 0.0898,
   },
   [JurisdictionEnum.INDIANA.name]: {
     income_tax_brackets: createFlatTaxBrackets(0.0295),
-    property_tax_rate: 0.0084,
+    property_tax_rate: 0.0076,
     sales_tax_rate: 0.07,
   },
   [JurisdictionEnum.IOWA.name]: {
     income_tax_brackets: createFlatTaxBrackets(0.038),
-    property_tax_rate: 0.0152,
-    sales_tax_rate: 0.07,
+    property_tax_rate: 0.0133,
+    sales_tax_rate: 0.0694,
   },
   [JurisdictionEnum.KANSAS.name]: {
     income_tax_brackets: {
@@ -609,18 +618,18 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.052 },
       ],
     },
-    property_tax_rate: 0.0134,
-    sales_tax_rate: 0.065,
+    property_tax_rate: 0.0121,
+    sales_tax_rate: 0.0871,
   },
   [JurisdictionEnum.KENTUCKY.name]: {
     income_tax_brackets: createFlatTaxBrackets(0.035),
-    property_tax_rate: 0.0083,
+    property_tax_rate: 0.0074,
     sales_tax_rate: 0.06,
   },
   [JurisdictionEnum.LOUISIANA.name]: {
     income_tax_brackets: createFlatTaxBrackets(0.03),
-    property_tax_rate: 0.0056,
-    sales_tax_rate: 0.0445,
+    property_tax_rate: 0.0055,
+    sales_tax_rate: 0.1013,
   },
   [JurisdictionEnum.MAINE.name]: {
     income_tax_brackets: {
@@ -649,7 +658,7 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.058 },
       ],
     },
-    property_tax_rate: 0.0124,
+    property_tax_rate: 0.0098,
     sales_tax_rate: 0.055,
   },
   [JurisdictionEnum.MARYLAND.name]: {
@@ -703,7 +712,7 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.02 },
       ],
     },
-    property_tax_rate: 0.0105,
+    property_tax_rate: 0.0092,
     sales_tax_rate: 0.06,
   },
   [JurisdictionEnum.MASSACHUSETTS.name]: {
@@ -725,12 +734,12 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.05 },
       ],
     },
-    property_tax_rate: 0.0114,
+    property_tax_rate: 0.01,
     sales_tax_rate: 0.0625,
   },
   [JurisdictionEnum.MICHIGAN.name]: {
     income_tax_brackets: createFlatTaxBrackets(0.0425),
-    property_tax_rate: 0.0138,
+    property_tax_rate: 0.0119,
     sales_tax_rate: 0.06,
   },
   [JurisdictionEnum.MINNESOTA.name]: {
@@ -760,8 +769,8 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.0535 },
       ],
     },
-    property_tax_rate: 0.0111,
-    sales_tax_rate: 0.06875,
+    property_tax_rate: 0.01,
+    sales_tax_rate: 0.0814,
   },
   [JurisdictionEnum.MISSISSIPPI.name]: {
     income_tax_brackets: {
@@ -782,8 +791,8 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0 },
       ],
     },
-    property_tax_rate: 0.0067,
-    sales_tax_rate: 0.07,
+    property_tax_rate: 0.0058,
+    sales_tax_rate: 0.0706,
   },
   [JurisdictionEnum.MISSOURI.name]: {
     income_tax_brackets: {
@@ -828,8 +837,8 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0 },
       ],
     },
-    property_tax_rate: 0.0101,
-    sales_tax_rate: 0.0835,
+    property_tax_rate: 0.0089,
+    sales_tax_rate: 0.0844,
   },
   [JurisdictionEnum.MONTANA.name]: {
     income_tax_brackets: {
@@ -850,7 +859,7 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.047 },
       ],
     },
-    property_tax_rate: 0.0074,
+    property_tax_rate: 0.0061,
     sales_tax_rate: 0,
   },
   [JurisdictionEnum.NEBRASKA.name]: {
@@ -876,17 +885,17 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.0246 },
       ],
     },
-    property_tax_rate: 0.0163,
-    sales_tax_rate: 0.0697,
+    property_tax_rate: 0.0144,
+    sales_tax_rate: 0.0698,
   },
   [JurisdictionEnum.NEVADA.name]: {
     income_tax_brackets: null,
-    property_tax_rate: 0.0059,
-    sales_tax_rate: 0.0823,
+    property_tax_rate: 0.005,
+    sales_tax_rate: 0.0824,
   },
   [JurisdictionEnum.NEW_HAMPSHIRE.name]: {
     income_tax_brackets: null,
-    property_tax_rate: 0.0193,
+    property_tax_rate: 0.015,
     sales_tax_rate: 0,
   },
   [JurisdictionEnum.NEW_JERSEY.name]: {
@@ -930,8 +939,8 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.014 },
       ],
     },
-    property_tax_rate: 0.0223,
-    sales_tax_rate: 0.06625,
+    property_tax_rate: 0.0188,
+    sales_tax_rate: 0.066,
   },
   [JurisdictionEnum.NEW_MEXICO.name]: {
     income_tax_brackets: {
@@ -968,8 +977,8 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.015 },
       ],
     },
-    property_tax_rate: 0.0067,
-    sales_tax_rate: 0.0762,
+    property_tax_rate: 0.0063,
+    sales_tax_rate: 0.0768,
   },
   [JurisdictionEnum.NEW_YORK.name]: {
     income_tax_brackets: {
@@ -1018,13 +1027,13 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.039 },
       ],
     },
-    property_tax_rate: 0.014,
-    sales_tax_rate: 0.0853,
+    property_tax_rate: 0.013,
+    sales_tax_rate: 0.0854,
   },
   [JurisdictionEnum.NORTH_CAROLINA.name]: {
     income_tax_brackets: createFlatTaxBrackets(0.0399),
-    property_tax_rate: 0.0082,
-    sales_tax_rate: 0.0695,
+    property_tax_rate: 0.0066,
+    sales_tax_rate: 0.071,
   },
   [JurisdictionEnum.NORTH_DAKOTA.name]: {
     income_tax_brackets: {
@@ -1049,8 +1058,8 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0 },
       ],
     },
-    property_tax_rate: 0.0098,
-    sales_tax_rate: 0.05,
+    property_tax_rate: 0.0092,
+    sales_tax_rate: 0.0709,
   },
   [JurisdictionEnum.OHIO.name]: {
     income_tax_brackets: {
@@ -1071,8 +1080,8 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0 },
       ],
     },
-    property_tax_rate: 0.0159,
-    sales_tax_rate: 0.0724,
+    property_tax_rate: 0.0136,
+    sales_tax_rate: 0.0729,
   },
   [JurisdictionEnum.OKLAHOMA.name]: {
     income_tax_brackets: {
@@ -1101,8 +1110,8 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0 },
       ],
     },
-    property_tax_rate: 0.0089,
-    sales_tax_rate: 0.0899,
+    property_tax_rate: 0.0079,
+    sales_tax_rate: 0.0906,
   },
   [JurisdictionEnum.OREGON.name]: {
     income_tax_brackets: {
@@ -1131,12 +1140,12 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.0475 },
       ],
     },
-    property_tax_rate: 0.0093,
+    property_tax_rate: 0.0081,
     sales_tax_rate: 0,
   },
   [JurisdictionEnum.PENNSYLVANIA.name]: {
     income_tax_brackets: createFlatTaxBrackets(0.0307),
-    property_tax_rate: 0.0149,
+    property_tax_rate: 0.0126,
     sales_tax_rate: 0.0634,
   },
   [JurisdictionEnum.RHODE_ISLAND.name]: {
@@ -1162,7 +1171,7 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.0375 },
       ],
     },
-    property_tax_rate: 0.014,
+    property_tax_rate: 0.0112,
     sales_tax_rate: 0.07,
   },
   [JurisdictionEnum.SOUTH_CAROLINA.name]: {
@@ -1184,28 +1193,28 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.0199 },
       ],
     },
-    property_tax_rate: 0.0057,
-    sales_tax_rate: 0.075,
+    property_tax_rate: 0.0049,
+    sales_tax_rate: 0.0749,
   },
   [JurisdictionEnum.SOUTH_DAKOTA.name]: {
     income_tax_brackets: null,
-    property_tax_rate: 0.0117,
+    property_tax_rate: 0.01,
     sales_tax_rate: 0.0611,
   },
   [JurisdictionEnum.TENNESSEE.name]: {
     income_tax_brackets: null,
-    property_tax_rate: 0.0067,
-    sales_tax_rate: 0.0956,
+    property_tax_rate: 0.0052,
+    sales_tax_rate: 0.0961,
   },
   [JurisdictionEnum.TEXAS.name]: {
     income_tax_brackets: null,
-    property_tax_rate: 0.0168,
+    property_tax_rate: 0.014,
     sales_tax_rate: 0.082,
   },
   [JurisdictionEnum.UTAH.name]: {
     income_tax_brackets: createFlatTaxBrackets(0.0445),
-    property_tax_rate: 0.0057,
-    sales_tax_rate: 0.072,
+    property_tax_rate: 0.0048,
+    sales_tax_rate: 0.0742,
   },
   [JurisdictionEnum.VERMONT.name]: {
     income_tax_brackets: {
@@ -1234,8 +1243,8 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.0335 },
       ],
     },
-    property_tax_rate: 0.0183,
-    sales_tax_rate: 0.06,
+    property_tax_rate: 0.0151,
+    sales_tax_rate: 0.0643,
   },
   [JurisdictionEnum.VIRGINIA.name]: {
     income_tax_brackets: {
@@ -1264,8 +1273,8 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.02 },
       ],
     },
-    property_tax_rate: 0.0087,
-    sales_tax_rate: 0.053,
+    property_tax_rate: 0.0078,
+    sales_tax_rate: 0.0577,
   },
   [JurisdictionEnum.WASHINGTON.name]: {
     income_tax_brackets: null,
@@ -1274,8 +1283,14 @@ export const STATE_TAX_DATA = {
       { bracketStart: 290000, rate: 0.07 },
       { bracketStart: 0, rate: 0 },
     ],
-    property_tax_rate: 0.0087,
-    sales_tax_rate: 0.0943,
+    // Spouses share one $290,000 deduction even on separate returns.
+    separate_long_term_capital_gains_brackets: [
+      { bracketStart: 1145000, rate: 0.099 },
+      { bracketStart: 145000, rate: 0.07 },
+      { bracketStart: 0, rate: 0 },
+    ],
+    property_tax_rate: 0.0075,
+    sales_tax_rate: 0.0957,
   },
   [JurisdictionEnum.WEST_VIRGINIA.name]: {
     income_tax_brackets: {
@@ -1308,8 +1323,8 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.0211 },
       ],
     },
-    property_tax_rate: 0.0057,
-    sales_tax_rate: 0.06,
+    property_tax_rate: 0.0051,
+    sales_tax_rate: 0.066,
   },
   [JurisdictionEnum.WISCONSIN.name]: {
     income_tax_brackets: {
@@ -1338,12 +1353,12 @@ export const STATE_TAX_DATA = {
         { bracketStart: 0, rate: 0.035 },
       ],
     },
-    property_tax_rate: 0.0161,
-    sales_tax_rate: 0.05,
+    property_tax_rate: 0.0132,
+    sales_tax_rate: 0.0572,
   },
   [JurisdictionEnum.WYOMING.name]: {
     income_tax_brackets: null,
-    property_tax_rate: 0.0056,
-    sales_tax_rate: 0.0544,
+    property_tax_rate: 0.0053,
+    sales_tax_rate: 0.0539,
   },
 };

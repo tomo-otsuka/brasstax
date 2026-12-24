@@ -47,13 +47,11 @@ const CHART_INCOMES = {
   wages: {
     name: "wages",
     button: "Wages",
-    axisTitle: "Ordinary income (wages)",
     caption: "Tax on your next dollar of wages",
   },
   gains: {
     name: "gains",
     button: "Long-term gains",
-    axisTitle: "Long-term capital gains",
     caption: "Tax on your next dollar of long-term gains",
   },
 };
@@ -79,6 +77,11 @@ export const TaxRateExplorer = ({
     url,
     "ordinaryIncome",
     numberParam(250000, { min: 0 }),
+  );
+  const [spouseWages, setSpouseWages] = useUrlState(
+    url,
+    "spouseWages",
+    numberParam(0, { min: 0 }),
   );
   const [shortTermCapitalGains, setShortTermCapitalGains] = useUrlState(
     url,
@@ -107,10 +110,19 @@ export const TaxRateExplorer = ({
     "chartIncome",
     enumParam(Object.keys(CHART_INCOMES), "wages"),
   );
-  const { name: incomeName, axisTitle, caption } = CHART_INCOMES[chartIncome];
+  const { name: incomeName, caption } = CHART_INCOMES[chartIncome];
 
+  const isJoint = filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name;
+  const wagesLabel = isJoint ? "Your wages" : "Wages";
+  const axisTitle =
+    chartIncome === "gains" ? "Long-term capital gains" : wagesLabel;
+  // Kept in the URL, but only counted on a joint return
+  const spouseIncome = isJoint ? spouseWages : 0;
   const totalIncome =
-    ordinaryIncome + shortTermCapitalGains + longTermCapitalGains;
+    ordinaryIncome +
+    spouseIncome +
+    shortTermCapitalGains +
+    longTermCapitalGains;
   const { groups, totalTax, rates, hasJumps, chartData, chartOptions } =
     useMemo(() => {
       const isGains = chartIncome === "gains";
@@ -120,7 +132,11 @@ export const TaxRateExplorer = ({
         calculateTax({
           jurisdiction: JurisdictionEnum.FEDERAL.name,
           filingStatus,
-          ordinaryIncome: isGains ? ordinaryIncome : amount,
+          // Listed apart because payroll taxes apply to each earner
+          ordinaryIncome: {
+            you: isGains ? ordinaryIncome : amount,
+            spouse: spouseIncome,
+          },
           shortTermCapitalGains,
           longTermCapitalGains: isGains ? amount : longTermCapitalGains,
           stateJurisdiction: selectedState,
@@ -155,6 +171,7 @@ export const TaxRateExplorer = ({
       };
     }, [
       ordinaryIncome,
+      spouseIncome,
       shortTermCapitalGains,
       longTermCapitalGains,
       totalIncome,
@@ -165,6 +182,13 @@ export const TaxRateExplorer = ({
       incomeName,
       axisTitle,
     ]);
+
+  const hasTwoRows = hasCities || isJoint;
+  const amountSize = {
+    xs: 12,
+    sm: isJoint ? 6 : 4,
+    md: hasTwoRows ? (hasCities && isJoint ? 3 : 4) : 2.4,
+  };
 
   return (
     <Box sx={{ flexGrow: 1, padding: { xs: 2, md: 3 } }}>
@@ -233,7 +257,7 @@ export const TaxRateExplorer = ({
           />
         </Box>
         <Grid container spacing={2} alignItems="flex-start">
-          <Grid size={{ xs: 12, sm: 6, md: hasCities ? 4 : 2.5 }}>
+          <Grid size={{ xs: 12, sm: 6, md: hasTwoRows ? 4 : 2.4 }}>
             <TextField
               select
               label="Filing status"
@@ -250,7 +274,7 @@ export const TaxRateExplorer = ({
               ))}
             </TextField>
           </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: hasCities ? 4 : 2.5 }}>
+          <Grid size={{ xs: 12, sm: 6, md: hasTwoRows ? 4 : 2.4 }}>
             <TextField
               select
               label="State"
@@ -272,9 +296,9 @@ export const TaxRateExplorer = ({
               <CityTaxField {...cityFieldProps} />
             </Grid>
           )}
-          <Grid size={{ xs: 12, sm: 4, md: hasCities ? 4 : 2.3 }}>
+          <Grid size={amountSize}>
             <NumberField
-              label="Ordinary income"
+              label={wagesLabel}
               value={ordinaryIncome}
               onValueChange={setOrdinaryIncome}
               min={0}
@@ -284,7 +308,21 @@ export const TaxRateExplorer = ({
               inputProps={{ step: 1000 }}
             />
           </Grid>
-          <Grid size={{ xs: 12, sm: 4, md: hasCities ? 4 : 2.3 }}>
+          {isJoint && (
+            <Grid size={amountSize}>
+              <NumberField
+                label="Spouse's wages"
+                value={spouseWages}
+                onValueChange={setSpouseWages}
+                min={0}
+                fullWidth
+                variant="filled"
+                size="small"
+                inputProps={{ step: 1000 }}
+              />
+            </Grid>
+          )}
+          <Grid size={amountSize}>
             <NumberField
               label="Short-term gains"
               value={shortTermCapitalGains}
@@ -296,7 +334,7 @@ export const TaxRateExplorer = ({
               inputProps={{ step: 1000 }}
             />
           </Grid>
-          <Grid size={{ xs: 12, sm: 4, md: hasCities ? 4 : 2.4 }}>
+          <Grid size={amountSize}>
             <NumberField
               label="Long-term gains"
               value={longTermCapitalGains}
@@ -402,6 +440,12 @@ export const TaxRateExplorer = ({
             to about twice your amount.
             <br />
             <br />
+            Results assume you take the standard deduction, are under 65 and
+            have no dependents. Wages means pay from a job. Pensions and
+            retirement account withdrawals don&apos;t fit here, because they
+            don&apos;t owe payroll tax.
+            <br />
+            <br />
             <a
               href="https://www.irs.gov/filing/federal-income-tax-rates-and-brackets"
               target="_blank"
@@ -487,6 +531,7 @@ export const TaxRateExplorer = ({
                     <strong>Social Security cap:</strong> Social Security tax
                     stops after $
                     {SOCIAL_SECURITY_WAGE_BASE_LIMIT.toLocaleString()} in wages.
+                    Each spouse has their own cap.
                   </li>
                   <li>
                     <strong>Tax brackets:</strong> Most steps up in the chart
@@ -497,6 +542,12 @@ export const TaxRateExplorer = ({
                     <strong>Capital gains:</strong> Extra wages can push
                     long-term gains into a higher rate, which adds to the tax on
                     the next dollar.
+                  </li>
+                  <li>
+                    <strong>Alternative minimum tax:</strong> A second way of
+                    figuring federal tax, which you pay when it comes out
+                    higher. Here that mostly happens with large long-term gains.
+                    It&apos;s in the federal row.
                   </li>
                   <li>
                     <strong>City taxes:</strong> Some cities tax residents,

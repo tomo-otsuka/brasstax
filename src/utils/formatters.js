@@ -39,3 +39,13 @@ export function formatSignedCurrency(value) {
   if (rounded === 0) return formatCurrency(0);
   return `${rounded > 0 ? "+" : "-"}${formatCurrency(Math.abs(rounded))}`;
 }
+
+/** Format an ISO date ("2026-04-15") as "April 15, 2026". */
+export function formatLongDate(isoDate) {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}

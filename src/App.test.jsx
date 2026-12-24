@@ -82,6 +82,16 @@ describe("App routing", () => {
     await waitFor(() => expect(salaryField()).toHaveValue(60000));
   });
 
+  test("a link to the open page, pasted in the same tab, loads its inputs", async () => {
+    renderAt("#/bonus-truth");
+    await waitForToolTitle();
+    expect(salaryField()).toHaveValue(60000);
+    window.location.hash = "#/bonus-truth?annualSalary=300000";
+    await waitFor(() => expect(salaryField()).toHaveValue(300000));
+    window.location.hash = "#/bonus-truth?annualSalary=90000";
+    await waitFor(() => expect(salaryField()).toHaveValue(90000));
+  });
+
   test("a navigation tab adds one history entry", async () => {
     renderAt("#/");
     const before = window.history.length;

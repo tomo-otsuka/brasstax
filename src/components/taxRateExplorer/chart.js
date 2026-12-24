@@ -29,7 +29,8 @@ Tooltip.positioners.oppositeHalf = function (elements) {
 /**
  * Stacked, stepped areas of each tax group's next-dollar rate plus a line for
  * the average rate, from `taxRateSeries` and the `groupTaxes` groups it covers.
- * Groups that never apply at these incomes are left out.
+ * Groups that never apply at these incomes are left out. A group can also lower
+ * tax slightly, which has no area to draw, so `rates` keeps the exact figures.
  */
 export function buildRateChartData({
   incomes,
@@ -39,10 +40,11 @@ export function buildRateChartData({
 }) {
   const datasets = groups
     .map(({ label, color }, i) => ({ label, color, rates: groupRates[i] }))
-    .filter(({ rates }) => rates.some((rate) => rate > 0))
+    .filter(({ rates }) => rates.some((rate) => roundRate(rate) !== 0))
     .map(({ label, color, rates }, i) => ({
       label,
-      data: rates,
+      data: rates.map((rate) => Math.max(0, rate)),
+      rates,
       backgroundColor: color,
       // A thin surface-colored edge separates touching layers.
       borderColor: SURFACE_COLOR,
@@ -69,6 +71,10 @@ export function buildRateChartData({
 
   return { labels: incomes, datasets };
 }
+
+/** A tooltip item's rate, before negative ones are drawn as zero. */
+const itemRate = ({ dataset, dataIndex, parsed }) =>
+  dataset.rates?.[dataIndex] ?? parsed.y;
 
 const formatRate = (rate) => `${(roundRate(rate) * 100).toFixed(1)}%`;
 
@@ -172,7 +178,7 @@ export const buildRateChartOptions = ({
       position: "oppositeHalf",
       caretSize: 0,
       // Skip taxes that don't apply here, and list the rest top to bottom.
-      filter: (item) => item.parsed.y > 0,
+      filter: (item) => roundRate(itemRate(item)) !== 0,
       itemSort: (a, b) => b.datasetIndex - a.datasetIndex,
       callbacks: {
         title: (items) =>
@@ -180,11 +186,11 @@ export const buildRateChartOptions = ({
             ? `At ${formatCurrency(items[0].parsed.x)} of ${incomeName}`
             : "",
         label: (context) =>
-          `${context.dataset.label}: ${formatRate(context.parsed.y)}`,
+          `${context.dataset.label}: ${formatRate(itemRate(context))}`,
         footer: (items) => {
           const nextDollar = items
             .filter((item) => item.dataset.label !== AVERAGE_RATE_LABEL)
-            .reduce((sum, item) => sum + roundRate(item.parsed.y), 0);
+            .reduce((sum, item) => sum + roundRate(itemRate(item)), 0);
           const lines = [`Tax on the next dollar: ${formatRate(nextDollar)}`];
           if (items.length) {
             const { x } = items[0].chart.scales;

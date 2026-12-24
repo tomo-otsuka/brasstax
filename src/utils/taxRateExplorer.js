@@ -3,6 +3,7 @@ import { CITY_TAX_LABELS } from "../data/cityTaxData";
 
 // Washington taxes no income except long-term capital gains.
 const GAINS_TAXES = ["LTCG Tax", "NIIT", "Washington Income Tax"];
+const FEDERAL_INCOME_TAXES = ["Federal Income Tax", "Alternative Minimum Tax"];
 const FEDERAL_PAYROLL_TAXES = [
   "Social Security Tax",
   "Medicare Tax",
@@ -20,7 +21,7 @@ const MIN_WIDTH = 1;
 const MIN_JUMP = 25;
 
 const groupOf = (name) => {
-  if (name === "Federal Income Tax") return "federal";
+  if (FEDERAL_INCOME_TAXES.includes(name)) return "federal";
   if (GAINS_TAXES.includes(name)) return "gains";
   if (FEDERAL_PAYROLL_TAXES.includes(name) || name.endsWith("Payroll Tax")) {
     return "payroll";
