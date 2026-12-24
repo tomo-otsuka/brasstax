@@ -43,9 +43,43 @@ describe("Prop13Analysis Component", () => {
     );
 
     expect(screen.getByText("Closed")).toBeInTheDocument();
-    expect(screen.getByText("$100,000.00")).toBeInTheDocument();
+    expect(screen.getAllByText("$100,000.00")).toHaveLength(2);
     expect(
       screen.getByText(/the same as the recent buyer/i),
     ).toBeInTheDocument();
+  });
+
+  const renderWith = (params) =>
+    render(
+      <Prop13Analysis
+        searchParams={new URLSearchParams(params)}
+        setSearchParams={jest.fn()}
+        showSnackbar={jest.fn()}
+      />,
+    );
+
+  test("shows an edited example as Custom and keeps the numbers", () => {
+    renderWith({});
+    expect(screen.getByRole("combobox")).toHaveTextContent("Recent home buyer");
+    fireEvent.change(screen.getByLabelText("Purchase price"), {
+      target: { value: "700,000" },
+    });
+    expect(screen.getByRole("combobox")).toHaveTextContent("Custom");
+    expect(screen.getByLabelText("Purchase price")).toHaveValue("700,000");
+    expect(screen.getByLabelText("Current market value")).toHaveValue(
+      "1,500,000",
+    );
+  });
+
+  test("asks for values instead of showing results when one is empty", () => {
+    renderWith({ currentValue: "0" });
+    expect(screen.getByText(/Enter a purchase price/)).toBeInTheDocument();
+    expect(screen.queryByText("You overpay")).not.toBeInTheDocument();
+  });
+
+  test("explains the missing chart for a purchase this year", () => {
+    renderWith({ persona: "youngFirstTimeBuyer" });
+    expect(screen.getByText(/no history to chart yet/)).toBeInTheDocument();
+    expect(screen.getByText("You overpay")).toBeInTheDocument();
   });
 });

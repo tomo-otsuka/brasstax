@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import {
   Box,
   Grid,
+  Link,
   TextField,
   Typography,
   Accordion,
@@ -45,8 +46,9 @@ import { usePageMeta } from "./common/usePageMeta";
 import { PERSONAS, PERSONA_KEYS } from "./prop13/personas";
 import { useProp13Results } from "./prop13/useProp13Results";
 import { LoopholeTab } from "./prop13/LoopholeTab";
-import { SAVINGS_CHART_OPTIONS, buildSavingsChartData } from "./prop13/charts";
+import { VALUE_CHART_OPTIONS, buildValueChartData } from "./prop13/charts";
 import {
+  AVERAGE_TOTAL_TAX_RATE,
   CA_PROPERTY_TAX_RATE,
   ANNUAL_ASSESSMENT_CAP,
   MARKET_TO_ASSESSED_RATIO,
@@ -136,8 +138,17 @@ export const Prop13Analysis = ({
     loopholeClosed,
   );
 
+  // An example stops being that example once its numbers are edited.
+  const example = PERSONAS[persona];
+  const isUnedited =
+    Number(purchasePrice) === example.purchasePrice &&
+    purchaseYear === example.purchaseYear &&
+    Number(currentValue) === example.currentValue;
+  const shownPersona = isUnedited ? persona : "custom";
+  const hasValues = Number(purchasePrice) > 0 && Number(currentValue) > 0;
+
   const chartData = useMemo(
-    () => buildSavingsChartData(results.timeSeriesData),
+    () => buildValueChartData(results.timeSeriesData),
     [results.timeSeriesData],
   );
 
@@ -244,7 +255,7 @@ export const Prop13Analysis = ({
               select
               variant="filled"
               label="Start from an example"
-              value={persona}
+              value={shownPersona}
               onChange={(e) => handlePersonaChange(e.target.value)}
               fullWidth
               sx={{
@@ -278,7 +289,7 @@ export const Prop13Analysis = ({
               ))}
             </TextField>
 
-            <Grid container spacing={3} sx={{ mt: 1 }}>
+            <Grid container spacing={3} sx={{ mt: 3 }}>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   fullWidth
@@ -341,115 +352,104 @@ export const Prop13Analysis = ({
           </InputSection>
 
           {/* Results */}
-          <Grid container spacing={3} sx={{ mt: 2 }}>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <ResultCard
-                title="Your annual tax"
-                value={results.annualTax}
-                icon={<Home />}
-                label={`1% of your ${formatCurrency(Math.round(results.assessedValue))} assessed value`}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <ResultCard
-                title="Without Prop 13"
-                tooltip="The rate that would raise the same total property tax if every property were taxed at market value"
-                value={results.annualFairTax}
-                icon={<Public />}
-                label={`${(REVENUE_NEUTRAL_RATE * 100).toFixed(2)}% of your property's market value`}
-                resultColor="#ef4444"
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <ResultCard
-                title={results.annualSubsidy >= 0 ? "You save" : "You overpay"}
-                value={Math.abs(results.annualSubsidy)}
-                icon={
-                  results.annualSubsidy >= 0 ? (
-                    <ArrowDownward />
-                  ) : (
-                    <ArrowUpward />
-                  )
-                }
-                label={
-                  results.annualSubsidy >= 0
-                    ? `Newer buyers subsidize you by about ${formatCompactCurrency(Math.abs(results.annualSubsidy))} a year`
-                    : `You subsidize long-time owners by about ${formatCompactCurrency(Math.abs(results.annualSubsidy))} a year`
-                }
-                resultColor={results.annualSubsidy >= 0 ? "#10b981" : "#ef4444"}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <ResultCard
-                title="Your total so far"
-                value={results.totalPaid}
-                icon={<MonetizationOn />}
-                label={`Property tax paid over ${results.yearsSincePurchase} ${results.yearsSincePurchase === 1 ? "year" : "years"}`}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <ResultCard
-                title="Total without Prop 13"
-                value={results.totalFairTaxPaid}
-                icon={<Public />}
-                label="What you'd have paid on market value"
-                resultColor="#ef4444"
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <ResultCard
-                title={
-                  results.cumulativeSubsidy >= 0
-                    ? "Saved so far"
-                    : "Overpaid so far"
-                }
-                value={Math.abs(results.cumulativeSubsidy)}
-                icon={
-                  results.cumulativeSubsidy >= 0 ? (
-                    <ArrowDownward />
-                  ) : (
-                    <ArrowUpward />
-                  )
-                }
-                label={
-                  results.cumulativeSubsidy >= 0
-                    ? `Newer buyers have subsidized you by about ${formatCompactCurrency(Math.abs(results.cumulativeSubsidy))} in total`
-                    : `You have subsidized long-time owners by about ${formatCompactCurrency(Math.abs(results.cumulativeSubsidy))} in total`
-                }
-                resultColor={
-                  results.cumulativeSubsidy >= 0 ? "#10b981" : "#ef4444"
-                }
-              />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <Card>
-                <CardContent>
-                  <Box
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 1,
-                      mb: 2,
-                    }}
+          {hasValues ? (
+            <Grid container spacing={3} sx={{ mt: 2 }}>
+              <Grid size={{ xs: 12, md: 4 }}>
+                <ResultCard
+                  title="Your base tax"
+                  value={results.annualTax}
+                  icon={<Home />}
+                  label={`1% a year of your ${formatCurrency(Math.round(results.assessedValue))} assessed value`}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, md: 4 }}>
+                <ResultCard
+                  title="Without Prop 13"
+                  tooltip="The rate that would raise the same total property tax if every property were taxed at market value"
+                  value={results.annualFairTax}
+                  icon={<Public />}
+                  label={`About ${(REVENUE_NEUTRAL_RATE * 100).toFixed(2)}% a year of your property's market value`}
+                  resultColor="#ef4444"
+                />
+              </Grid>
+              <Grid size={{ xs: 12, md: 4 }}>
+                <ResultCard
+                  title={
+                    results.annualSubsidy >= 0 ? "You save" : "You overpay"
+                  }
+                  value={Math.abs(results.annualSubsidy)}
+                  icon={
+                    results.annualSubsidy >= 0 ? (
+                      <ArrowDownward />
+                    ) : (
+                      <ArrowUpward />
+                    )
+                  }
+                  label={
+                    results.annualSubsidy >= 0
+                      ? `Newer buyers subsidize you by about ${formatCompactCurrency(Math.abs(results.annualSubsidy))} a year`
+                      : `You subsidize long-time owners by about ${formatCompactCurrency(Math.abs(results.annualSubsidy))} a year`
+                  }
+                  resultColor={
+                    results.annualSubsidy >= 0 ? "#10b981" : "#ef4444"
+                  }
+                />
+              </Grid>
+              <Grid size={{ xs: 12 }}>
+                <Typography variant="body2" color="text.secondary">
+                  These amounts leave out local voter-approved bonds, so your
+                  bill will likely be higher. With bonds, the statewide average
+                  rate is about{" "}
+                  <Link
+                    href="https://boe.ca.gov/proptaxes/pdf/202607PRCTaxRate.pdf"
+                    target="_blank"
+                    rel="noopener noreferrer"
                   >
-                    <Timeline sx={{ color: "primary.main" }} />
-                    <Typography variant="h6">How the gap grows</Typography>
-                  </Box>
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    gutterBottom
-                  >
-                    Total property tax you've paid since buying, next to what
-                    you'd have paid without Prop 13
-                  </Typography>
-                  <Box sx={{ mt: 3, height: { xs: 300, sm: 380, md: 480 } }}>
-                    <Line data={chartData} options={SAVINGS_CHART_OPTIONS} />
-                  </Box>
-                </CardContent>
-              </Card>
+                    {(AVERAGE_TOTAL_TAX_RATE * 100).toFixed(2)}%
+                  </Link>{" "}
+                  of assessed value.
+                </Typography>
+              </Grid>
+              <Grid size={{ xs: 12 }}>
+                <Card>
+                  <CardContent>
+                    <Box
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1,
+                        mb: 2,
+                      }}
+                    >
+                      <Timeline sx={{ color: "primary.main" }} />
+                      <Typography variant="h6">How the gap grows</Typography>
+                    </Box>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      gutterBottom
+                    >
+                      {results.yearsSincePurchase > 0
+                        ? "The assessed value you're taxed on, next to your property's market value. Assumes assessed value rose the full 2% every year and market value grew at a steady rate."
+                        : "You bought this year, so there is no history to chart yet. From here, your assessed value can rise by at most 2% a year, however fast the market value grows."}
+                    </Typography>
+                    {results.yearsSincePurchase > 0 && (
+                      <Box
+                        sx={{ mt: 3, height: { xs: 300, sm: 380, md: 480 } }}
+                      >
+                        <Line data={chartData} options={VALUE_CHART_OPTIONS} />
+                      </Box>
+                    )}
+                  </CardContent>
+                </Card>
+              </Grid>
             </Grid>
-          </Grid>
+          ) : (
+            <Typography color="text.secondary" sx={{ mt: 3 }}>
+              Enter a purchase price and a current market value to see your
+              results.
+            </Typography>
+          )}
 
           {/* Share Button */}
           <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>
@@ -475,7 +475,7 @@ export const Prop13Analysis = ({
           <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <ResultCard
               title="Property tax collected"
-              value="100B"
+              value="105B"
               icon={<MonetizationOn />}
               label="Statewide, 2025–26 fiscal year"
               resultColor="#10b981"
@@ -510,7 +510,7 @@ export const Prop13Analysis = ({
               valuePrefix=""
               valueSuffix="%"
               icon={<Public />}
-              label={`Raises the same total on market value`}
+              label="A rough estimate that raises the same total"
               resultColor="#ef4444"
             />
           </Grid>
@@ -536,14 +536,17 @@ export const Prop13Analysis = ({
             The California Board of Equalization put total net assessed value at
             about $9.15 trillion for 2025–26. Estimates of market value,
             including Zillow's figure of more than $10 trillion for homes plus
-            commercial real estate, come to about{" "}
-            <strong>{MARKET_TO_ASSESSED_RATIO}x</strong> that.{" "}
+            commercial real estate, come to roughly{" "}
+            <strong>{MARKET_TO_ASSESSED_RATIO}x</strong> that.
           </Typography>
           <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
             So if every property were taxed on its market value, the rate would
             only need to be about{" "}
             <strong>{(REVENUE_NEUTRAL_RATE * 100).toFixed(2)}%</strong> instead
-            of 1% to raise the same amount.
+            of 1% to raise the same amount. This is a rough estimate, because
+            nobody measures the market value of every property. If market value
+            were 1.6x assessed value, the rate would be about{" "}
+            {(CA_PROPERTY_TAX_RATE / 0.016).toFixed(2)}%.
           </Typography>
           <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
             Recent buyers pay 1% of close to full market value. That{" "}
@@ -564,9 +567,9 @@ export const Prop13Analysis = ({
           <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
             <strong>Proposition 13</strong> (1978) amended the California
             Constitution to cap the base property tax at 1% of assessed value.
-            Assessed value can rise by at most 2% a year until the property
-            changes hands or has new construction, which triggers a
-            reassessment.
+            Local voter-approved bonds are added on top. Assessed value can rise
+            by at most 2% a year until the property changes hands or has new
+            construction, which triggers a reassessment.
           </Typography>
           <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
             So the tax depends on when you bought:
@@ -582,6 +585,46 @@ export const Prop13Analysis = ({
           </Box>
           <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
             The same rule covers homes and commercial property.
+          </Typography>
+        </AccordionDetails>
+      </Accordion>
+
+      {/* Prop 19 Accordion */}
+      <Accordion>
+        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+          <Typography variant="h6" fontWeight={600}>
+            Inheriting a home or moving after 55 (Prop 19)
+          </Typography>
+        </AccordionSummary>
+        <AccordionDetails>
+          <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
+            <strong>Proposition 19</strong> (2020) changed when a low assessed
+            value can be passed on or moved. This calculator doesn't include
+            these rules.
+          </Typography>
+          <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
+            <strong>Inherited homes:</strong> a child keeps a parent's assessed
+            value only if the home was the parent's main home and becomes the
+            child's. If the home is worth over about $1 million more than its
+            assessed value, part of the difference is added. Other inherited
+            homes, such as rentals, are reassessed at market value.
+          </Typography>
+          <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
+            <strong>Moving at 55 or older:</strong> you can take your assessed
+            value to a new main home anywhere in California, up to three times.
+            You have to buy it within two years of selling the old one. If the
+            new home costs more, some or all of the difference is added.
+          </Typography>
+          <Typography variant="body2" sx={{ lineHeight: 1.8, mb: 2 }}>
+            See the{" "}
+            <Link
+              href="https://boe.ca.gov/Prop19/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Board of Equalization's Prop 19 page
+            </Link>{" "}
+            for the full rules and deadlines.
           </Typography>
         </AccordionDetails>
       </Accordion>
