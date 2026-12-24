@@ -28,7 +28,7 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, format check, tests and bui
 - `src/components/`: one file per tool page, plus `common/` for shared UI, `megaCapIpo/` for the IPO visualizer's pure helpers, chart builders and Chart.js plugins, `marriagePenalty/` for the Marriage Penalty tabs, `prop13/` for Prop 13 personas, chart and loophole tab, `estimatedTaxes/` for the Estimated Taxes payment summary panel, `taxRateExplorer/` for the Tax Rate Explorer summary and chart, and `socialSecurity/` for the Social Security page's reference tabs and their static chart config.
 - `src/constants/`: enums (`enums.js`), tax rates and chart colors; import from `../constants`. Derived lists such as `FILING_STATUS_VALUES` and `STATE_JURISDICTIONS` live in `enums.js`.
 - `src/tools.jsx`: the list of tool pages (label, path, icon). App routes/nav and the landing page cards are built from it, so add new tools there.
-- `src/data/`: static data (federal/state/city tax tables, state rules that brackets can't express in `stateTaxRules.js`, state payroll taxes in `statePayrollTaxData.js`, presets, Social Security reference data, IPO configs and daily closes in `ipoConfigs.js` / `ipoActuals.js`).
+- `src/data/`: static data (federal/state/city tax tables, state rules that brackets can't express in `stateTaxRules.js`, state payroll taxes in `statePayrollTaxData.js`, states that treat retirement accounts differently in `retirementStateData.js`, presets, Social Security reference data, IPO configs and daily closes in `ipoConfigs.js` / `ipoActuals.js`).
 - `src/taxFunctions.js`: core tax engine; `src/utils/`: formatters, URL param parsing, Chart.js setup.
 
 ## Conventions & Style Guide

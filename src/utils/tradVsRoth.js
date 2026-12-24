@@ -1,90 +1,243 @@
-import { calculateFederalIncomeTax as federalIncomeTax } from "../taxFunctions";
+import {
+  calculateFederalIncomeTax,
+  calculateStateIncomeTax,
+  calculateTax,
+} from "../taxFunctions";
+import { JurisdictionEnum } from "../constants";
+import {
+  STATES_EXEMPTING_RETIREMENT_INCOME,
+  STATES_TAXING_CONTRIBUTIONS,
+} from "../data/retirementStateData";
 
-const MARGINAL_RATE_DELTA = 100;
+/** Withdrawals are assumed to be spread evenly over this many years. */
+export const WITHDRAWAL_YEARS = 20;
+/** Used only to work out the full (not inflation-adjusted) taxable gain. */
+export const ASSUMED_INFLATION = 0.03;
 
-/**
- * Federal marginal income tax rate at `income`, measured over the next $100.
- */
-export function calculateMarginalRate(income, filingStatus) {
+// Tax rates are measured over at least this much income, so that a state
+// credit ending at one exact income can't swamp the rate on a small amount.
+const MIN_RATE_WINDOW = 1000;
+const MAX_CURRENT_RATE = 0.99;
+// Percent, for when tax rates are entered directly.
+const DEFAULT_GAINS_RATE = 15;
+
+const clampRate = (rate, max = 1) => Math.min(max, Math.max(0, rate));
+
+/** Federal plus state income tax on wages. */
+function workingTax({ income, filingStatus, state }) {
   return (
-    (federalIncomeTax(income + MARGINAL_RATE_DELTA, filingStatus) -
-      federalIncomeTax(income, filingStatus)) /
-    MARGINAL_RATE_DELTA
+    calculateFederalIncomeTax(income, filingStatus) +
+    (state
+      ? calculateStateIncomeTax({
+          jurisdiction: state,
+          filingStatus,
+          ordinaryIncome: income,
+        })
+      : 0)
+  );
+}
+
+/** Federal plus state tax on taxable retirement income and long-term gains. */
+function retirementTax({ income, gains = 0, filingStatus, state }) {
+  const federal = calculateTax({
+    jurisdiction: JurisdictionEnum.FEDERAL.name,
+    filingStatus,
+    ordinaryIncome: income,
+    longTermCapitalGains: gains,
+  });
+  const stateTax = state
+    ? calculateTax({
+        jurisdiction: state,
+        filingStatus,
+        ordinaryIncome: STATES_EXEMPTING_RETIREMENT_INCOME.has(state)
+          ? 0
+          : income,
+        longTermCapitalGains: gains,
+      })["Total Tax"]
+    : 0;
+  return (
+    federal["Federal Income Tax"] +
+    federal["LTCG Tax"] +
+    federal["NIIT"] +
+    stateTax
   );
 }
 
 /**
+ * Share of a pre-tax `contribution` saved in tax this year. The deduction comes
+ * off the top of `income`, so it can span more than one bracket.
+ */
+export function contributionTaxRate({
+  income,
+  contribution,
+  filingStatus,
+  state = null,
+}) {
+  const amount = Math.max(contribution, MIN_RATE_WINDOW);
+  const reducedIncome = Math.max(0, income - amount);
+  const saved = (taxState) =>
+    workingTax({ income, filingStatus, state: taxState }) -
+    workingTax({ income: reducedIncome, filingStatus, state: taxState });
+  const taxState = STATES_TAXING_CONTRIBUTIONS.has(state) ? null : state;
+  return clampRate(saved(taxState) / amount, MAX_CURRENT_RATE);
+}
+
+/** Tax rate on `withdrawal` a year on top of other retirement `income`. */
+export function withdrawalTaxRate({
+  income,
+  withdrawal,
+  filingStatus,
+  state = null,
+}) {
+  const amount = Math.max(withdrawal, MIN_RATE_WINDOW);
+  const taxAt = (total) =>
+    retirementTax({ income: total, filingStatus, state });
+  return clampRate((taxAt(income + amount) - taxAt(income)) / amount);
+}
+
+/** Tax rate on `gains` a year of long-term gains on top of `income`. */
+export function gainsTaxRate({ income, gains, filingStatus, state = null }) {
+  const amount = Math.max(gains, MIN_RATE_WINDOW);
+  const taxOn = (longTermGains) =>
+    retirementTax({ income, gains: longTermGains, filingStatus, state });
+  return clampRate((taxOn(amount) - taxOn(0)) / amount);
+}
+
+const growthFactor = (annualReturn, years) =>
+  Math.pow(1 + annualReturn / 100, years);
+
+/**
+ * Taxable gain in today's dollars. `annualReturn` is after inflation, but tax is
+ * due on the full gain, so the original cost is worth less in today's dollars.
+ */
+function taxableGain(principal, annualReturn, years) {
+  const cost = principal / Math.pow(1 + ASSUMED_INFLATION, years);
+  return Math.max(0, principal * growthFactor(annualReturn, years) - cost);
+}
+
+/**
  * Value after `years` of growth of the Traditional strategy: the pre-tax
- * account (taxed at `futureRate` on withdrawal) plus the up-front tax savings
- * invested in a taxable brokerage account (gains taxed at `capitalGainsRate`).
+ * account (taxed at `futureRate` on withdrawal) plus any up-front tax savings
+ * invested in a taxable brokerage account (gains taxed at `capitalGainsRate`
+ * percent).
  */
 export function traditionalValueAtYear({
-  investmentAmount,
+  contribution,
   annualReturn,
   years,
   futureRate,
   brokeragePrincipal,
   capitalGainsRate,
 }) {
-  const growth = Math.pow(1 + annualReturn / 100, years);
-  const tradGross = investmentAmount * growth;
-  const tradNet = tradGross - tradGross * futureRate;
-
-  let brokerageNet = 0;
-  if (brokeragePrincipal > 0) {
-    const brokerageGross = brokeragePrincipal * growth;
-    const gains = brokerageGross - brokeragePrincipal;
-    brokerageNet =
-      brokerageGross - Math.max(0, gains * (capitalGainsRate / 100));
-  }
+  const growth = growthFactor(annualReturn, years);
+  const tradNet = contribution * growth * (1 - futureRate);
+  const brokerageNet =
+    brokeragePrincipal * growth -
+    taxableGain(brokeragePrincipal, annualReturn, years) *
+      (capitalGainsRate / 100);
   return { tradNet, brokerageNet, total: tradNet + brokerageNet };
 }
 
 /** Value of the Roth strategy (tax-free growth) after `years`. */
 export function rothValueAtYear({ investmentAmount, annualReturn, years }) {
-  return investmentAmount * Math.pow(1 + annualReturn / 100, years);
+  return investmentAmount * growthFactor(annualReturn, years);
 }
 
 /**
- * Compare putting `investmentAmount` into a Traditional vs a Roth account.
+ * Largest pre-tax contribution that costs `takeHomeCost` of take-home pay, by
+ * bisection. `rateFor(contribution)` is the share of it saved in tax.
+ */
+function grossUp(takeHomeCost, rateFor) {
+  const costOf = (contribution) => contribution * (1 - rateFor(contribution));
+  let low = takeHomeCost;
+  let high = takeHomeCost / (1 - MAX_CURRENT_RATE);
+  for (let i = 0; i < 60; i++) {
+    const middle = (low + high) / 2;
+    if (costOf(middle) > takeHomeCost) high = middle;
+    else low = middle;
+  }
+  return low;
+}
+
+/**
+ * Compare a Traditional with a Roth account at the same cost in take-home pay.
  *
- * Both strategies use the same gross income: the Traditional saver also
- * invests the up-front tax savings (investmentAmount * currentRate) in a
- * taxable brokerage account.
+ * The Roth saver puts in `investmentAmount`. A Traditional saver who is
+ * `atContributionLimit` puts in the same and invests the tax savings in a
+ * taxable brokerage account. Otherwise the savings go into the Traditional
+ * account too.
  *
- * Rates come either from the federal brackets (taxInputMode "income") or
- * from custom percentages (taxInputMode "rate").
+ * Rates come either from federal and state brackets (taxInputMode "income") or
+ * from custom percentages (taxInputMode "rate"). `capitalGainsRate` is a
+ * percentage, or null to work it out from retirement income.
  */
 export function compareTradVsRoth({
   taxInputMode,
   currentIncome,
   retirementIncome,
   filingStatus,
+  currentState = null,
+  retirementState = null,
   customCurrentRate,
   customFutureRate,
   investmentAmount,
+  atContributionLimit = true,
   annualReturn,
   yearsToGrow,
-  capitalGainsRate,
+  capitalGainsRate = null,
 }) {
-  let currentRate;
-  let futureRate;
-  if (taxInputMode === "rate") {
-    currentRate = Math.min(0.99, Math.max(0, customCurrentRate / 100));
-    futureRate = Math.min(1, Math.max(0, customFutureRate / 100));
-  } else {
-    currentRate = calculateMarginalRate(currentIncome, filingStatus);
-    futureRate = calculateMarginalRate(retirementIncome, filingStatus);
-  }
+  const usesRates = taxInputMode === "rate";
+  const currentRateFor = (contribution) =>
+    usesRates
+      ? clampRate(customCurrentRate / 100, MAX_CURRENT_RATE)
+      : contributionTaxRate({
+          income: currentIncome,
+          contribution,
+          filingStatus,
+          state: currentState,
+        });
 
-  const brokeragePrincipal = investmentAmount * currentRate;
+  const traditionalContribution = atContributionLimit
+    ? investmentAmount
+    : grossUp(investmentAmount, currentRateFor);
+  const currentRate = currentRateFor(traditionalContribution);
+  const taxSavings = traditionalContribution * currentRate;
+  const brokeragePrincipal = atContributionLimit ? taxSavings : 0;
+
+  const growth = growthFactor(annualReturn, yearsToGrow);
+  const withdrawal = (traditionalContribution * growth) / WITHDRAWAL_YEARS;
+  const futureRate = usesRates
+    ? clampRate(customFutureRate / 100)
+    : withdrawalTaxRate({
+        income: retirementIncome,
+        withdrawal,
+        filingStatus,
+        state: retirementState,
+      });
+
+  // Rounded to a tenth of a percent, the precision the page shows.
+  const estimatedGainsRate = usesRates
+    ? DEFAULT_GAINS_RATE
+    : Math.round(
+        1000 *
+          gainsTaxRate({
+            income: retirementIncome + withdrawal,
+            gains:
+              taxableGain(brokeragePrincipal, annualReturn, yearsToGrow) /
+              WITHDRAWAL_YEARS,
+            filingStatus,
+            state: retirementState,
+          }),
+      ) / 10;
+  const gainsRate = capitalGainsRate ?? estimatedGainsRate;
+
   const { tradNet, brokerageNet, total } = traditionalValueAtYear({
-    investmentAmount,
+    contribution: traditionalContribution,
     annualReturn,
     years: yearsToGrow,
     futureRate,
     brokeragePrincipal,
-    capitalGainsRate,
+    capitalGainsRate: gainsRate,
   });
   const rothFutureNet = rothValueAtYear({
     investmentAmount,
@@ -98,8 +251,11 @@ export function compareTradVsRoth({
   else if (total > rothFutureNet) higherValueStrategy = "Traditional";
 
   return {
-    currentMarginalRate: currentRate,
+    currentRate,
     futureRate,
+    capitalGainsRate: gainsRate,
+    traditionalContribution,
+    taxSavings,
     brokeragePrincipal,
     tradNet,
     brokerageNet,
