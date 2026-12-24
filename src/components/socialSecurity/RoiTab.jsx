@@ -1,8 +1,11 @@
 import React from "react";
-import { Box, Typography, Grid, Paper } from "@mui/material";
+import { Box, Typography, Grid, Paper, Link } from "@mui/material";
 import { TrendingUp } from "@mui/icons-material";
 import { Bar } from "react-chartjs-2";
-import { demographicAnalysis } from "../../data/socialSecurityData";
+import {
+  demographicAnalysis,
+  roiComparison,
+} from "../../data/socialSecurityData";
 import { roiChartData, roiChartOptions } from "./charts";
 
 export function RoiTab() {
@@ -24,12 +27,37 @@ export function RoiTab() {
       <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
         High earners get the biggest monthly checks, but not the best deal.
         Dividing the <strong>benefits people receive</strong> by the{" "}
-        <strong>taxes they paid</strong> shows who comes out ahead: early
-        generations, low earners, and married couples with one earner.
+        <strong>taxes they paid</strong> shows who comes out ahead: the first
+        retirees, low earners, and married couples with one earner.
       </Typography>
-      <Box sx={{ height: 320, width: "100%", mb: 3 }}>
+      <Box sx={{ height: 320, width: "100%", mb: 1 }}>
         <Bar data={roiChartData} options={roiChartOptions} />
       </Box>
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        component="p"
+        sx={{ mb: 3 }}
+      >
+        Apart from Fuller, these are{" "}
+        <Link
+          href="https://www.ssa.gov/oact/NOTES/ran7/an2025-7.pdf"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Social Security&apos;s own estimates
+        </Link>{" "}
+        for people born in 1964, with men as the single workers. They count the
+        worker&apos;s and employer&apos;s taxes, interest on those taxes, and
+        disability and survivor benefits. They assume promised benefits are paid
+        in full. If benefits are cut when the trust funds run out, the last four
+        drop to{" "}
+        {roiComparison
+          .filter((r) => r.payableRatio)
+          .map((r) => `${r.payableRatio}x`)
+          .join(", ")}
+        .
+      </Typography>
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 6 }}>
           <Paper

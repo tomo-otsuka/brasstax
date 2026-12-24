@@ -128,6 +128,10 @@ export function SolvencyTab() {
                 options={historicalProjectionOptions}
               />
             </Box>
+            <Typography variant="caption" color="text.secondary">
+              For the retirement and disability funds combined. The 1983 and
+              1984 reports projected they would last at least 75 years.
+            </Typography>
           </Paper>
         </Grid>
       </Grid>

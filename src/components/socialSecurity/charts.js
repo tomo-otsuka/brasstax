@@ -1,5 +1,6 @@
 import {
   roiComparison,
+  generationalReturns,
   historicalProjections,
 } from "../../data/socialSecurityData";
 
@@ -49,7 +50,10 @@ export const roiChartOptions = {
         label: (ctx) => `Got back ${ctx.raw}x the taxes paid`,
         afterLabel: (ctx) => {
           const idx = ctx.dataIndex;
-          return roiComparison[idx].description;
+          const { description, payableRatio } = roiComparison[idx];
+          return payableRatio
+            ? [description, `${payableRatio}x if benefits are cut`]
+            : description;
         },
       },
     },
@@ -88,25 +92,18 @@ export const roiChartOptions = {
 };
 
 export const generationalValueData = {
-  labels: [
-    "Greatest Gen (~1920)",
-    "Silent Gen (~1935)",
-    "Boomer (~1950)",
-    "Gen X (~1970)",
-    "Millennial (~1985)",
-    "Gen Z (~2000+)",
-  ],
+  labels: generationalReturns.map((g) => g.label),
   datasets: [
     {
-      label: "Median lifetime taxes paid",
-      data: [50000, 150000, 350000, 450000, 550000, 650000],
-      backgroundColor: "rgba(239, 68, 68, 0.8)",
+      label: "If benefits are paid in full",
+      data: generationalReturns.map((g) => g.scheduled),
+      backgroundColor: "rgba(16, 185, 129, 0.8)",
       borderRadius: 4,
     },
     {
-      label: "Median lifetime benefits received",
-      data: [250000, 300000, 400000, 420000, 430000, 450000],
-      backgroundColor: "rgba(16, 185, 129, 0.8)",
+      label: "If they're cut when the funds run out",
+      data: generationalReturns.map((g) => g.payable),
+      backgroundColor: "rgba(212, 175, 87, 0.85)",
       borderRadius: 4,
     },
   ],
@@ -119,7 +116,7 @@ export const generationalValueOptions = {
     legend: { position: "top", labels: { color: "rgba(255, 255, 255, 0.8)" } },
     tooltip: {
       callbacks: {
-        label: (ctx) => `${ctx.dataset.label}: $${ctx.raw.toLocaleString()}`,
+        label: (ctx) => `${ctx.dataset.label}: $${ctx.raw.toFixed(2)}`,
       },
     },
   },
@@ -127,13 +124,13 @@ export const generationalValueOptions = {
     y: {
       title: {
         display: true,
-        text: "Lifetime total (inflation-adjusted)",
+        text: "Benefits per $1 of tax",
         color: "rgba(255, 255, 255, 0.7)",
         font: { weight: "bold" },
       },
       ticks: {
         color: "rgba(255, 255, 255, 0.6)",
-        callback: (value) => "$" + value / 1000 + "k",
+        callback: (value) => "$" + value.toFixed(2),
       },
       grid: { color: "rgba(255, 255, 255, 0.1)" },
     },
@@ -149,8 +146,8 @@ export const historicalProjectionData = {
     {
       label: "Projected year funds run out",
       data: historicalProjections.map((h) => ({
-        x: parseInt(h.year.split(" ")[0]),
-        y: parseInt(h.depletion.split(" ")[0]),
+        x: h.year,
+        y: h.depletion,
       })),
       backgroundColor: "rgba(212, 175, 87, 0.16)",
       borderColor: "rgba(212, 175, 87, 0.85)",
@@ -167,9 +164,9 @@ export const historicalProjectionData = {
           ? "#60a5fa"
           : "rgba(212, 175, 87, 0.85)";
       },
-      pointRadius: 4,
+      pointRadius: 3,
       pointHoverRadius: 6,
-      fill: true,
+      fill: false,
       tension: 0,
     },
   ],
@@ -203,11 +200,10 @@ export const historicalProjectionOptions = {
       grid: { color: "rgba(255, 255, 255, 0.1)" },
     },
     y: {
-      reverse: true,
-      min: 2010,
-      max: 2090,
+      min: 2025,
+      max: 2055,
       ticks: {
-        stepSize: 10,
+        stepSize: 5,
         color: "rgba(255, 255, 255, 0.6)",
         callback: (value) => value.toString(),
       },
