@@ -18,7 +18,7 @@ describe("BonusTruth Component", () => {
 
     // 2026 Single: $75k - $16,100 = $58,900 taxable (in 22% bracket: $50,400–$105,700)
     // Marginal federal income tax on $5,000 bonus = $1,100 (22%), matching 22% withholding
-    expect(screen.getByText(/EXACT WITHHOLDING MATCH/i)).toBeInTheDocument();
+    expect(screen.getByText(/Exact match/i)).toBeInTheDocument();
 
     const spinbuttons = screen.getAllByRole("spinbutton");
     const salaryInput = spinbuttons[0];
@@ -39,7 +39,7 @@ describe("BonusTruth Component", () => {
     // Change Salary to 200000 (24%/32% bracket -> tax bill)
     fireEvent.change(salaryInput, { target: { value: "200000" } });
 
-    expect(screen.getByText(/POTENTIAL TAX BILL/i)).toBeInTheDocument();
+    expect(screen.getByText(/Estimated tax bill/i)).toBeInTheDocument();
   });
 
   test("handles zero bonus without NaN", () => {
@@ -64,7 +64,7 @@ describe("BonusTruth Component", () => {
     );
     // ($1M * 22% + $2M * 37%) / $3M
     expect(
-      screen.getByText(/The 32.0% flat withholding is below/),
+      screen.getByText(/32.0% was withheld, but your bonus is taxed at/),
     ).toBeInTheDocument();
   });
 });

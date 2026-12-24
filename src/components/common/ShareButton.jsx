@@ -16,7 +16,8 @@ export function ShareButton({
   const handleClick = () => {
     const url = typeof getUrl === "function" ? getUrl() : window.location.href;
     // Without clipboard access, show the link so it can be copied by hand.
-    const showLink = () => window.prompt("Copy this link:", url);
+    const showLink = () =>
+      window.prompt("Copy this link to share your numbers:", url);
     const writePromise = navigator.clipboard?.writeText?.(url);
     if (writePromise) {
       writePromise.then(() => onCopy?.(), showLink);

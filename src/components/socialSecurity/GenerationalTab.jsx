@@ -31,28 +31,23 @@ export function GenerationalTab() {
         }}
       >
         <History color="primary" />
-        Generational Outlook
+        How each generation fares
       </Typography>
       <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
-        <strong>Estimated Lifetime Value by Generation:</strong> Historically,
-        Social Security represented a massive transfer of wealth to early
-        retirees. As the system matured and the worker-to-beneficiary ratio
-        shrank, the lifetime ROI has steadily declined. Millennials and Gen Z
-        are currently projected to pay more into the system than they will
-        receive back in real terms.
+        Early retirees got back far more than they paid in. The return has
+        shrunk with each generation as tax rates rose and there were fewer
+        workers per retiree. Millennials and Gen Z are projected to pay in more
+        than they get back, after inflation.
       </Typography>
 
       <Alert severity="info" sx={{ borderRadius: 2, mb: 4 }}>
         <Typography variant="body2">
-          <strong>Historical Context & "Fairness":</strong> Social Security was
-          enacted in 1935 during the Great Depression to prevent widespread
-          poverty among the elderly, rather than to serve as an investment
-          vehicle. The massive positive returns enjoyed by the Greatest and
-          Silent generations were the result of deliberate postwar expansions.
-          This functioned as an intentional social contract—a robust safety net
-          rewarding cohorts who endured the Depression and fought in World War
-          II and Korea. From that perspective, the early generational imbalance
-          was a feature designed to protect those specific populations.
+          <strong>Was that unfair?</strong> Social Security was created in 1935,
+          during the Great Depression, to keep older people out of poverty, not
+          to be an investment. The high returns for the Greatest and Silent
+          generations came from deliberate expansions after the war. Seen that
+          way, the imbalance was intentional: a safety net for people who lived
+          through the Depression and fought in World War II and Korea.
         </Typography>
       </Alert>
       <Box sx={{ height: 350, width: "100%", mb: 4 }}>
@@ -64,7 +59,7 @@ export function GenerationalTab() {
         gutterBottom
         fontWeight="600"
       >
-        QUALITATIVE OUTLOOK BY COHORT
+        What each generation paid and can expect
       </Typography>
       <TableContainer
         component={Paper}
@@ -78,10 +73,8 @@ export function GenerationalTab() {
               <TableCell sx={{ fontWeight: "bold", minWidth: 150 }}>
                 Generation
               </TableCell>
-              <TableCell sx={{ fontWeight: "bold" }}>Tax Experience</TableCell>
-              <TableCell sx={{ fontWeight: "bold" }}>
-                Expected Outcome / Benefit Risk
-              </TableCell>
+              <TableCell sx={{ fontWeight: "bold" }}>What they paid</TableCell>
+              <TableCell sx={{ fontWeight: "bold" }}>What they get</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>

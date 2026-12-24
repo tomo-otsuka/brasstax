@@ -34,7 +34,7 @@ const choose = (label, option) => {
   );
 };
 
-const CITY = /City Tax \(optional\)/;
+const CITY = /City tax \(optional\)/;
 
 describe.each([
   ["TaxRateExplorer", TaxRateExplorer],
@@ -66,7 +66,7 @@ describe.each([
   test("lets an unlisted city use a typed rate", () => {
     renderPage(Page, "selectedState=ohio");
     choose(CITY, "Other: enter a rate");
-    fireEvent.change(screen.getByLabelText("City Tax Rate (%)"), {
+    fireEvent.change(screen.getByLabelText("City tax rate (%)"), {
       target: { value: "2.5" },
     });
     expect(screen.getByText("City Tax")).toBeInTheDocument();

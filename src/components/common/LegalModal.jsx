@@ -39,50 +39,46 @@ export const LegalModal = ({ open, onClose, type }) => {
           color="text.secondary"
           sx={{ display: "block", mt: 0.5, fontWeight: 400 }}
         >
-          Effective &amp; Last Updated: December 2026
+          Effective and last updated: December 2026
         </Typography>
       </DialogTitle>
       <DialogContent dividers>
         {isPrivacy ? (
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <Typography variant="body1">
-              <strong>1. Data Minimization</strong>
+              <strong>1. Your numbers stay with you</strong>
               <br />
-              This application operates on a &ldquo;Zero-Knowledge&rdquo;
-              architecture regarding server-side storage. All calculations
-              performed by the tools (Tax Estimator, Marriage Penalty, Social
-              Security, Prop 13, IPO models, etc.) are executed strictly within
-              your local browser environment.
+              Every calculation runs in your browser. The numbers you enter are
+              never sent to us, and we have no server that stores them.
             </Typography>
             <Typography variant="body1">
-              <strong>2. Data Persistence</strong>
+              <strong>2. What your browser keeps</strong>
               <br />
-              Any data you enter (income, filing status, etc.) effectively
-              disappears when you close the tab. We do not use cookies or
-              browser tracking storage to track behavior or store personal
-              financial data across sessions, except for strictly functional URL
-              parameters if you choose to share a link.
+              We do not use cookies or browser storage. Most tools add what you
+              enter (income, filing status, and so on) to the page address so
+              that you can bookmark or share it. That means your numbers can
+              stay in your browser history, and anyone you send the link to can
+              see them.
             </Typography>
             <Typography variant="body1">
-              <strong>3. No Third-Party Analytics</strong>
+              <strong>3. No analytics or ads</strong>
               <br />
-              We do not use external analytics trackers or advertising networks
-              (such as Google Analytics) that could capture financial profile
-              data. Because we do not set tracking or advertising cookies, no
-              cookie consent banner is required.
+              We do not use analytics trackers (such as Google Analytics) or
+              advertising networks. Because we do not set tracking or
+              advertising cookies, there is no cookie banner.
             </Typography>
             <Typography variant="body1">
-              <strong>4. Hosting &amp; Third-Party Resources</strong>
+              <strong>4. Hosting and fonts</strong>
               <br />
-              BrassTax is a static site hosted on GitHub Pages, which may log
-              standard HTTP connection metadata (such as IP address and user
-              agent) under GitHub&apos;s Privacy Statement, and loads web fonts
-              from Google Fonts.
+              Brass Tax is a static site hosted on GitHub Pages, which may log
+              standard connection details (such as your IP address and browser
+              type) under GitHub&apos;s Privacy Statement. It loads fonts from
+              Google Fonts, so Google receives similar details.
             </Typography>
             <Typography variant="body1">
               <strong>5. Contact</strong>
               <br />
-              Questions or issues can be submitted via the project repository at{" "}
+              Send questions or report problems at{" "}
               <Link
                 href="https://github.com/tomo-otsuka/brasstax"
                 target="_blank"
@@ -98,7 +94,7 @@ export const LegalModal = ({ open, onClose, type }) => {
             <Typography variant="body1">
               <strong>1. Educational Purpose Only (No Advice)</strong>
               <br />
-              The BrassTax application is strictly an educational tool designed
+              The Brass Tax application is strictly an educational tool designed
               to illustrate mathematical mechanics of taxes, retirement, and
               market index scenarios.{" "}
               <strong>
@@ -112,7 +108,7 @@ export const LegalModal = ({ open, onClose, type }) => {
             <Typography variant="body1">
               <strong>2. No Affiliation &amp; Trademarks</strong>
               <br />
-              BrassTax is an independent project and is not affiliated with,
+              Brass Tax is an independent project and is not affiliated with,
               endorsed by, or sponsored by the IRS, the Social Security
               Administration (SSA), the California Franchise Tax Board (FTB),
               SpaceX, Anthropic, or any other government agency or company
@@ -126,10 +122,10 @@ export const LegalModal = ({ open, onClose, type }) => {
               and public assumptions, laws, regulations, and market conditions
               change frequently. We expressly disclaim liability for any errors,
               omissions, or financial, tax, or investment decisions made based
-              on these outputs. To the maximum extent permitted by law, BrassTax
-              and its creator(s) shall not be liable for any direct, indirect,
-              incidental, consequential, or special damages arising from use of
-              the site.
+              on these outputs. To the maximum extent permitted by law, Brass
+              Tax and its creator(s) shall not be liable for any direct,
+              indirect, incidental, consequential, or special damages arising
+              from use of the site.
             </Typography>
             <Typography variant="body1">
               <strong>
@@ -138,8 +134,8 @@ export const LegalModal = ({ open, onClose, type }) => {
               <br />
               The software is provided &ldquo;AS IS&rdquo;, without warranty of
               any kind, express or implied. You agree to indemnify and hold
-              harmless BrassTax and its creator(s) from claims arising from your
-              use of the tools or reliance on any output.
+              harmless Brass Tax and its creator(s) from claims arising from
+              your use of the tools or reliance on any output.
             </Typography>
             <Typography variant="body1">
               <strong>5. Governing Law &amp; Contact</strong>

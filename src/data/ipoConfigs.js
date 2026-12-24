@@ -113,9 +113,9 @@ export const indexFloatPercentForDate = (
 export const INDEX_BENCHMARKS = [
   {
     id: "vti",
-    name: "Broad Market Index",
-    shortLabel: "Broad Market Est. Weight",
-    chartLabel: "Broad Market Est. Weight (%)",
+    name: "US total market",
+    shortLabel: "US total market weight",
+    chartLabel: "US total market (%)",
     aumB: 3000, // $3.0 Trillion AUM (CRSP US Total Market)
     marketCapB: 55000, // $55 Trillion
     exampleFunds: "VTI, ITOT, VTSAX, FSKAX",
@@ -125,13 +125,13 @@ export const INDEX_BENCHMARKS = [
       "linear-gradient(135deg, rgba(96, 165, 250, 0.08) 0%, rgba(96, 165, 250, 0.02) 100%)",
     weightingType: "freeFloat",
     weightingRule:
-      "Free-float market cap weighted. The index weight scales dynamically with the public float percentage.",
+      "By the market value of its publicly traded shares, so the weight grows as the float grows.",
   },
   {
     id: "vt",
-    name: "Global All Cap",
-    shortLabel: "Global All Cap Est. Weight",
-    chartLabel: "Global All Cap Est. Weight (%)",
+    name: "Global stock market",
+    shortLabel: "Global stock market weight",
+    chartLabel: "Global stock market (%)",
     aumB: 2400, // $2.4 Trillion AUM (FTSE Global All Cap)
     marketCapB: 91667, // $91.67 Trillion (~60% US weight alignment)
     exampleFunds: "VT, VTWAX",
@@ -141,13 +141,13 @@ export const INDEX_BENCHMARKS = [
       "linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(16, 185, 129, 0.02) 100%)",
     weightingType: "freeFloat",
     weightingRule:
-      "Free-float market cap weighted. Represented in the global index based on free-float market cap relative to global total.",
+      "By the market value of its publicly traded shares, as a share of the whole global market.",
   },
   {
     id: "qqq",
     name: "Nasdaq-100",
-    shortLabel: "Nasdaq-100 Est. Weight",
-    chartLabel: "Nasdaq-100 Est. Weight (%)",
+    shortLabel: "Nasdaq-100 weight",
+    chartLabel: "Nasdaq-100 (%)",
     aumB: 800, // $800 Billion AUM (Nasdaq-100)
     marketCapB: 25000, // $25 Trillion
     exampleFunds: "QQQ, QQQM",
@@ -157,13 +157,13 @@ export const INDEX_BENCHMARKS = [
       "linear-gradient(135deg, rgba(212, 175, 87, 0.08) 0%, rgba(212, 175, 87, 0.02) 100%)",
     weightingType: "qqq3x",
     weightingRule:
-      "Subject to Nasdaq-100 float-constrained rules. The index weight is capped based on a maximum of 3x the public float market cap if the float is under 33.33%, transitioning to full market cap weighting thereafter.",
+      "By full market value once at least 33.33% of shares are publicly traded. Below that, the weight is capped at 3x the value of the public float.",
   },
   {
     id: "sp500",
     name: "S&P 500",
-    shortLabel: "S&P 500 Est. Weight",
-    chartLabel: "S&P 500 Est. Weight (%)",
+    shortLabel: "S&P 500 weight",
+    chartLabel: "S&P 500 (%)",
     aumB: 16000, // $16.0 Trillion AUM (S&P 500)
     marketCapB: 45000, // $45 Trillion
     exampleFunds: "SPY, VOO, VFIAX, FXAIX",
@@ -173,7 +173,7 @@ export const INDEX_BENCHMARKS = [
       "linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(245, 158, 11, 0.02) 100%)",
     weightingType: "freeFloat",
     weightingRule:
-      "Free-float market cap weighted. Weighting dynamically adjusts as lockup shares expire and public float increases.",
+      "By the market value of its publicly traded shares, so the weight grows as lockups end.",
   },
 ];
 
@@ -377,14 +377,14 @@ export const IPO_CONFIGS = {
     priceSlider: { min: 25, max: 500, step: 5 },
     impliedSharesB: 13.17,
     listedSharesB: 7.57,
-    listedSharesNote: "* % of 7.57B index-eligible listed shares",
+    listedSharesNote: "Percent of the 7.57B listed shares that indexes count",
     indexReviewDates: ["2026-09-18", "2026-12-18", "2027-03-19", "2027-06-17"],
     floatToggle: {
       paramKey: "bonus",
-      label: "Simulate 10% Q2 Performance Unlock",
-      tooltipTitle: "Q2 Performance Bonus Criteria",
+      label: "Add the 10% Q2 performance unlock",
+      tooltipTitle: "Q2 performance unlock",
       tooltipBody:
-        "An additional 10% lockup tranche unlocks if the SPCX stock price closes at or above $175.50 (30% above the $135 IPO price) for at least 5 of the 10 consecutive trading days ending on the Q2 earnings release date. (Did not trigger in Q2 — toggle models the counterfactual.)",
+        "Another 10% of shares would have unlocked if SPCX had closed at or above $175.50 (30% above the $135 IPO price) on at least 5 of the 10 trading days ending on the Q2 earnings date. That didn't happen. Turn this on to see what would have changed.",
       defaultValue: false,
     },
     floatPercentForDay: (calendarDays, includePerformanceBonus) => {
@@ -419,7 +419,7 @@ export const IPO_CONFIGS = {
         inclusionLabel: "June 18, 2026",
         isIncluded: (dateStr, tradingDaysSinceIpo) => tradingDaysSinceIpo >= 5,
         inclusionRule:
-          "Fast-track inclusion after the close of the 5th trading day. Must exceed the small-cap market capitalization breakpoint and pass standard investability screens.",
+          "Fast-tracked after the close of the 5th trading day. The company must be larger than the small-cap cutoff and pass the index's standard screens.",
       },
       vt: {
         executionDate: "2026-06-18",
@@ -427,7 +427,7 @@ export const IPO_CONFIGS = {
         inclusionLabel: "June 18, 2026",
         isIncluded: (dateStr, tradingDaysSinceIpo) => tradingDaysSinceIpo >= 5,
         inclusionRule:
-          "Fast-track inclusion after the close of the 5th trading day. With a low initial float (~5%), it must exceed 10x the regional inclusion threshold and have an expectation that public voting rights will surpass 5% within 12 months upon lockup expiry.",
+          "Fast-tracked after the close of the 5th trading day. Because its float started so low (about 5%), it must be more than 10x the regional size cutoff, and public voting rights must be expected to pass 5% within 12 months as lockups end.",
       },
       qqq: {
         executionDate: "2026-07-06",
@@ -435,7 +435,7 @@ export const IPO_CONFIGS = {
         inclusionLabel: "July 6, 2026",
         isIncluded: (dateStr, tradingDaysSinceIpo) => tradingDaysSinceIpo >= 16,
         inclusionRule:
-          'Fast-track inclusion added "after 15 trading days." Index funds execute the buy at the close of the 15th trading day (July 6). Requires ranking among the largest companies by total market cap. Subject to float-constrained weighting limits until lockup expirations.',
+          "Fast-tracked after 15 trading days, so index funds bought at the close on July 6. The company must rank among the largest by total market value. Its weight is limited until lockups end and the float grows.",
       },
       sp500: {
         executionDate: "2027-06-17",
@@ -448,7 +448,7 @@ export const IPO_CONFIGS = {
           sp500Profitable,
         ) => dateStr >= "2027-06-21" && sp500Profitable,
         inclusionRule:
-          "Standard seasoning requirement of at least 1 year (365 days) of active trading before eligibility, executing at the June 17 close (effective June 21 open due to the June 18 Juneteenth Observed holiday). Must also meet strict profitability requirements (positive recent quarter and positive sum of last 4 quarters).",
+          "Needs at least 1 year of trading and must meet the S&P 500 profit rule: positive earnings in the latest quarter and in total over the latest four. Funds would buy at the June 17 close, and it would join at the June 21 open. Markets are closed June 18 for Juneteenth.",
       },
     },
     actuals: SPCX_ACTUALS,
@@ -458,105 +458,110 @@ export const IPO_CONFIGS = {
         date: "2026-06-12",
         title: "SPCX IPO",
         description:
-          "Initial Public Offering. Very small initial float (~5%) created scarcity.",
+          "SpaceX went public with only about 5% of its shares available to trade.",
         type: "neutral",
       },
       {
         date: "2026-06-18",
-        title: "Total Market & Russell Fast-Track Inclusion",
+        title: "Joins total market and Russell indexes",
         description:
-          "Included after the close of the 5th trading day. (Note: June 19 is Juneteenth market holiday).",
+          "Fast-tracked after the close of the 5th trading day. Markets were closed the next day, June 19, for Juneteenth.",
         type: "upward",
       },
       {
         date: "2026-07-06",
-        title: "Nasdaq-100 Fast-Track Inclusion",
+        title: "Joins the Nasdaq-100",
         description:
-          "Added after 15 trading days — index funds execute at the close of the 15th trading day (July 6). Subject to the new 3x float-constrained weighting methodology.",
+          "Fast-tracked after 15 trading days. Index funds bought at the July 6 close, with the weight capped at 3x the value of the public float.",
         type: "upward",
       },
       {
         date: "2026-08-06",
-        title: "Earnings-Based Release",
+        title: "First unlock after earnings",
         description:
-          "911.5M shares unlocked 2 days after Q2 earnings, taking free float from ~4.9% to ~11.8%. Passed without an insider rout — the stock rose. Index funds did not buy here: the float update waited for the September 18 review.",
+          "911.5M shares unlocked 2 days after Q2 earnings, raising the float from about 4.9% to about 11.8%. The stock rose that day. Index funds didn't buy yet, because the new float wasn't counted until the September 18 review.",
         type: "downward",
       },
       {
         date: "2026-08-21",
-        title: "70-Day Lockup Expiry",
-        description: "First staggered release tranche (~7% float increase).",
+        title: "70-day lockup ends",
+        description:
+          "The first scheduled unlock, adding about 7 percentage points to the float.",
         type: "downward",
       },
       {
         date: "2026-09-10",
-        title: "90-Day Lockup Expiry",
-        description: "Second staggered release tranche (~7% float increase).",
+        title: "90-day lockup ends",
+        description:
+          "The second scheduled unlock, adding about 7 percentage points to the float.",
         type: "downward",
       },
       {
         date: "2026-09-18",
-        title: "Q3 Index Review — Float Update Implemented",
+        title: "Q3 index review counts the new float",
         description:
-          "CRSP, FTSE Russell, and Nasdaq-100 all reweighted at the close of the third Friday, applying the 55-, 70-, and 90-day tranches at once. This was the forced buying, not the expiry dates: 335.7M shares traded, roughly 4x the surrounding daily average and the heaviest session since IPO week. TD Securities had called for SPCX's Nasdaq-100 weight to go from ~1% to above 3.5% as the 3x float cap released.",
+          "CRSP, FTSE Russell and the Nasdaq-100 all counted the 55-, 70- and 90-day unlocks at this close. This is when index funds had to buy, not on the unlock dates. 335.7M shares traded, about 4x the daily average around then and the most since IPO week. TD Securities had expected SPCX's Nasdaq-100 weight to go from about 1% to above 3.5% as the 3x float cap lifted.",
         type: "upward",
       },
       {
         date: "2026-09-25",
-        title: "105-Day Lockup Expiry",
-        description: "Third staggered release tranche (~7% float increase).",
+        title: "105-day lockup ends",
+        description:
+          "The third scheduled unlock, adding about 7 percentage points to the float.",
         type: "downward",
       },
       {
         date: "2026-10-10",
-        title: "120-Day Lockup Expiry",
-        description: "Fourth staggered release tranche (~7% float increase).",
+        title: "120-day lockup ends",
+        description:
+          "The fourth scheduled unlock, adding about 7 percentage points to the float.",
         type: "downward",
       },
       {
         date: "2026-10-25",
-        title: "135-Day Lockup Expiry",
-        description: "Fifth staggered release tranche (~7% float increase).",
+        title: "135-day lockup ends",
+        description:
+          "The fifth scheduled unlock, adding about 7 percentage points to the float.",
         type: "downward",
       },
       {
         date: "2026-12-09",
-        title: "180-Day Lockup Expiry",
+        title: "180-day lockup ends",
         description:
-          "~797.6M Class A shares unlock after the Dec 8 close (including untriggered Q2 performance shares that rolled over). Elon Musk's ~6.4B shares remain under a separate 366-day lockup until June 12, 2027.",
+          "About 797.6M Class A shares unlocked after the December 8 close, including the Q2 performance shares that hadn't unlocked earlier. Elon Musk's roughly 6.4B shares stay locked up until June 12, 2027, under a separate 366-day lockup.",
         type: "downward",
       },
       {
         date: "2026-12-18",
-        title: "Q4 Index Review — Float Update Implemented",
+        title: "Q4 index review counts the rest of the float",
         description:
-          "Second reweighting lump: the 105-, 120-, 135-, and 180-day tranches all reached index books at the close, taking SPCX to full float. SPCX closed at $154.00 on 383.9M shares, roughly 3.5x its recent daily volume.",
+          "Indexes counted the 105-, 120-, 135- and 180-day unlocks at this close, taking SPCX to full float. It closed at $154.00 with 383.9M shares traded, about 3.5x its recent daily volume.",
         type: "upward",
       },
       {
         date: "2027-06-21",
-        title: "S&P 500 Inclusion",
+        title: "Earliest S&P 500 entry",
         description:
-          "Eligible for S&P 500 after 1 year of trading seasoning (executing at the June 17 close, effective June 21 open due to the June 18 Juneteenth Observed holiday).",
+          "SPCX can join after 1 year of trading if it meets the profit rule. Funds would buy at the June 17 close, and it would join at the June 21 open. Markets are closed June 18 for Juneteenth.",
         type: "upward",
       },
     ],
     assumptions: [
       {
-        title: "Earnings Dates",
-        body: "Q2 2026 earnings landed on August 4, 2026, with the 911.5M-share release on August 6 — those two are actual. Later quarterly earnings dates remain assumptions for visualization purposes, and shifting them would shift the earnings-based lockup releases with them.",
+        title: "Earnings dates",
+        body: "The Q2 2026 earnings date (August 4) and the 911.5M-share unlock (August 6) are actual. Later earnings dates are assumed, and the unlocks tied to them would move if the dates did.",
       },
       {
-        title: "Index Implementation Lag",
-        body: "A lockup expiry is not a corporate action, so index providers do not reweight on the expiry date — they apply the new float at the next quarterly review (after the close of the third Friday of March, June, September, and December). The float line therefore steps ahead of the weight lines, and the forced buying lands in lumps at the review dates rather than on each expiry.",
+        title: "Delay before indexes react",
+        body: "Indexes don't count newly unlocked shares right away. They wait for the next quarterly review, usually after the close on the third Friday of March, June, September and December. So the float line rises before the weight lines, and the forced buying comes in bursts on review dates.",
       },
       {
-        title: "Float Schedule",
-        body: "The 55-day step is actual — the August 6, 2026 expiry freed 911.5M shares and took free float from ~4.9% to ~11.8% of shares outstanding. The later tranches are still ~7pp-per-tranche assumptions, rebased onto that observed first step.",
+        title: "Float schedule",
+        body: "The 55-day step is actual: the August 6, 2026 unlock freed 911.5M shares and raised the float from about 4.9% to about 11.8%. Each later step up to 135 days is assumed to add about 7 percentage points.",
       },
       {
-        title: "Market Capitalization",
-        body: "This simulation assumes that the aggregate market capitalization of the existing index constituents remains constant while SPCX's market capitalization and float vary.",
+        title: "Rest of the market",
+        body: "The total value of every other company in each index is held constant while SPCX's price and float change.",
       },
     ],
   },
@@ -574,14 +579,14 @@ export const IPO_CONFIGS = {
     impliedSharesB: 13.37, // 13.22B post-IPO Class A + Class N + 0.147B exercised greenshoe
     listedSharesB: 7.73, // 7.583B base Class A + 0.147B exercised greenshoe
     listedSharesNote:
-      "* % of 7.73B listed Class A shares (excl. 5.64B unlisted Class N)",
+      "Percent of the 7.73B listed Class A shares. Leaves out 5.64B unlisted Class N shares.",
     indexReviewDates: ["2027-03-19", "2027-06-17", "2027-09-17", "2027-12-17"],
     floatToggle: {
       paramKey: "earlyUnlock",
-      label: "Include Day-1 10% Employee Unlock (+315M)",
-      tooltipTitle: "Day-1 Early Employee Release",
+      label: "Add the day-one employee unlock (up to 315M shares)",
+      tooltipTitle: "Day-one employee unlock",
       tooltipBody:
-        "Anthropic's S-1 allowed non-founder employees, officers, and directors to sell up to 10% of locked-up shares (up to ~315M shares, or +4.1% of listed Class A) starting on the first trading day. Toggle to include those shares in index-eligible free float before the 180-day lockup expiry.",
+        "Anthropic's S-1 let employees, officers and directors other than the founders sell up to 10% of their locked-up shares from the first trading day. That is up to about 315M shares, or 4.1% of listed Class A. Turn this on to count those shares in the float before the 180-day lockup ends.",
       defaultValue: false,
     },
     floatPercentForDay: (calendarDays, includeEarlyUnlock) => {
@@ -616,7 +621,7 @@ export const IPO_CONFIGS = {
         inclusionLabel: "November 25, 2026",
         isIncluded: (dateStr, tradingDaysSinceIpo) => tradingDaysSinceIpo >= 5,
         inclusionRule:
-          "Fast-track inclusion after the close of the 5th trading day (November 25, 2026, just ahead of Thanksgiving). Must exceed the small-cap market capitalization breakpoint and pass standard investability screens.",
+          "Fast-tracked after the close of the 5th trading day, November 25, 2026, the day before Thanksgiving. The company must be larger than the small-cap cutoff and pass the index's standard screens.",
       },
       vt: {
         executionDate: "2026-12-18",
@@ -624,7 +629,7 @@ export const IPO_CONFIGS = {
         inclusionLabel: "December 21, 2026",
         isIncluded: (dateStr) => dateStr >= "2026-12-21",
         inclusionRule:
-          "FTSE Russell deferred fast-entry from the Thanksgiving week 5-day window to align with the December quarterly review (executing at the December 18 close, effective at the December 21 open) to minimize turnover.",
+          "FTSE Russell moved the fast-track entry from Thanksgiving week to the December quarterly review to limit trading. Funds bought at the December 18 close, and ANT joined at the December 21 open.",
       },
       qqq: {
         executionDate: "2026-12-18",
@@ -632,7 +637,7 @@ export const IPO_CONFIGS = {
         inclusionLabel: "December 21, 2026",
         isIncluded: (dateStr) => dateStr >= "2026-12-21",
         inclusionRule:
-          "Announced December 3, 2026 under Nasdaq's updated Fast Entry provisions alongside the annual reconstitution. Executes at the December 18 close (effective prior to the December 21 open) and is subject to the 3x float-constrained weighting cap.",
+          "Announced December 3, 2026 under Nasdaq's updated fast-entry rules, alongside the index's yearly reshuffle. Funds bought at the December 18 close, and ANT joined before the December 21 open. Its weight is capped at 3x the value of the public float.",
       },
       sp500: {
         executionDate: "2027-12-17",
@@ -645,7 +650,7 @@ export const IPO_CONFIGS = {
           sp500Profitable,
         ) => dateStr >= "2027-12-20" && sp500Profitable,
         inclusionRule:
-          "Standard 12-month trading seasoning plus positive GAAP earnings in the most recent quarter and trailing four quarters (executing at the December 17 close, effective December 20 open). While PBC and multi-class governance do not block eligibility, S&P declined to waive the 1-year rule and non-cash convertible charges drove a large 2026 GAAP loss.",
+          "Needs 12 months of trading, plus positive GAAP earnings in the latest quarter and in total over the latest four. Funds would buy at the December 17 close, and it would join at the December 20 open. Being a public benefit corporation with several share classes doesn't rule it out, but S&P declined to waive the 1-year rule, and non-cash charges on convertibles caused a large GAAP loss in 2026.",
       },
     },
     actuals: ANT_ACTUALS,
@@ -655,110 +660,110 @@ export const IPO_CONFIGS = {
         date: "2026-11-19",
         title: "ANT IPO",
         description:
-          "1.127B Class A shares (incl. 147M greenshoe) sold at $83/share (~14.6% of 7.73B listed Class A), alongside 5.64B unlisted Class N shares and up to 315M Day-1 10% non-founder employee shares.",
+          "Anthropic sold 1.127B Class A shares at $83, including 147M from the underwriters' extra allotment. That is about 14.6% of the 7.73B listed Class A shares. Employees other than the founders could also sell up to 315M shares from day one. Another 5.64B Class N shares aren't listed.",
         type: "neutral",
       },
       {
         date: "2026-11-25",
-        title: "Broad Market (CRSP/VTI) Fast-Track Inclusion",
+        title: "Joins the US total market index (CRSP)",
         description:
-          "Included after the close of the 5th trading day, just ahead of the Thanksgiving holiday.",
+          "Fast-tracked after the close of the 5th trading day, the day before Thanksgiving.",
         type: "upward",
       },
       {
         date: "2026-12-15",
-        title: "First Staggered Lockup Expiry",
+        title: "First scheduled unlock",
         description:
-          "Up to 303M shares (~174M Class A / ~129M Class N) unlock for early pre-IPO holders. Too late for the December 18 index cutoff, so index reweighting waits for Q1 2027.",
+          "Up to 303M shares held by early investors unlocked (about 174M Class A and 129M Class N). That was too late for the December 18 review, so indexes won't count them until March 2027.",
         type: "downward",
       },
       {
         date: "2026-12-18",
-        title: "Nasdaq-100 & FTSE Global All Cap Inclusion",
+        title: "Joins the Nasdaq-100 and FTSE Global All Cap",
         description:
-          "Nasdaq-100 fast-entry (announced Dec 3) and Thanksgiving-deferred FTSE Global fast-entry both executed at the December 18 close (effective Dec 21 open). JPMorgan raised its passive-demand estimate from ~$12.7B to ~$19B. ANT closed at a record $155.07 (+12.8%) on ~566M shares (~$88B traded), then fell 4.2% on Dec 21, its first day in the index, and another 7.2% on Dec 22.",
+          "Funds tracking both indexes bought at the December 18 close, and ANT joined at the December 21 open. JPMorgan had raised its estimate of index fund buying from about $12.7B to about $19B. ANT closed at a record $155.07, up 12.8%, with about 566M shares (about $88B) traded. It then fell 4.2% on December 21, its first day in the indexes, and another 7.2% on December 22.",
         type: "upward",
       },
       {
         date: "2027-01-05",
-        title: "Second Staggered Lockup Expiry",
+        title: "Second scheduled unlock",
         description:
-          "Up to 303M shares (~174M Class A / ~129M Class N) become eligible for sale.",
+          "Up to 303M more shares can be sold (about 174M Class A and 129M Class N).",
         type: "downward",
       },
       {
         date: "2027-01-19",
-        title: "Third Staggered Lockup Expiry",
+        title: "Third scheduled unlock",
         description:
-          "Up to 353M shares (~203M Class A / ~150M Class N) unlock under the Form 424B4 staggered schedule.",
+          "Up to 353M more shares can be sold (about 203M Class A and 150M Class N), as scheduled in the prospectus.",
         type: "downward",
       },
       {
         date: "2027-02-02",
-        title: "Fourth Staggered Lockup Expiry",
+        title: "Fourth scheduled unlock",
         description:
-          "Fourth calendar-printed staggered lockup tranche: up to 353M shares (~203M Class A / ~150M Class N).",
+          "Up to 353M more shares can be sold (about 203M Class A and 150M Class N).  This is the fourth unlock date set in the prospectus.",
         type: "downward",
       },
       {
         date: "2027-03-09",
-        title: "Post-FY2026 Earnings Release (Modeled)",
+        title: "Unlock after full-year earnings (assumed date)",
         description:
-          "First post-earnings lockup release window following full-year 2026 results.",
+          "The first unlock tied to earnings, after full-year 2026 results.",
         type: "downward",
       },
       {
         date: "2027-03-19",
-        title: "Q1 Index Review — Float Update Implemented",
+        title: "Q1 index review counts the new float",
         description:
-          "All Dec 15 through early-March tranches reach index books at once, lifting QQQ near or past the 33.33% float threshold where the 3x float cap releases.",
+          "Indexes count every unlock from December 15 through early March at once. That brings the float close to or past 33.33%, the point where the Nasdaq-100's 3x cap lifts.",
         type: "upward",
       },
       {
         date: "2027-05-18",
-        title: "180-Day Lockup Expiry",
+        title: "180-day lockup ends",
         description:
-          "Standard 180-day lockup expires for pre-IPO institutional holders and employees; co-founders and >0.5% holders remain locked until Day 365.",
+          "The standard lockup ends for employees and institutions that invested before the IPO. Co-founders and holders of more than 0.5% stay locked up until day 365.",
         type: "downward",
       },
       {
         date: "2027-06-17",
-        title: "Q2 Index Review — 180-Day Float Update Implemented",
+        title: "Q2 index review counts the 180-day unlock",
         description:
-          "Index providers absorb the 180-day lockup release at the June 17 close (one day early due to the June 18 Juneteenth Observed holiday).",
+          "Indexes count the 180-day unlock at the June 17 close, a day early because markets are closed June 18 for Juneteenth.",
         type: "upward",
       },
       {
         date: "2027-11-19",
-        title: "365-Day Co-Founder & Major Holder Lockup Expiry",
+        title: "365-day lockup ends for co-founders and major holders",
         description:
-          "One-year restrictions lift on co-founders and >0.5% stakeholders, moving ANT toward 100% public Class A float.",
+          "Co-founders and holders of more than 0.5% can sell, moving ANT toward a 100% Class A float.",
         type: "downward",
       },
       {
         date: "2027-12-17",
-        title: "Q4 Index Review & Earliest S&P 500 Eligibility",
+        title: "Q4 index review and earliest S&P 500 entry",
         description:
-          "Remaining float updates reach index books, and ANT clears the 1-year trading seasoning mark for S&P 500 consideration if GAAP profitability is met.",
+          "Indexes count the rest of the float. ANT will have traded for more than a year, so it can join the S&P 500 if it meets the profit rule.",
         type: "upward",
       },
     ],
     assumptions: [
       {
-        title: "Five-Class Share Structure",
-        body: "Post-IPO basic shares total ~13.37B: 7.73B listed Class A (incl. the exercised 147M greenshoe) and 5.64B unlisted non-voting Class N (~17.62B fully diluted with options, RSUs, and convertibles). Control rests in single Class F (founder 50.1% vote) and Class T (Long-Term Benefit Trust board appointment) shares. Indexes weight on the 7.73B listed Class A share count.",
+        title: "Share classes",
+        body: "Anthropic has about 13.37B shares: 7.73B listed Class A, including the 147M extra allotment, and 5.64B unlisted, non-voting Class N. Options, RSUs and convertibles would bring that to about 17.62B. Control sits with a single Class F share (the founders' 50.1% vote) and a single Class T share (the Long-Term Benefit Trust's power to appoint board members). Indexes count only the 7.73B listed Class A shares.",
       },
       {
-        title: "Index Cutoff & Implementation Lag",
-        body: "Lockup expirations wait for the next quarterly index review. Because the December 15 unlock misses the late-November snapshot cutoff for the December 18 reconstitution, the Dec 15, Jan 5, Jan 19, and Feb 2 tranches accumulate into the March 19, 2027 Q1 review.",
+        title: "Delay before indexes react",
+        body: "Indexes count unlocked shares at the next quarterly review. The December 15 unlock missed the late-November cutoff for the December 18 review, so it is counted on March 19, 2027, along with the January 5, January 19 and February 2 unlocks.",
       },
       {
-        title: "Staggered & Earnings-Gated Lockup Schedule",
-        body: "The Form 424B4 Dec 15, Jan 5, Jan 19, and Feb 2 tranches are based on disclosed prospectus schedules; the March post-FY2026 earnings step and the exact Class A percentages at the 180-day and 365-day marks are modeled assumptions.",
+        title: "Unlock schedule",
+        body: "The December 15, January 5, January 19 and February 2 unlocks come from the prospectus (Form 424B4). The March unlock after earnings, and the exact Class A percentages at 180 and 365 days, are assumptions.",
       },
       {
-        title: "Market Capitalization",
-        body: "This simulation assumes that the aggregate market capitalization of the existing index constituents remains constant while ANT's market capitalization and float vary.",
+        title: "Rest of the market",
+        body: "The total value of every other company in each index is held constant while ANT's price and float change.",
       },
     ],
   },

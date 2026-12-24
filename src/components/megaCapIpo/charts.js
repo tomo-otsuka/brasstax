@@ -133,7 +133,7 @@ export function buildFloatChart({
   const { teal } = IPO_CHART_COLORS;
   const datasets = [
     {
-      label: `${config.ticker} Estimated Public Float (%)`,
+      label: `${config.ticker} public float (%)`,
       data: chartData.floatValues,
       borderColor: teal.border,
       backgroundColor: teal.bg,
@@ -152,7 +152,7 @@ export function buildFloatChart({
 
   if (hasActuals) {
     datasets.push({
-      label: `${config.ticker} Actual Close ($)`,
+      label: `${config.ticker} closing price ($)`,
       data: chartData.actualPrices,
       borderColor: "#f8fafc",
       backgroundColor: "rgba(248, 250, 252, 0.08)",
@@ -167,11 +167,11 @@ export function buildFloatChart({
   }
 
   const options = timelineChartOptions({
-    title: `${config.ticker} Float: Actual to Date, Projected Forward`,
+    title: `${config.ticker} public float, projected after today`,
     tooltipLabel: (context) => {
       if (context.parsed.y == null) return null;
       return context.dataset.yAxisID === "y1"
-        ? `Actual Close: $${context.parsed.y.toFixed(2)}`
+        ? `Close: $${context.parsed.y.toFixed(2)}`
         : `Float: ${context.parsed.y}%`;
     },
     scales: {
@@ -181,7 +181,7 @@ export function buildFloatChart({
         max: 100,
         title: {
           display: true,
-          text: "Public Float (%)",
+          text: "Public float (%)",
           color: TEXT_COLOR,
         },
         ticks: { color: TEXT_COLOR },
@@ -194,7 +194,7 @@ export function buildFloatChart({
               beginAtZero: true,
               title: {
                 display: true,
-                text: `${config.ticker} Price ($)`,
+                text: `${config.ticker} price ($)`,
                 color: TEXT_COLOR,
               },
               ticks: { color: TEXT_COLOR },
@@ -243,7 +243,7 @@ export function buildEtfWeightChart({
   };
 
   const options = timelineChartOptions({
-    title: `${config.ticker} ETF Inclusion Weights Over Time`,
+    title: `Estimated ${config.ticker} weight in each index`,
     tooltipLabel: (context) =>
       `${context.dataset.label.replace(" (%)", "")}: ${context.parsed.y.toFixed(3)}%`,
     scales: {

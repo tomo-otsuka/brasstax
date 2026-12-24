@@ -57,9 +57,9 @@ export function MarriagePenalty({
   showSnackbar,
 }) {
   usePageMeta({
-    title: "Marriage Penalty Calculator",
+    title: "Marriage Penalty",
     description:
-      "Analyze how getting married impacts your taxes. Discover if you face a marriage penalty or bonus.",
+      "Find out whether getting married raises or lowers your combined tax bill, and whether to file jointly or separately.",
   });
 
   const url = { searchParams, setSearchParams };
@@ -153,13 +153,12 @@ export function MarriagePenalty({
               }}
             >
               <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
-                Marriage Penalty Calculator
+                Marriage Penalty
               </Typography>
               <TaxYearBadge />
             </Box>
             <Typography variant="body2" color="text.secondary">
-              Analyze the financial impact of filing jointly vs individually as
-              single filers
+              See whether being married raises or lowers your combined tax bill
             </Typography>
           </Grid>
           <Grid>
@@ -185,7 +184,7 @@ export function MarriagePenalty({
                 >
                   <StateIcon fontSize="small" />
                   <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                    Jurisdiction
+                    State
                   </Typography>
                 </Box>
                 <TextField
@@ -196,7 +195,7 @@ export function MarriagePenalty({
                   size="small"
                   variant="filled"
                   hiddenLabel
-                  inputProps={{ "aria-label": "State Jurisdiction" }}
+                  inputProps={{ "aria-label": "State" }}
                 >
                   {STATE_JURISDICTIONS.map((state) => (
                     <MenuItem key={state.name} value={state.name}>
@@ -229,7 +228,7 @@ export function MarriagePenalty({
                 <Grid container spacing={1.5}>
                   <Grid size={{ xs: 12, sm: 4 }}>
                     <NumberField
-                      label="Income"
+                      label="Ordinary income"
                       value={ordinaryIncome1}
                       onValueChange={setOrdinaryIncome1}
                       min={0}
@@ -239,7 +238,7 @@ export function MarriagePenalty({
                   </Grid>
                   <Grid size={{ xs: 6, sm: 4 }}>
                     <NumberField
-                      label="ST Gains"
+                      label="Short-term gains"
                       value={shortTermCapitalGains1}
                       onValueChange={setShortTermCapitalGains1}
                       fullWidth
@@ -248,7 +247,7 @@ export function MarriagePenalty({
                   </Grid>
                   <Grid size={{ xs: 6, sm: 4 }}>
                     <NumberField
-                      label="LT Gains"
+                      label="Long-term gains"
                       value={longTermCapitalGains1}
                       onValueChange={setLongTermCapitalGains1}
                       fullWidth
@@ -276,7 +275,7 @@ export function MarriagePenalty({
                 <Grid container spacing={1.5}>
                   <Grid size={{ xs: 12, sm: 4 }}>
                     <NumberField
-                      label="Income"
+                      label="Ordinary income"
                       value={ordinaryIncome2}
                       onValueChange={setOrdinaryIncome2}
                       min={0}
@@ -286,7 +285,7 @@ export function MarriagePenalty({
                   </Grid>
                   <Grid size={{ xs: 6, sm: 4 }}>
                     <NumberField
-                      label="ST Gains"
+                      label="Short-term gains"
                       value={shortTermCapitalGains2}
                       onValueChange={setShortTermCapitalGains2}
                       fullWidth
@@ -295,7 +294,7 @@ export function MarriagePenalty({
                   </Grid>
                   <Grid size={{ xs: 6, sm: 4 }}>
                     <NumberField
-                      label="LT Gains"
+                      label="Long-term gains"
                       value={longTermCapitalGains2}
                       onValueChange={setLongTermCapitalGains2}
                       fullWidth
@@ -315,17 +314,17 @@ export function MarriagePenalty({
           onChange={handleTabChange}
           variant="scrollable"
           scrollButtons="auto"
-          aria-label="analysis tabs"
+          aria-label="Comparisons"
         >
           <Tab
             id="simple-tab-0"
             aria-controls="simple-tabpanel-0"
-            label="1. Marriage Impact (Single vs Joint)"
+            label="Married vs single"
           />
           <Tab
             id="simple-tab-1"
             aria-controls="simple-tabpanel-1"
-            label="2. Filing Optimization (Separate vs Joint)"
+            label="Filing jointly vs separately"
           />
         </Tabs>
       </Box>
@@ -352,38 +351,36 @@ export function MarriagePenalty({
       <Box sx={{ mt: 4 }}>
         <Accordion variant="outlined">
           <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-            <Typography sx={{ fontWeight: 600 }}>About This Tool</Typography>
+            <Typography sx={{ fontWeight: 600 }}>How this works</Typography>
           </AccordionSummary>
           <AccordionDetails>
             <Typography sx={{ mb: 2 }}>
-              The "marriage penalty" (or bonus) is the difference between what a
-              couple pays filing <strong>Jointly (MFJ)</strong> versus what they
-              would pay as <strong>two Single filers</strong>.
+              A <strong>marriage penalty</strong> is the extra tax a couple pays
+              on a joint return compared with what they'd pay in total as two
+              single people. If they pay less, it's a{" "}
+              <strong>marriage bonus</strong>.
             </Typography>
             <Typography variant="subtitle2" gutterBottom sx={{ mt: 2 }}>
-              Why compare to Single filing?
+              What about filing separately?
             </Typography>
             <Typography variant="body2" sx={{ mb: 2 }}>
-              This comparison shows the tax impact of <em>being married</em>.
-              We've also added a{" "}
-              <strong>Married Filing Separately (MFS)</strong> comparison point
-              so you can see if separate returns might offer a benefit, though
-              MFS generally disallows many credits and deductions available to
-              Joint filers.
+              Once you're married you can't file as single, but you can file two
+              separate returns. The second tab compares that with a joint
+              return. Filing separately rules out many credits and deductions.
             </Typography>
             <Typography
               variant="subtitle1"
               sx={{ fontWeight: 700 }}
               gutterBottom
             >
-              Why Does This Happen?
+              Why does this happen?
             </Typography>
             <Typography sx={{ mb: 2 }}>
-              When two people with similar incomes marry, their combined income
-              can push them into higher brackets—because joint brackets aren't
-              always double the single brackets. On the flip side, couples with
-              very different incomes often see a <strong>marriage bonus</strong>
-              .
+              Some joint brackets and limits are less than double the single
+              ones, so two people with similar incomes can end up in a higher
+              bracket together. Couples with very different incomes often pay
+              less, because the lower earner's unused lower brackets cover some
+              of the higher earner's income.
               <br />
               <br />
               <a
@@ -392,7 +389,7 @@ export function MarriagePenalty({
                 rel="noopener noreferrer"
                 style={{ color: "inherit" }}
               >
-                Source: IRS Standard Deduction & Brackets
+                Source: IRS federal income tax rates and brackets
               </a>
             </Typography>
             <Typography variant="body2">

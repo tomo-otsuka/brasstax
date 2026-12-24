@@ -40,7 +40,7 @@ describe("buildFloatChart", () => {
 
     const withActuals = buildFloatChart({ ...base, hasActuals: true });
     expect(withActuals.data.datasets).toHaveLength(2);
-    expect(withActuals.options.scales.y1.title.text).toBe("TEST Price ($)");
+    expect(withActuals.options.scales.y1.title.text).toBe("TEST price ($)");
     expect(withActuals.options.scales.y.position).toBe("right");
   });
 
@@ -48,7 +48,7 @@ describe("buildFloatChart", () => {
     const { options } = buildFloatChart({ ...base, hasActuals: true });
     const label = options.plugins.tooltip.callbacks.label;
     expect(label({ parsed: { y: 12.5 }, dataset: { yAxisID: "y1" } })).toBe(
-      "Actual Close: $12.50",
+      "Close: $12.50",
     );
     expect(label({ parsed: { y: 40 }, dataset: { yAxisID: "y" } })).toBe(
       "Float: 40%",

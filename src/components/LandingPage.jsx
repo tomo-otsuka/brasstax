@@ -30,72 +30,72 @@ const TOOL_CARDS = {
   "/estimated-taxes": {
     category: "Taxes",
     description:
-      "Calculate your quarterly estimated tax payments using the annualized income method.",
-    buttonText: "Get Started",
+      "Work out how much to pay the IRS or your state each quarter, and how much avoids an underpayment penalty.",
+    buttonText: "Estimate my payments",
     delay: "0.05s",
     color: "#d4af57", // Brushed Brass
   },
   "/tax-rate-explorer": {
     category: "Taxes",
     description:
-      "See exactly how each dollar is taxed with an interactive visualization of marginal vs. effective rates.",
-    buttonText: "Explore Rates",
+      "See where your income goes and how much tax takes from the next dollar you earn.",
+    buttonText: "Explore my rates",
     delay: "0.1s",
     color: "#60a5fa", // Steel Blue
   },
   "/trad-vs-roth": {
     category: "Retirement",
     description:
-      "Analyze whether a Traditional or Roth contribution yields a higher estimated net result for your long-term retirement planning.",
-    buttonText: "Compare Plans",
+      "See which account leaves you with more to spend in retirement, based on your tax rate now and later.",
+    buttonText: "Compare accounts",
     delay: "0.15s",
     color: "#fb7185", // Soft Coral
   },
   "/marriage-penalty": {
     category: "Taxes",
     description:
-      "Find out if saying 'I do' will impact your estimated tax liability based on your unique income profiles.",
-    buttonText: "Calculate Impact",
+      "Find out whether saying “I do” raises or lowers your combined tax bill.",
+    buttonText: "Check for a penalty",
     delay: "0.2s",
     color: "#a78bfa", // Slate Violet
   },
   "/state-tax-comparison": {
     category: "Taxes",
     description:
-      "Compare your total tax burden across different states, including income tax impact for all 50 states and D.C.",
-    buttonText: "Compare States",
+      "Compare what you’d pay in income, property and sales tax in all 50 states and D.C.",
+    buttonText: "Compare states",
     delay: "0.25s",
     color: "#34d399", // Emerald
   },
   "/bonus-truth": {
     category: "Taxes",
     description:
-      "Understand how your bonus is actually taxed vs. withheld, and whether you'll owe more or get a refund.",
-    buttonText: "Check Your Bonus",
+      "See how much tax you actually owe on a bonus, and whether the amount withheld means a refund or a bill.",
+    buttonText: "Check my bonus",
     delay: "0.3s",
     color: "#f59e0b", // Amber
   },
   "/prop-13": {
     category: "Policy",
     description:
-      "See how California's same-rule system creates a two-tier tax outcome based on timing.",
-    buttonText: "Analyze Prop 13",
+      "See how two owners of similar California properties can pay very different taxes, depending on when they bought.",
+    buttonText: "Check a property",
     delay: "0.35s",
     color: "#d4af57", // Brushed Brass
   },
   "/social-security": {
     category: "Retirement",
     description:
-      "Explore the complete history of Social Security — from its 1935 origins to the projected 2032–2034 trust fund depletion, including who benefits most and least.",
-    buttonText: "Explore History",
+      "Compare claiming at 62, full retirement age or 70, and see who gets the most back and when the trust funds are projected to run out.",
+    buttonText: "Compare claiming ages",
     delay: "0.4s",
     color: "#60a5fa", // Steel Blue
   },
   "/ipo-inclusion": {
     category: "Markets",
     description:
-      "Model index inclusion timelines, float dynamics, and forced buying pressure for trillion-dollar IPOs like SpaceX (SPCX) and Anthropic (ANT).",
-    buttonText: "Model IPOs",
+      "See when index funds have to buy newly public giants like SpaceX (SPCX) and Anthropic (ANT), and how much they have to buy.",
+    buttonText: "Explore the IPOs",
     delay: "0.45s",
     color: "#4fd1c5", // Slate Teal
   },
@@ -108,16 +108,16 @@ const tools = TOOLS.map((tool) => ({
 }));
 
 const highlights = [
-  `${TOOLS.length} Interactive Models`,
-  `${TAX_YEAR} Federal & State Brackets`,
-  "Zero Tracking / Runs Locally",
+  `${TOOLS.length} free tools`,
+  `${TAX_YEAR} federal and state taxes`,
+  "No tracking or ads",
 ];
 
 export const LandingPage = () => {
   usePageMeta({
     title: "Personal Finance & Tax Tools",
     description:
-      "Brass Tax provides free tools to calculate estimated taxes, explore marginal rates, analyze Prop 13, and model mega-cap IPO index inclusions.",
+      "Free, open-source calculators for US taxes, retirement, Prop 13 and mega-cap IPOs. Everything runs in your browser.",
   });
 
   return (
@@ -164,7 +164,7 @@ export const LandingPage = () => {
               fontSize: "0.72rem",
             }}
           >
-            {TAX_YEAR} TAX &amp; FINANCIAL MODELS • 100% CLIENT-SIDE
+            RUNS ENTIRELY IN YOUR BROWSER
           </Typography>
         </Box>
 
@@ -179,7 +179,7 @@ export const LandingPage = () => {
             color: "text.primary",
           }}
         >
-          Welcome to{" "}
+          Getting down to{" "}
           <Box
             component="span"
             sx={{
@@ -207,7 +207,7 @@ export const LandingPage = () => {
           }}
         >
           A few tools I built because I was curious about how the numbers
-          actually add up. No advisors, no jargon—just math.
+          actually add up. No advisors, no jargon, just math.
         </Typography>
 
         <Box
@@ -270,7 +270,7 @@ export const LandingPage = () => {
           fontSize: "0.75rem",
         }}
       >
-        ANALYSIS TOOLS
+        PICK A TOOL
       </Typography>
 
       {/* Tool Directory Grid */}
@@ -445,10 +445,11 @@ export const LandingPage = () => {
         }}
       >
         <Typography variant="h4" gutterBottom sx={{ fontWeight: 800, mb: 2.5 }}>
-          Getting down to{" "}
+          Why{" "}
           <Box component="span" sx={{ color: "primary.main" }}>
-            brass tacks
+            Brass Tax
           </Box>
+          ?
         </Typography>
         <Typography
           variant="body1"
@@ -461,8 +462,9 @@ export const LandingPage = () => {
             mb: 3,
           }}
         >
-          We strip away the noise and focus on the essential facts. Just a dev
-          project designed to make the tax code a little less of a black box.
+          Getting down to brass tacks means getting to the facts that matter.
+          This is a side project that does that for taxes, to make the tax code
+          a little less of a black box.
         </Typography>
         <Typography
           variant="caption"

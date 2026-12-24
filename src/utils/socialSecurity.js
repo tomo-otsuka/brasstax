@@ -54,7 +54,7 @@ export function calculateClaimingScenarios({ pia, fra, cola, lifeExpectancy }) {
   let bestStrategy = "Claim at 70";
   let highestValue = final70;
   if (finalFra > highestValue) {
-    bestStrategy = "Claim at FRA";
+    bestStrategy = "Claim at full retirement age";
     highestValue = finalFra;
   }
   if (final62 > highestValue) {

@@ -2,7 +2,7 @@ import { FilingStatusEnum, JurisdictionEnum } from "../constants";
 
 export const TAX_CHART_PRESETS = [
   {
-    name: "Average Single Earner",
+    name: "Single, $80k wages, New York",
     params: {
       filingStatus: FilingStatusEnum.SINGLE.name,
       ordinaryIncome: 80000,
@@ -12,7 +12,7 @@ export const TAX_CHART_PRESETS = [
     },
   },
   {
-    name: "High-Income Married Couple",
+    name: "Married, $250k wages, California",
     params: {
       filingStatus: FilingStatusEnum.MARRIED_FILING_JOINTLY.name,
       ordinaryIncome: 250000,
@@ -22,7 +22,7 @@ export const TAX_CHART_PRESETS = [
     },
   },
   {
-    name: "Single with Significant Capital Gains",
+    name: "Single, mostly capital gains, Florida",
     params: {
       filingStatus: FilingStatusEnum.SINGLE.name,
       ordinaryIncome: 60000,
@@ -32,7 +32,7 @@ export const TAX_CHART_PRESETS = [
     },
   },
   {
-    name: "Retiree with No State Income Tax",
+    name: "Retiree, no state income tax, Texas",
     params: {
       filingStatus: FilingStatusEnum.SINGLE.name,
       ordinaryIncome: 50000,

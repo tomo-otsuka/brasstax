@@ -30,9 +30,9 @@ export function BonusTruth({
   showSnackbar,
 } = {}) {
   usePageMeta({
-    title: "Bonus Tax Truth Calculator",
+    title: "Bonus Truth",
     description:
-      "Understand how your bonus is actually taxed versus withheld, and discover if you will owe more or get a refund.",
+      "See how much federal income tax you actually owe on a bonus, and whether the amount withheld means a refund or a bill.",
   });
 
   const url = { searchParams, setSearchParams };
@@ -67,18 +67,18 @@ export function BonusTruth({
 
   const chartData = useMemo(
     () => ({
-      labels: ["Bonus Withholding vs Actual Federal Income Tax"],
+      labels: ["Federal income tax on your bonus"],
       datasets: [
         {
           label:
             bonusAmount > SUPPLEMENTAL_THRESHOLD
-              ? "Withheld (22% / 37% Supplemental)"
-              : "Withheld (22% Flat Rate)",
+              ? "Withheld (22%, then 37% over $1M)"
+              : "Withheld (flat 22%)",
           data: [results.withheldOnBonus],
           backgroundColor: "rgba(255, 99, 132, 0.7)",
         },
         {
-          label: "Actual Income Tax Liability (Marginal Rate)",
+          label: "What you actually owe",
           data: [results.actualTaxOnBonus],
           backgroundColor: "rgba(53, 162, 235, 0.7)",
         },
@@ -100,7 +100,7 @@ export function BonusTruth({
         },
         title: {
           display: true,
-          text: "Where does the money go?",
+          text: "Withheld vs what you owe",
           color: DARK_CHART_THEME.titleColor,
         },
         tooltip: {
@@ -173,26 +173,26 @@ export function BonusTruth({
             </Grid>
           </Grid>
           <Typography variant="body1" color="text.secondary" sx={{ mt: 2 }}>
-            Your bonus is <strong>ultimately taxed as ordinary income</strong>,
-            just like your regular salary. However, the IRS allows companies to
-            withhold a flat rate (22% for the first $1M). Because this
-            withholding is just a <em>prepayment</em> and doesn't account for
-            your specific tax bracket, you often end up with a refund or a tax
-            bill when you file. (Social Security and Medicare payroll taxes are
-            withheld separately.)
+            Your bonus is <strong>taxed as ordinary income</strong>, just like
+            your salary. But employers can withhold federal income tax from it
+            at a flat rate: 22% on the first $1M and 37% above that. That
+            withholding is only a <em>prepayment</em> and ignores your tax
+            bracket, so you may get some back or owe more when you file. Social
+            Security and Medicare taxes are withheld separately and aren't
+            included here.
           </Typography>
         </Grid>
 
         <Grid size={{ xs: 12, md: 5 }}>
           <Paper elevation={4} sx={{ p: 4, borderRadius: 3 }}>
             <Typography variant="h6" gutterBottom fontWeight="600">
-              Your Details
+              Your details
             </Typography>
             <Box
               sx={{ display: "flex", flexDirection: "column", gap: 4, mt: 2 }}
             >
               <TextField
-                label="Filing Status"
+                label="Filing status"
                 select
                 value={filingStatus}
                 onChange={(e) => setFilingStatus(e.target.value)}
@@ -212,13 +212,13 @@ export function BonusTruth({
                   variant="subtitle2"
                   color="text.secondary"
                 >
-                  Annual Salary
+                  Annual salary
                 </Typography>
                 <Typography variant="h5" fontWeight="500" gutterBottom>
                   ${annualSalary.toLocaleString()}
                 </Typography>
                 <Slider
-                  aria-label="Annual Salary"
+                  aria-label="Annual salary"
                   value={annualSalary}
                   min={0}
                   max={500000}
@@ -234,7 +234,7 @@ export function BonusTruth({
                   min={0}
                   size="small"
                   fullWidth
-                  inputProps={{ "aria-label": "Annual Salary" }}
+                  inputProps={{ "aria-label": "Annual salary" }}
                   InputProps={{ startAdornment: "$" }}
                 />
               </Box>
@@ -245,13 +245,13 @@ export function BonusTruth({
                   variant="subtitle2"
                   color="text.secondary"
                 >
-                  Bonus Amount
+                  Bonus amount
                 </Typography>
                 <Typography variant="h5" fontWeight="500" gutterBottom>
                   ${bonusAmount.toLocaleString()}
                 </Typography>
                 <Slider
-                  aria-label="Bonus Amount"
+                  aria-label="Bonus amount"
                   value={bonusAmount}
                   min={0}
                   max={100000}
@@ -267,7 +267,7 @@ export function BonusTruth({
                   min={0}
                   size="small"
                   fullWidth
-                  inputProps={{ "aria-label": "Bonus Amount" }}
+                  inputProps={{ "aria-label": "Bonus amount" }}
                   InputProps={{ startAdornment: "$" }}
                 />
               </Box>
@@ -309,12 +309,12 @@ export function BonusTruth({
                     }}
                   >
                     {!hasBonus
-                      ? "NO BONUS ENTERED"
+                      ? "No bonus entered"
                       : isExact
-                        ? "EXACT WITHHOLDING MATCH"
+                        ? "Exact match"
                         : isRefund
-                          ? "ESTIMATED REFUND"
-                          : "POTENTIAL TAX BILL"}
+                          ? "Estimated refund"
+                          : "Estimated tax bill"}
                   </Typography>
                   <Typography
                     variant="h3"
@@ -337,10 +337,10 @@ export function BonusTruth({
                     {!hasBonus
                       ? "Enter a bonus amount to compare its withholding with the tax it adds."
                       : isExact
-                        ? `Your marginal federal income tax rate (${results.marginalRate.toFixed(1)}%) matches the ${withheldRate}% supplemental withholding rate.`
+                        ? `Your bonus is taxed at ${results.marginalRate.toFixed(1)}%, the same rate that was withheld. You won't owe more or get any back.`
                         : isRefund
-                          ? `Your effective marginal tax rate is lower than the ${withheldRate}% flat withholding. This difference is typically refunded when you file.`
-                          : `The ${withheldRate}% flat withholding is below your actual marginal rate of ${results.marginalRate.toFixed(1)}%. This indicates a potential estimated tax underpayment.`}
+                          ? `${withheldRate}% was withheld, but your bonus is taxed at only ${results.marginalRate.toFixed(1)}%. You'd usually get the difference back when you file.`
+                          : `${withheldRate}% was withheld, but your bonus is taxed at ${results.marginalRate.toFixed(1)}%. You'd owe the difference when you file, unless your other withholding covers it.`}
                   </Typography>
                 </Box>
                 {/* Subtle background glow */}
@@ -380,17 +380,17 @@ export function BonusTruth({
                 sx={{ p: 3, borderRadius: 3, bgcolor: "background.paper" }}
               >
                 <Typography variant="h6" gutterBottom fontWeight="bold">
-                  The Math Behind It
+                  How the numbers work
                 </Typography>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography variant="caption" color="text.secondary">
-                      FEDERAL WITHHOLDING (PREPAYMENT)
+                      Withheld from your bonus
                     </Typography>
                     <Typography variant="h6">
                       {bonusAmount > SUPPLEMENTAL_THRESHOLD
-                        ? "22% / 37% Flat"
-                        : "22% Flat"}
+                        ? "22%, then 37%"
+                        : "Flat 22%"}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                       {bonusAmount > SUPPLEMENTAL_THRESHOLD ? (
@@ -412,13 +412,14 @@ export function BonusTruth({
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography variant="caption" color="text.secondary">
-                      ACTUAL MARGINAL TAX (FINAL COST)
+                      What you actually owe on it
                     </Typography>
                     <Typography variant="h6">
-                      {results.marginalRate.toFixed(2)}% Marginal Rate
+                      {results.marginalRate.toFixed(2)}% on average
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      of ${bonusAmount.toLocaleString()} ={" "}
+                      {results.marginalRate.toFixed(2)}% of $
+                      {bonusAmount.toLocaleString()} ={" "}
                       <strong>
                         {formatCurrency(results.actualTaxOnBonus, CENTS)}
                       </strong>

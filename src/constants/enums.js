@@ -73,10 +73,10 @@ export const FilingStatusEnum = Object.freeze({
 });
 
 export const TimePeriodEnum = Object.freeze({
-  FIRST: { name: 0, readable: "1/1 - 3/31" },
-  SECOND: { name: 1, readable: "1/1 - 5/31" },
-  THIRD: { name: 2, readable: "1/1 - 8/31" },
-  FOURTH: { name: 3, readable: "1/1 - 12/31" },
+  FIRST: { name: 0, readable: "Jan 1 – Mar 31" },
+  SECOND: { name: 1, readable: "Jan 1 – May 31" },
+  THIRD: { name: 2, readable: "Jan 1 – Aug 31" },
+  FOURTH: { name: 3, readable: "Jan 1 – Dec 31" },
 });
 
 export const DeductionTypeEnum = Object.freeze({

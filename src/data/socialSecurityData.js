@@ -4,45 +4,45 @@
 export const demographicAnalysis = {
   benefitMost: [
     {
-      label: "Ida May Fuller & Earliest Cohorts",
-      detail: "Paid pennies on the dollar; extreme positive return (900x+ ROI)",
+      label: "Ida May Fuller and the first retirees",
+      detail:
+        "Paid very little in before they retired. Fuller got back more than 900 times what she paid.",
     },
     {
-      label: "Low-income workers",
+      label: "Low earners",
       detail:
-        "The first bend point replaces 90% of earnings; highest ROI among modern workers",
+        "The benefit formula replaces 90% of the first slice of earnings, so low earners get the best return of today's workers.",
     },
     {
-      label: "Single-earner married couples",
+      label: "Married couples with one earner",
       detail:
-        "Non-working spouse receives 50% spousal bonus with zero additional taxes paid",
+        "A spouse who didn't work can get up to 50% of the earner's benefit without paying any extra tax.",
     },
     {
-      label: "Long-lived demographics",
-      detail:
-        "Those living into their 90s draw benefits for decades, vastly increasing lifetime payout",
+      label: "People who live a long time",
+      detail: "Living into your 90s means decades of checks.",
     },
   ],
   benefitLeast: [
     {
-      label: "Modern High-income single workers",
+      label: "High-earning single workers",
       detail:
-        "Only receive 15% replacement on highest earnings; often a negative real return on taxes paid",
+        "The formula replaces only 15% of their top earnings, so they often get back less than they paid, after inflation.",
     },
     {
-      label: "Short-lived demographics",
+      label: "People who die early",
       detail:
-        "Dying before or shortly after FRA results in a massive net loss of lifetime taxes paid",
+        "Dying before or soon after full retirement age means getting back little of what they paid.",
     },
     {
-      label: "Low-wage workers with interrupted histories",
+      label: "Low earners with gaps in their work history",
       detail:
-        "Formula uses 35 highest-earning years — zero-earning years drag down average",
+        "The formula averages the 35 highest-earning years, so years without earnings pull the benefit down.",
     },
     {
-      label: "Dual-earner high-income couples",
+      label: "Couples with two high earners",
       detail:
-        "Both pay maximum taxes but neither benefits from the free spousal bonus",
+        "Both pay the maximum tax, and neither gets a spousal benefit on top.",
     },
   ],
   ageGroups: [
@@ -68,39 +68,40 @@ export const demographicAnalysis = {
 
 export const solvencyNumbers = {
   actuarialDeficitPctPayroll: "4.42% of taxable payroll",
-  unfundedObligationTrillions: "~$31 trillion (75-year present value)",
+  unfundedObligationTrillions:
+    "About $31 trillion over 75 years, in present value",
   payrollTaxIncreaseNeeded: "From 12.4% to 16.82% (+4.42 percentage points)",
   benefitReductionNeededPct:
-    "~28% immediate across the board (or 22% OASI cut in 2032 / 17% combined in 2034)",
+    "About 28% for everyone right away. With no fix, the cut would be 22% for retirees in 2032, or 17% in 2034 if the funds are combined.",
 };
 
 export const roiComparison = [
   {
-    group: "Ida May Fuller (First Cohort)",
+    group: "Ida May Fuller (first monthly check)",
     ratio: 924,
     description:
-      "Paid $24.75 total, collected $22,888 (approx $550 paid, $260,000+ collected in 2024 dollars)",
+      "Paid $24.75 and collected $22,888 (about $550 and more than $260,000 in 2024 dollars)",
   },
   {
-    group: "Average 1940s Retiree",
+    group: "Average 1940s retiree",
     ratio: 15,
-    description: "Early beneficiaries with very low initial tax rates",
+    description: "Paid very low tax rates for a short time",
   },
   {
-    group: "Modern Low-Income Single-Earner Couple",
+    group: "Low-earning couple today, one earner",
     ratio: 2.0,
-    description: "Benefits from 90% replacement rate + free 50% spousal bonus",
+    description: "Gets the 90% replacement rate plus a 50% spousal benefit",
   },
   {
-    group: "Modern Average-Income Single Worker",
+    group: "Average single worker today",
     ratio: 1.0,
-    description: "Gets back roughly what they paid in (adjusted for inflation)",
+    description: "Gets back about what they paid in, after inflation",
   },
   {
-    group: "Modern High-Income Single Worker",
+    group: "High-earning single worker today",
     ratio: 0.85,
     description:
-      "Only 15% replacement rate on top earnings, often negative real return",
+      "Only 15% of top earnings replaced, so often gets back less than they paid",
   },
 ];
 
@@ -108,37 +109,37 @@ export const generationalData = [
   {
     generation: "Greatest Generation (pre-1928)",
     taxExperience:
-      "Paid very low payroll taxes (often 2-4% combined for their entire working lives).",
+      "Very low payroll taxes, often 2–4% (worker and employer combined) for their whole careers.",
     outcome:
-      "Extremely high positive real rate of return. Benefited from massive expansions in 1950s and 1970s while paying minimal taxes.",
+      "By far the best return. Benefits were expanded in the 1950s and 1970s after they had paid little in.",
   },
   {
     generation: "Silent Generation (1928–1945)",
     taxExperience:
-      "Paid low payroll taxes early on, gradually increasing to ~10% by the end of their careers.",
+      "Low payroll taxes early on, rising to about 10% by the end of their careers.",
     outcome:
-      "Very high positive real rate of return. Locked in full benefits before modern solvency issues and paid low average lifetime taxes.",
+      "A very good return. They paid low taxes on average and have drawn full benefits for most of their retirement.",
   },
   {
     generation: "Baby Boomers (1946–1964)",
     taxExperience:
-      "First generation to pay the modern 12.4% rate for bulk of high-earning years.",
+      "The first to pay today's 12.4% rate for most of their high-earning years.",
     outcome:
-      "Generally positive return. The vast majority will lock in full benefits before the 2032–2034 trust fund depletion.",
+      "Usually a good return. Most will be collecting full benefits before the trust funds are projected to run out in 2032–2034, but later checks could be cut.",
   },
   {
     generation: "Generation X (1965–1980)",
     taxExperience:
-      "Paid 12.4% for entire careers. Faced gradual increase of FRA from 65 to 67.",
+      "12.4% for nearly their whole careers, with full retirement age raised to 67.",
     outcome:
-      "Tail-end will reach FRA right as Trust Fund depletes (2032–2034). At high risk of facing ~17–22% automatic benefit cuts.",
+      "The oldest reach full retirement age in 2032, just as the trust funds are projected to run out. They risk automatic cuts of about 17–22%.",
   },
   {
     generation: "Millennials & Gen Z (1981+)",
     taxExperience:
-      "Entering workforce under a mature, expensive system. Likely to be burdened with fixing the shortfall (higher taxes, higher wage cap).",
+      "12.4% for their whole careers, and likely to help cover the shortfall through a higher tax rate or wage cap.",
     outcome:
-      "Without reform, projected to receive ~83% of promised benefits despite paying full taxes. Highest risk of FRA being raised to 68-70.",
+      "Without a fix, about 83% of promised benefits despite paying full taxes. The most likely to see full retirement age raised to 68–70.",
   },
 ];
 

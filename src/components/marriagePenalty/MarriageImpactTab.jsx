@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { Bar } from "react-chartjs-2";
 import { DARK_CHART_THEME } from "../../utils/chartConfig";
+import { taxLabel } from "../../utils/taxLabel";
 import { taxLayerColor } from "../../utils/taxLayerColor";
 import { formatCurrency, formatSignedCurrency } from "../../utils/formatters";
 import {
@@ -72,23 +73,23 @@ const CHART_OPTIONS = {
 // Keyed by the sign of the joint-minus-single difference in whole dollars.
 const OUTCOMES = {
   1: {
-    title: "Marriage Penalty",
+    title: "Marriage penalty",
     detail:
-      "Estimated combined tax liability is higher filing Jointly than as Single individuals.",
+      "You'd pay about this much more per year married filing jointly than as two single people.",
     color: "error.main",
     rgb: "244, 63, 94",
   },
   [-1]: {
-    title: "Marriage Bonus",
+    title: "Marriage bonus",
     detail:
-      "Estimated combined tax liability is lower filing Jointly than as Single individuals.",
+      "You'd pay about this much less per year married filing jointly than as two single people.",
     color: "success.main",
     rgb: "16, 185, 129",
   },
   0: {
-    title: "No Penalty or Bonus",
+    title: "No penalty or bonus",
     detail:
-      "Estimated combined tax liability is the same filing Jointly as it is for two Single individuals.",
+      "You'd pay the same married filing jointly as you would as two single people.",
     color: "text.primary",
     rgb: "161, 161, 170",
   },
@@ -101,11 +102,11 @@ export function MarriageImpactTab({ tax1, tax2, taxMarried, taxDifference }) {
 
   const chartData = useMemo(
     () => ({
-      labels: ["Individually (Single)", "Jointly (MFJ)"],
+      labels: ["Two single people", "Married, filing jointly"],
       datasets: Object.keys(taxMarried)
         .filter((key) => key !== "Total Tax")
         .map((key) => ({
-          label: key,
+          label: taxLabel(key),
           data: [(tax1[key] || 0) + (tax2[key] || 0), taxMarried[key] || 0],
           backgroundColor: taxLayerColor(key),
           borderRadius: 4,
@@ -152,7 +153,7 @@ export function MarriageImpactTab({ tax1, tax2, taxMarried, taxDifference }) {
                 mb: 1,
               }}
             >
-              Resulting Impact
+              Effect of being married
             </Typography>
             <Typography
               variant="h3"
@@ -189,10 +190,7 @@ export function MarriageImpactTab({ tax1, tax2, taxMarried, taxDifference }) {
                   gap: 1,
                 }}
               >
-                Visual Comparison{" "}
-                <Typography variant="caption" color="text.secondary">
-                  (Individually vs Jointly)
-                </Typography>
+                Your total tax, single and married
               </Typography>
               <Box sx={{ height: 260 }}>
                 <Bar data={chartData} options={CHART_OPTIONS} />
@@ -205,7 +203,7 @@ export function MarriageImpactTab({ tax1, tax2, taxMarried, taxDifference }) {
       {/* Detailed Breakdown Table (Single vs Joint) */}
       <Box component="section">
         <Typography variant="h6" sx={{ mb: 2, px: 1, fontWeight: 600 }}>
-          Detailed Breakdown
+          Breakdown by tax
         </Typography>
         <TableContainer
           component={Paper}
@@ -213,18 +211,21 @@ export function MarriageImpactTab({ tax1, tax2, taxMarried, taxDifference }) {
           variant="outlined"
           sx={{ borderRadius: 1, overflowX: "auto" }}
         >
-          <Table aria-label="tax comparison table" size="medium">
+          <Table
+            aria-label="Tax as two single people vs married filing jointly"
+            size="medium"
+          >
             <TableHead>
               <TableRow sx={{ bgcolor: "action.hover" }}>
-                <TableCell sx={{ fontWeight: 700 }}>Tax Category</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>Tax</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>
-                  Individually (Single)
+                  Two single people
                 </TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>
-                  Jointly (MFJ)
+                  Married, filing jointly
                 </TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>
-                  Impact
+                  Difference
                 </TableCell>
               </TableRow>
             </TableHead>
@@ -244,7 +245,7 @@ export function MarriageImpactTab({ tax1, tax2, taxMarried, taxDifference }) {
                         variant={isTotal ? "subtitle1" : "body1"}
                         sx={{ fontWeight: isTotal ? 700 : 500 }}
                       >
-                        {key}
+                        {taxLabel(key)}
                       </Typography>
                     </TableCell>
                     <TableCell align="right">

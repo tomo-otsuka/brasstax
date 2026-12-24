@@ -8,6 +8,7 @@ import {
 } from "@mui/icons-material";
 import { JurisdictionEnum } from "../../constants";
 import { formatCurrency } from "../../utils/formatters";
+import { taxLabel } from "../../utils/taxLabel";
 import { ResultCard } from "../common/ResultCard";
 
 const SectionHeader = ({ icon, title }) => (
@@ -79,7 +80,6 @@ const ResultRow = ({
 export function PaymentSummary({
   results,
   jurisdiction,
-  timePeriod,
   includePriorYearCalculation,
   withholding,
   setWithholding,
@@ -101,18 +101,18 @@ export function PaymentSummary({
   return (
     <Box sx={{ position: "sticky", top: "1rem" }}>
       <ResultCard
-        title="Payment Summary"
+        title="Your payment"
         icon={<CalculateIcon />}
         value={Math.max(0, taxesOwed)}
         label={
           taxesOwed < 0
-            ? `Nothing due: withholding is ${formatCurrency(-taxesOwed)} more than required so far`
-            : "Estimated Payment Due"
+            ? `Nothing due: you've paid ${formatCurrency(-taxesOwed)} more than required so far`
+            : "Estimated payment due"
         }
       >
         <Box sx={{ mt: 2.5 }}>
           <NumberField
-            label="Withholding for Period"
+            label="Already paid this year"
             value={withholding}
             onValueChange={setWithholding}
             min={0}
@@ -120,14 +120,14 @@ export function PaymentSummary({
             size="small"
             variant="outlined"
             inputProps={{ step: 1000 }}
-            helperText="Already paid via W-2 / other"
+            helperText="Withholding plus any earlier estimated payments"
           />
         </Box>
 
         <Box sx={{ mt: 3 }}>
           <SectionHeader
             icon={<PriorYearIcon />}
-            title="Requirement Breakdown"
+            title="How much you need to pay"
           />
           <Paper
             variant="outlined"
@@ -138,7 +138,7 @@ export function PaymentSummary({
             }}
           >
             <ResultRow
-              label="90% of Current Year"
+              label="90% of this year's tax"
               value={obligationBasedOnAnnualizedIncome}
               active={
                 annualizedObligation === obligationBasedOnAnnualizedIncome
@@ -148,8 +148,8 @@ export function PaymentSummary({
               <ResultRow
                 label={
                   caPriorYearDisallowed
-                    ? "Prior Year Safe Harbor (N/A)"
-                    : "Prior Year Safe Harbor"
+                    ? "Prior-year safe harbor (not available)"
+                    : "Prior-year safe harbor"
                 }
                 value={obligationBasedOnPriorYear}
                 active={
@@ -164,18 +164,18 @@ export function PaymentSummary({
                 color="warning.light"
                 sx={{ display: "block", mt: 0.5 }}
               >
-                CA disallows prior-year safe harbor when AGI is $
-                {caSafeHarborThreshold.toLocaleString()}+.
+                California doesn't allow the prior-year safe harbor when this
+                year's AGI is ${caSafeHarborThreshold.toLocaleString()} or more.
               </Typography>
             )}
             <Divider sx={{ my: 1.5, opacity: 0.1 }} />
             <ResultRow
-              label="Annual Required Obligation"
+              label="Required for the year"
               value={annualizedObligation}
               bold
             />
             <ResultRow
-              label={`Due for Phase ${Number(timePeriod) + 1}`}
+              label={"Required so far this year"}
               value={obligationDuringTimePeriod}
               bold
               color="primary.main"
@@ -184,7 +184,7 @@ export function PaymentSummary({
         </Box>
 
         <Box sx={{ mt: 3 }}>
-          <SectionHeader icon={<SettingsIcon />} title="Annualized Estimates" />
+          <SectionHeader icon={<SettingsIcon />} title="Full-year projection" />
           <Paper
             variant="outlined"
             sx={{
@@ -193,14 +193,11 @@ export function PaymentSummary({
               borderRadius: 1,
             }}
           >
-            <ResultRow label="Projected Income" value={annualizedIncome} />
-            <ResultRow label="Projected Deductions" value={deduction} />
+            <ResultRow label="Income" value={annualizedIncome} />
+            <ResultRow label="Deductions" value={deduction} />
+            <ResultRow label="Total tax" value={taxBreakdown["Total Tax"]} />
             <ResultRow
-              label="Projected Total Tax"
-              value={taxBreakdown["Total Tax"]}
-            />
-            <ResultRow
-              label="Effective Tax Rate"
+              label="Average tax rate"
               value={`${(annualizedEffectiveTaxRate * 100).toFixed(2)}%`}
               isCurrency={false}
             />
@@ -209,7 +206,10 @@ export function PaymentSummary({
 
         {jurisdiction === JurisdictionEnum.FEDERAL.name && (
           <Box sx={{ mt: 3 }}>
-            <SectionHeader icon={<SettingsIcon />} title="Federal Tax Detail" />
+            <SectionHeader
+              icon={<SettingsIcon />}
+              title="Federal tax by type"
+            />
             <Paper
               variant="outlined"
               sx={{
@@ -221,7 +221,7 @@ export function PaymentSummary({
               {Object.entries(taxBreakdown)
                 .filter(([key]) => key !== "Total Tax")
                 .map(([key, value]) => (
-                  <ResultRow key={key} label={key} value={value} />
+                  <ResultRow key={key} label={taxLabel(key)} value={value} />
                 ))}
             </Paper>
           </Box>

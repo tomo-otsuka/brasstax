@@ -3,44 +3,44 @@ import { Store, Home, Business, Calculate } from "@mui/icons-material";
 
 export const PERSONAS = {
   recentHomePurchaser: {
-    name: "Recent Home Purchaser",
+    name: "Recent home buyer",
     icon: <Home />,
     purchasePrice: 1200000,
     purchaseYear: new Date().getFullYear() - 5,
     currentValue: 1500000,
-    description: "Bought 5 years ago, carrying the tax burden",
+    description: "Bought 5 years ago at close to today's price",
   },
   youngFirstTimeBuyer: {
-    name: "Young First-Time Buyer",
+    name: "First-time buyer",
     icon: <Home />,
     purchasePrice: 800000,
     purchaseYear: new Date().getFullYear(),
     currentValue: 800000,
-    description: "Full market value, no Prop 13 benefit",
+    description: "Bought this year, taxed on full market value",
   },
   longTimeHomeowner: {
-    name: "Long-Time Homeowner",
+    name: "Long-time homeowner",
     icon: <Home />,
     purchasePrice: 150000,
     purchaseYear: new Date().getFullYear() - 30,
     currentValue: 800000,
-    description: "Capped growth, decades of Prop 13 protection",
+    description: "Bought 30 years ago, with increases capped ever since",
   },
   recentCommercialBuyer: {
-    name: "Recent Commercial Buyer",
+    name: "Recent commercial buyer",
     icon: <Business />,
     purchasePrice: 2000000,
     purchaseYear: new Date().getFullYear() - 2,
     currentValue: 2000000,
-    description: "Full market value, no legacy benefit",
+    description: "Bought 2 years ago, taxed on full market value",
   },
   corporateEntityOwner: {
-    name: "Corporate Entity Owner",
+    name: "Corporate owner",
     icon: <Store />,
     purchasePrice: 2000000,
     purchaseYear: new Date().getFullYear() - 45,
     currentValue: 10000000,
-    description: "Loophole: entity ownership avoids reassessment",
+    description: "Bought 45 years ago and never reassessed",
   },
   custom: {
     name: "Custom",
@@ -48,7 +48,7 @@ export const PERSONAS = {
     purchasePrice: 500000,
     purchaseYear: new Date().getFullYear() - 10,
     currentValue: 500000,
-    description: "All fields editable",
+    description: "Enter your own numbers",
   },
 };
 

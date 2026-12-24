@@ -24,7 +24,7 @@ describe("EstimatedTaxes Component", () => {
 
     // 300k * 4 = $1.2M annualized income >= $1M CA threshold -> prior-year safe harbor disallowed
     expect(
-      screen.getByText(/CA disallows prior-year safe harbor/i),
+      screen.getByText(/California doesn't allow the prior-year safe harbor/i),
     ).toBeInTheDocument();
   });
 
@@ -48,7 +48,7 @@ describe("EstimatedTaxes Component", () => {
     expect(screen.getByText("0.00%")).toBeInTheDocument();
 
     const checkbox = screen.getByRole("checkbox", {
-      name: /Enable calculation based on prior year tax/i,
+      name: /Compare with last year's tax/i,
     });
     fireEvent.click(checkbox);
 

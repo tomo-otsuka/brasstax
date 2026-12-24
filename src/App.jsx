@@ -148,7 +148,7 @@ function App() {
           <Box sx={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
             <Link
               to="/"
-              aria-label="Brass Tax Home"
+              aria-label="Brass Tax home"
               style={{ textDecoration: "none", display: "flex" }}
             >
               <Logo style={{ height: 32, width: "auto" }} aria-hidden="true" />
@@ -317,7 +317,7 @@ function App() {
       </Box>
       <Snackbar open={open} autoHideDuration={3000} onClose={handleClose}>
         <Alert onClose={handleClose} severity="success" sx={{ width: "100%" }}>
-          Link copied to clipboard!
+          Link copied
         </Alert>
       </Snackbar>
     </>

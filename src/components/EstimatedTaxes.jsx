@@ -50,7 +50,7 @@ export const EstimatedTaxes = ({
   usePageMeta({
     title: "Estimated Taxes",
     description:
-      "Estimate your quarterly tax payments to the IRS using the annualized income method and check safe harbor rules.",
+      "Estimate your quarterly federal or state tax payments and check how much avoids an underpayment penalty.",
   });
 
   const url = { searchParams, setSearchParams };
@@ -170,6 +170,9 @@ export const EstimatedTaxes = ({
             </Typography>
             <TaxYearBadge />
           </Box>
+          <Typography variant="body2" color="text.secondary">
+            Estimate how much to pay the IRS or your state during the year
+          </Typography>
         </Grid>
         <Grid>
           <ShareButton onCopy={showSnackbar} variant="contained" />
@@ -181,21 +184,23 @@ export const EstimatedTaxes = ({
           aria-controls="explanation-content"
           id="explanation-header"
         >
-          <Typography variant="h6">About This Tool</Typography>
+          <Typography variant="h6">How this works</Typography>
         </AccordionSummary>
         <AccordionDetails>
           <Typography sx={{ mb: 2 }}>
-            Estimate your quarterly tax payments to the IRS. This is especially
-            useful if you're self-employed or have income that isn't subject to
-            withholding.
+            If you're self-employed or have other income with no tax withheld,
+            you usually have to pay tax during the year instead of all at once
+            when you file. This tool estimates how much is due by the end of
+            each payment period.
           </Typography>
           <Typography variant="h6" gutterBottom>
-            How It Works
+            How the payment is estimated
           </Typography>
           <Typography sx={{ mb: 2 }}>
-            We use the <strong>annualized income method</strong>: your income
-            for the selected period is projected to a full year, and your
-            required quarterly payment is calculated from that annual estimate.
+            It uses the <strong>annualized income method</strong>: your income
+            so far is projected to a full year, the tax is worked out on that
+            projection, and the payment is the share of that tax due by the end
+            of the period you pick.
             <br />
             <br />
             <a
@@ -204,18 +209,19 @@ export const EstimatedTaxes = ({
               rel="noopener noreferrer"
               style={{ color: "inherit" }}
             >
-              Source: IRS Publication 505 (Annualized Income Installment Method)
+              Source: IRS Publication 505, annualized income installment method
             </a>
           </Typography>
           <Typography variant="h6" gutterBottom>
-            Safe Harbor Rule
+            How to avoid a penalty
           </Typography>
           <Typography sx={{ mb: 2 }}>
-            Per IRS guidelines, penalty avoidance typically requires paying 90%
-            of your current year's tax. Alternatively providing a{" "}
-            <strong>safe harbor</strong>: paying 100% of last year's tax (110%
-            if your AGI exceeded $150k) also keeps you penalty-free. Enable
-            "Prior Year Safe Harbor" below to compare.
+            You generally avoid a penalty by paying at least 90% of this year's
+            tax. Paying 100% of last year's tax also works, or 110% if last
+            year's adjusted gross income (AGI) was over $150,000 ($75,000 if
+            married filing separately). This is called the{" "}
+            <strong>prior-year safe harbor</strong>. Turn it on below and the
+            tool uses whichever amount is lower.
           </Typography>
         </AccordionDetails>
       </Accordion>
@@ -223,12 +229,12 @@ export const EstimatedTaxes = ({
         <Grid size={{ xs: 12, md: 7 }}>
           <Grid container spacing={2}>
             <Grid size={{ xs: 12 }}>
-              <InputSection title="General" icon={<SettingsIcon />}>
+              <InputSection title="Your situation" icon={<SettingsIcon />}>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, sm: 4 }}>
                     <TextField
                       select
-                      label="Jurisdiction"
+                      label="Federal or state"
                       value={jurisdiction}
                       onChange={(e) => setJurisdiction(e.target.value)}
                       fullWidth
@@ -243,7 +249,7 @@ export const EstimatedTaxes = ({
                   <Grid size={{ xs: 12, sm: 4 }}>
                     <TextField
                       select
-                      label="Filing Status"
+                      label="Filing status"
                       value={filingStatus}
                       onChange={(e) => setFilingStatus(e.target.value)}
                       fullWidth
@@ -258,7 +264,7 @@ export const EstimatedTaxes = ({
                   <Grid size={{ xs: 12, sm: 4 }}>
                     <TextField
                       select
-                      label="Time Period"
+                      label="Income period"
                       value={timePeriod}
                       onChange={(e) => setTimePeriod(e.target.value)}
                       fullWidth
@@ -274,11 +280,14 @@ export const EstimatedTaxes = ({
               </InputSection>
             </Grid>
             <Grid size={{ xs: 12 }}>
-              <InputSection title="Income & Deductions" icon={<IncomeIcon />}>
+              <InputSection
+                title="Income and deductions this period"
+                icon={<IncomeIcon />}
+              >
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
-                      label="Ordinary Income"
+                      label="Ordinary income"
                       value={ordinaryIncome}
                       onValueChange={setOrdinaryIncome}
                       min={0}
@@ -288,7 +297,7 @@ export const EstimatedTaxes = ({
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
-                      label="Short Term Capital Gains"
+                      label="Short-term capital gains"
                       value={shortTermCapitalGains}
                       onValueChange={setShortTermCapitalGains}
                       fullWidth
@@ -297,7 +306,7 @@ export const EstimatedTaxes = ({
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
-                      label="Long Term Capital Gains"
+                      label="Long-term capital gains"
                       value={longTermCapitalGains}
                       onValueChange={setLongTermCapitalGains}
                       fullWidth
@@ -307,7 +316,7 @@ export const EstimatedTaxes = ({
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <TextField
                       select
-                      label="Deduction Type"
+                      label="Deduction type"
                       value={deductionType}
                       onChange={(e) => setDeductionType(e.target.value)}
                       fullWidth
@@ -322,7 +331,7 @@ export const EstimatedTaxes = ({
                   {deductionType === DeductionTypeEnum.ITEMIZED.name && (
                     <Grid size={{ xs: 12, sm: 6 }}>
                       <NumberField
-                        label="Itemized Deductions"
+                        label="Itemized deductions"
                         value={itemizedDeductions}
                         onValueChange={setItemizedDeductions}
                         min={0}
@@ -335,14 +344,11 @@ export const EstimatedTaxes = ({
               </InputSection>
             </Grid>
             <Grid size={{ xs: 12 }}>
-              <InputSection
-                title="Annual Adjustments"
-                icon={<AdjustmentsIcon />}
-              >
+              <InputSection title="Tax credits" icon={<AdjustmentsIcon />}>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
-                      label="Tax Credits (Annual)"
+                      label="Tax credits for the full year"
                       value={taxCreditsAnnual}
                       onValueChange={setTaxCreditsAnnual}
                       min={0}
@@ -355,7 +361,7 @@ export const EstimatedTaxes = ({
             </Grid>
             <Grid size={{ xs: 12 }}>
               <InputSection
-                title="Prior Year Safe Harbor"
+                title="Prior-year safe harbor"
                 icon={<PriorYearIcon />}
               >
                 <FormControlLabel
@@ -368,12 +374,12 @@ export const EstimatedTaxes = ({
                       }
                     />
                   }
-                  label="Enable calculation based on prior year tax"
+                  label="Compare with last year's tax"
                 />
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
-                      label="Prior Year AGI"
+                      label="Last year's AGI"
                       value={priorYearAgi}
                       onValueChange={setPriorYearAgi}
                       min={0}
@@ -384,7 +390,7 @@ export const EstimatedTaxes = ({
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
-                      label="Prior Year Tax"
+                      label="Last year's total tax"
                       value={priorYearTax}
                       onValueChange={setPriorYearTax}
                       min={0}
@@ -402,7 +408,6 @@ export const EstimatedTaxes = ({
           <PaymentSummary
             results={results}
             jurisdiction={jurisdiction}
-            timePeriod={timePeriod}
             includePriorYearCalculation={includePriorYearCalculation}
             withholding={withholding}
             setWithholding={setWithholding}

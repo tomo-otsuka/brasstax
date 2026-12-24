@@ -15,7 +15,7 @@ export const roiChartData = {
   labels: roiComparison.map((r) => splitLabel(r.group)),
   datasets: [
     {
-      label: "Lifetime Benefit to Tax Ratio (Multiplier)",
+      label: "Benefits received per $1 of tax paid",
       data: roiComparison.map((r) => r.ratio),
       backgroundColor: (ctx) => {
         const value = ctx.raw;
@@ -46,7 +46,7 @@ export const roiChartOptions = {
     tooltip: {
       callbacks: {
         title: ([item]) => roiComparison[item.dataIndex].group,
-        label: (ctx) => `${ctx.raw}x Return on Taxes Paid`,
+        label: (ctx) => `Got back ${ctx.raw}x the taxes paid`,
         afterLabel: (ctx) => {
           const idx = ctx.dataIndex;
           return roiComparison[idx].description;
@@ -59,7 +59,7 @@ export const roiChartOptions = {
       type: "logarithmic",
       title: {
         display: true,
-        text: "Benefit Multiplier (Log Scale)",
+        text: "Benefits ÷ taxes paid (log scale)",
         color: "rgba(255, 255, 255, 0.7)",
         font: { weight: "bold" },
       },
@@ -98,13 +98,13 @@ export const generationalValueData = {
   ],
   datasets: [
     {
-      label: "Median Lifetime Taxes Paid",
+      label: "Median lifetime taxes paid",
       data: [50000, 150000, 350000, 450000, 550000, 650000],
       backgroundColor: "rgba(239, 68, 68, 0.8)",
       borderRadius: 4,
     },
     {
-      label: "Median Lifetime Benefits Earned",
+      label: "Median lifetime benefits received",
       data: [250000, 300000, 400000, 420000, 430000, 450000],
       backgroundColor: "rgba(16, 185, 129, 0.8)",
       borderRadius: 4,
@@ -127,7 +127,7 @@ export const generationalValueOptions = {
     y: {
       title: {
         display: true,
-        text: "Total Dollars (Inflation Adjusted)",
+        text: "Lifetime total (inflation-adjusted)",
         color: "rgba(255, 255, 255, 0.7)",
         font: { weight: "bold" },
       },
@@ -147,7 +147,7 @@ export const generationalValueOptions = {
 export const historicalProjectionData = {
   datasets: [
     {
-      label: "Projected Depletion Year",
+      label: "Projected year funds run out",
       data: historicalProjections.map((h) => ({
         x: parseInt(h.year.split(" ")[0]),
         y: parseInt(h.depletion.split(" ")[0]),
@@ -182,8 +182,8 @@ export const historicalProjectionOptions = {
     legend: { display: false },
     tooltip: {
       callbacks: {
-        title: (ctx) => `Projection from ${ctx[0].parsed.x}`,
-        label: (ctx) => `Depletion: ${ctx.parsed.y}`,
+        title: (ctx) => `${ctx[0].parsed.x} report`,
+        label: (ctx) => `Funds run out in ${ctx.parsed.y}`,
       },
     },
   },
@@ -192,7 +192,7 @@ export const historicalProjectionOptions = {
       type: "linear",
       title: {
         display: true,
-        text: "Report Year",
+        text: "Report year",
         color: "rgba(255, 255, 255, 0.7)",
       },
       ticks: {
@@ -213,7 +213,7 @@ export const historicalProjectionOptions = {
       },
       title: {
         display: true,
-        text: "Projected Depletion Year",
+        text: "Projected year funds run out",
         color: "rgba(255, 255, 255, 0.7)",
       },
       grid: { color: "rgba(255, 255, 255, 0.1)" },

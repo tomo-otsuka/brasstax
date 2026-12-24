@@ -36,6 +36,7 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, format check, tests and bui
 - **Component Style**: Use functional components with React Hooks. Class components should be refactored when encountered.
 - **UI Components**: Use Material-UI components for all UI elements. Avoid custom components for standard elements like buttons, inputs, and selects.
 - **URL State**: Page inputs that belong in a shareable link use `useUrlState` from `src/components/common/useUrlState.js` (with `numberParam`/`enumParam`/... parsers and `handleNumberInput` for numeric fields) instead of hand-rolled `useState` + `updateSearchParams` pairs.
+- **Copy**: Write in plain words, to "you", and explain a term where it's first used. Tool names use Title Case; everything else (labels, buttons, headings) uses sentence case, except filing statuses and tax names. Avoid "liability", "optimization" and similar jargon where a plain word works, and avoid em dashes.
 - **Build Path**: The production build output is configured to the `docs/` directory, not the standard `build/` directory.
 
 ## Workflow & User Preferences
