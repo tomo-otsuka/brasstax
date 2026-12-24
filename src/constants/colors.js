@@ -14,6 +14,7 @@ export const CHART_COLORS = {
 export const TAX_LAYER_COLORS = {
   "Federal Income Tax": "#2a89ef", // blue
   "LTCG Tax": "#d28e05", // brass
+  "Alternative Minimum Tax": "#9ad0f5", // pale blue
   "Additional Medicare Tax": "#e63a9f", // magenta
   NIIT: "#eb5e75", // red
   "Medicare Tax": "#e3791a", // orange

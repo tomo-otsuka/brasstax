@@ -1,12 +1,12 @@
 {
   "files": {
     "main.css": "/brasstax/static/css/main.538c0573.css",
-    "main.js": "/brasstax/static/js/main.86961871.js",
+    "main.js": "/brasstax/static/js/main.2c0c0600.js",
     "static/js/342.054d941a.chunk.js": "/brasstax/static/js/342.054d941a.chunk.js",
-    "static/js/986.fc359048.chunk.js": "/brasstax/static/js/986.fc359048.chunk.js",
-    "static/js/637.441fdf8b.chunk.js": "/brasstax/static/js/637.441fdf8b.chunk.js",
+    "static/js/986.eb581c47.chunk.js": "/brasstax/static/js/986.eb581c47.chunk.js",
+    "static/js/637.8cb07753.chunk.js": "/brasstax/static/js/637.8cb07753.chunk.js",
     "static/js/409.13de422b.chunk.js": "/brasstax/static/js/409.13de422b.chunk.js",
-    "static/js/726.f05e2645.chunk.js": "/brasstax/static/js/726.f05e2645.chunk.js",
+    "static/js/726.4a332310.chunk.js": "/brasstax/static/js/726.4a332310.chunk.js",
     "static/js/538.33880e64.chunk.js": "/brasstax/static/js/538.33880e64.chunk.js",
     "static/js/297.1fb291bc.chunk.js": "/brasstax/static/js/297.1fb291bc.chunk.js",
     "static/js/153.cfc13660.chunk.js": "/brasstax/static/js/153.cfc13660.chunk.js",
@@ -20,16 +20,16 @@
     "static/js/897.160247fb.chunk.js": "/brasstax/static/js/897.160247fb.chunk.js",
     "static/js/958.c9ea77b6.chunk.js": "/brasstax/static/js/958.c9ea77b6.chunk.js",
     "static/js/59.cb3d4631.chunk.js": "/brasstax/static/js/59.cb3d4631.chunk.js",
-    "static/js/700.7e011700.chunk.js": "/brasstax/static/js/700.7e011700.chunk.js",
+    "static/js/700.bc672655.chunk.js": "/brasstax/static/js/700.bc672655.chunk.js",
     "index.html": "/brasstax/index.html",
     "static/media/brasstax-logo.svg": "/brasstax/static/media/brasstax-logo.bcb16120ea0d03cf1a53328dc54f54c3.svg",
     "main.538c0573.css.map": "/brasstax/static/css/main.538c0573.css.map",
-    "main.86961871.js.map": "/brasstax/static/js/main.86961871.js.map",
+    "main.2c0c0600.js.map": "/brasstax/static/js/main.2c0c0600.js.map",
     "342.054d941a.chunk.js.map": "/brasstax/static/js/342.054d941a.chunk.js.map",
-    "986.fc359048.chunk.js.map": "/brasstax/static/js/986.fc359048.chunk.js.map",
-    "637.441fdf8b.chunk.js.map": "/brasstax/static/js/637.441fdf8b.chunk.js.map",
+    "986.eb581c47.chunk.js.map": "/brasstax/static/js/986.eb581c47.chunk.js.map",
+    "637.8cb07753.chunk.js.map": "/brasstax/static/js/637.8cb07753.chunk.js.map",
     "409.13de422b.chunk.js.map": "/brasstax/static/js/409.13de422b.chunk.js.map",
-    "726.f05e2645.chunk.js.map": "/brasstax/static/js/726.f05e2645.chunk.js.map",
+    "726.4a332310.chunk.js.map": "/brasstax/static/js/726.4a332310.chunk.js.map",
     "538.33880e64.chunk.js.map": "/brasstax/static/js/538.33880e64.chunk.js.map",
     "297.1fb291bc.chunk.js.map": "/brasstax/static/js/297.1fb291bc.chunk.js.map",
     "153.cfc13660.chunk.js.map": "/brasstax/static/js/153.cfc13660.chunk.js.map",
@@ -43,10 +43,10 @@
     "897.160247fb.chunk.js.map": "/brasstax/static/js/897.160247fb.chunk.js.map",
     "958.c9ea77b6.chunk.js.map": "/brasstax/static/js/958.c9ea77b6.chunk.js.map",
     "59.cb3d4631.chunk.js.map": "/brasstax/static/js/59.cb3d4631.chunk.js.map",
-    "700.7e011700.chunk.js.map": "/brasstax/static/js/700.7e011700.chunk.js.map"
+    "700.bc672655.chunk.js.map": "/brasstax/static/js/700.bc672655.chunk.js.map"
   },
   "entrypoints": [
     "static/css/main.538c0573.css",
-    "static/js/main.86961871.js"
+    "static/js/main.2c0c0600.js"
   ]
 }

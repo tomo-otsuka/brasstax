@@ -12,10 +12,11 @@ export const TAX_CHART_PRESETS = [
     },
   },
   {
-    name: "Married, $250k wages, California",
+    name: "Married, two earners, California",
     params: {
       filingStatus: FilingStatusEnum.MARRIED_FILING_JOINTLY.name,
-      ordinaryIncome: 250000,
+      ordinaryIncome: 150000,
+      spouseWages: 100000,
       shortTermCapitalGains: 10000,
       longTermCapitalGains: 50000,
       selectedState: JurisdictionEnum.CALIFORNIA.name,
@@ -32,12 +33,12 @@ export const TAX_CHART_PRESETS = [
     },
   },
   {
-    name: "Retiree, no state income tax, Texas",
+    name: "Head of household, Texas",
     params: {
-      filingStatus: FilingStatusEnum.SINGLE.name,
-      ordinaryIncome: 50000,
+      filingStatus: FilingStatusEnum.HEAD_OF_HOUSEHOLD.name,
+      ordinaryIncome: 75000,
       shortTermCapitalGains: 0,
-      longTermCapitalGains: 25000,
+      longTermCapitalGains: 5000,
       selectedState: JurisdictionEnum.TEXAS.name,
     },
   },
