@@ -56,7 +56,7 @@ export function StateTaxComparison({
   usePageMeta({
     title: "State Tax Comparison",
     description:
-      "Compare total tax burdens across all 50 US states and D.C. including income, property, and sales taxes.",
+      "Compare estimated income, property and sales tax in all 50 states and D.C.",
   });
 
   const url = { searchParams, setSearchParams };
@@ -129,6 +129,9 @@ export function StateTaxComparison({
             </Typography>
             <TaxYearBadge />
           </Box>
+          <Typography variant="body2" color="text.secondary">
+            See what you'd pay in income, property and sales tax in each state
+          </Typography>
         </Grid>
         <Grid>
           <ShareButton onCopy={showSnackbar} variant="contained" />
@@ -140,36 +143,36 @@ export function StateTaxComparison({
           aria-controls="explanation-content"
           id="explanation-header"
         >
-          <Typography variant="h6">About This Tool</Typography>
+          <Typography variant="h6">How this works</Typography>
         </AccordionSummary>
         <AccordionDetails>
           <Typography sx={{ mb: 2 }}>
-            Get a high-level comparison of state tax burdens. This tool
-            estimates income, property, and sales taxes—it's meant for general
-            comparison, not precise planning.
+            These are rough estimates for comparing states, not for planning a
+            budget. City and county income taxes and state payroll taxes are
+            left out.
           </Typography>
           <Typography variant="h6" gutterBottom>
-            How We Calculate
+            How each tax is estimated
           </Typography>
           <ul>
             <li>
               <Typography>
-                <strong>Income Tax:</strong> Each state's 2026 brackets,
+                <strong>Income tax:</strong> Uses each state's 2026 brackets,
                 standard deduction, personal exemptions and credits for your
                 filing status, assuming wages, no dependents and an age under
-                65. State payroll taxes are left out.
+                65.{" "}
               </Typography>
             </li>
             <li>
               <Typography>
-                <strong>Property Tax:</strong> Uses statewide average rates.
-                Actual rates vary by county.
+                <strong>Property tax:</strong> Applies the statewide average
+                rate to your home value. Actual rates vary by county.
               </Typography>
             </li>
             <li>
               <Typography>
-                <strong>Sales Tax:</strong> Statewide average applied to your
-                estimated annual spending.
+                <strong>Sales tax:</strong> Applies the statewide average rate
+                to your taxable spending.
               </Typography>
             </li>
           </ul>
@@ -179,12 +182,12 @@ export function StateTaxComparison({
         <CardContent>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
             <ResultsIcon sx={{ color: "primary.main" }} />
-            <Typography variant="h6">Your Inputs</Typography>
+            <Typography variant="h6">Your numbers</Typography>
           </Box>
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, sm: 3 }}>
               <NumberField
-                label="Annual Income"
+                label="Annual income"
                 value={income}
                 onValueChange={setIncome}
                 min={0}
@@ -194,7 +197,7 @@ export function StateTaxComparison({
             </Grid>
             <Grid size={{ xs: 12, sm: 3 }}>
               <NumberField
-                label="Home Value"
+                label="Home value"
                 value={homeValue}
                 onValueChange={setHomeValue}
                 min={0}
@@ -204,7 +207,7 @@ export function StateTaxComparison({
             </Grid>
             <Grid size={{ xs: 12, sm: 3 }}>
               <NumberField
-                label="Annual Spending (Goods)"
+                label="Annual taxable spending"
                 value={spending}
                 onValueChange={setSpending}
                 min={0}
@@ -214,11 +217,11 @@ export function StateTaxComparison({
             </Grid>
             <Grid size={{ xs: 12, sm: 3 }}>
               <FormControl fullWidth>
-                <InputLabel>Filing Status</InputLabel>
+                <InputLabel>Filing status</InputLabel>
                 <Select
                   value={filingStatus}
                   onChange={(e) => setFilingStatus(e.target.value)}
-                  label="Filing Status"
+                  label="Filing status"
                 >
                   {Object.values(FilingStatusEnum).map((status) => (
                     <MenuItem key={status.name} value={status.name}>
@@ -240,17 +243,17 @@ export function StateTaxComparison({
             labels: results.map((r) => r.stateName),
             datasets: [
               {
-                label: "Income Tax",
+                label: "Income tax",
                 data: results.map((r) => r.incomeTax),
                 backgroundColor: "rgba(255, 99, 132, 0.5)",
               },
               {
-                label: "Property Tax",
+                label: "Property tax",
                 data: results.map((r) => r.propertyTax),
                 backgroundColor: "rgba(53, 162, 235, 0.5)",
               },
               {
-                label: "Sales Tax",
+                label: "Sales tax",
                 data: results.map((r) => r.salesTax),
                 backgroundColor: "rgba(75, 192, 192, 0.5)",
               },
@@ -321,7 +324,7 @@ export function StateTaxComparison({
                   direction={orderBy === "incomeTax" ? order : "asc"}
                   onClick={() => handleRequestSort("incomeTax")}
                 >
-                  Income Tax
+                  Income tax
                 </TableSortLabel>
               </TableCell>
               <TableCell
@@ -333,7 +336,7 @@ export function StateTaxComparison({
                   direction={orderBy === "propertyTax" ? order : "asc"}
                   onClick={() => handleRequestSort("propertyTax")}
                 >
-                  Property Tax
+                  Property tax
                 </TableSortLabel>
               </TableCell>
               <TableCell
@@ -345,7 +348,7 @@ export function StateTaxComparison({
                   direction={orderBy === "salesTax" ? order : "asc"}
                   onClick={() => handleRequestSort("salesTax")}
                 >
-                  Sales Tax
+                  Sales tax
                 </TableSortLabel>
               </TableCell>
               <TableCell
@@ -357,7 +360,7 @@ export function StateTaxComparison({
                   direction={orderBy === "totalTax" ? order : "asc"}
                   onClick={() => handleRequestSort("totalTax")}
                 >
-                  Total Tax
+                  Total tax
                 </TableSortLabel>
               </TableCell>
             </TableRow>

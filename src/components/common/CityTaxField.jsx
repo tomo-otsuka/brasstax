@@ -19,7 +19,7 @@ const BASE_TEXT = {
 
 function describeCity(city, worksOnly) {
   if (!city) return "Some cities here add their own income tax.";
-  if (city.isOther) return "Applied to wages only.";
+  if (city.isOther) return "This rate applies to wages only.";
   if (city.brackets) return "Only city residents pay this. Commuters don't.";
 
   const { rate, base } = worksOnly ? city.nonresident : city.resident;
@@ -48,7 +48,7 @@ export function CityTaxField({
       <TextField
         select
         id="city-tax"
-        label="City Tax (optional)"
+        label="City tax (optional)"
         value={selected?.id || ""}
         onChange={(e) => onCityChange(e.target.value)}
         fullWidth
@@ -72,7 +72,7 @@ export function CityTaxField({
           size="small"
           value={worksOnly ? "work" : "live"}
           onChange={(_, value) => value && onTieChange(value)}
-          aria-label="Your tie to the city"
+          aria-label="Whether you live or work in the city"
           sx={{ mt: 1.5 }}
         >
           <ToggleButton
@@ -91,7 +91,7 @@ export function CityTaxField({
       )}
       {selected?.isOther && (
         <NumberField
-          label="City Tax Rate (%)"
+          label="City tax rate (%)"
           value={cityRate}
           onValueChange={onRateChange}
           min={0}

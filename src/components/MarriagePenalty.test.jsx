@@ -26,7 +26,7 @@ describe("MarriagePenalty Component", () => {
       />,
     );
 
-    expect(screen.getByText("Marriage Bonus")).toBeInTheDocument();
+    expect(screen.getByText("Marriage bonus")).toBeInTheDocument();
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
     // Savings are shown as -$X, never $-X.
     expect(screen.getAllByText(/^-\$[\d,]+$/).length).toBeGreaterThan(0);
@@ -52,15 +52,17 @@ describe("MarriagePenalty Component", () => {
       />,
     );
 
-    expect(screen.getByText("Marriage Penalty")).toBeInTheDocument();
+    expect(screen.getByText("Marriage penalty")).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("tab", {
-        name: /2\. Filing Optimization \(Separate vs Joint\)/i,
+        name: /Filing jointly vs separately/i,
       }),
     );
 
-    expect(screen.getByText(/Important MFS Warnings/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/What filing separately can cost you/i),
+    ).toBeInTheDocument();
   });
 
   test("reports no difference when both ways of filing cost the same", () => {
@@ -74,8 +76,10 @@ describe("MarriagePenalty Component", () => {
         setSearchParams={jest.fn()}
       />,
     );
-    expect(screen.getByText("No Penalty or Bonus")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: /Filing Optimization/ }));
+    expect(screen.getByText("No penalty or bonus")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("tab", { name: /Filing jointly vs separately/ }),
+    );
     expect(
       screen.getByText("Both ways of filing cost the same"),
     ).toBeInTheDocument();

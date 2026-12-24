@@ -19,14 +19,13 @@ export function RoiTab() {
         }}
       >
         <TrendingUp color="primary" />
-        Return on Investment (ROI): Who Paid the Least & Got the Most?
+        Who gets the most back?
       </Typography>
       <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
-        While high earners receive the highest <strong>absolute</strong> monthly
-        check, the true "winners" of Social Security are those who have the
-        highest <strong>Return on Investment</strong> (Total Benefits Received ÷
-        Total Taxes Paid). The formula heavily favors early generations,
-        low-income earners, and single-earner married couples.
+        High earners get the biggest monthly checks, but not the best deal.
+        Dividing the <strong>benefits people receive</strong> by the{" "}
+        <strong>taxes they paid</strong> shows who comes out ahead: early
+        generations, low earners, and married couples with one earner.
       </Typography>
       <Box sx={{ height: 320, width: "100%", mb: 3 }}>
         <Bar data={roiChartData} options={roiChartOptions} />
@@ -48,7 +47,7 @@ export function RoiTab() {
               gutterBottom
               fontWeight="700"
             >
-              WHO BENEFITS THE MOST
+              Who gets the most back
             </Typography>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
               {demographicAnalysis.benefitMost.map((b) => (
@@ -80,7 +79,7 @@ export function RoiTab() {
               gutterBottom
               fontWeight="700"
             >
-              WHO BENEFITS THE LEAST
+              Who gets the least back
             </Typography>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
               {demographicAnalysis.benefitLeast.map((b) => (

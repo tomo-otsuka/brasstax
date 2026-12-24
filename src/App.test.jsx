@@ -26,7 +26,7 @@ const renderAt = (hash) => {
 
 // Label and text lookups: role lookups are slow on whole pages in jsdom.
 // The slider and the text field share a label; the field comes second.
-const salaryField = () => screen.getAllByLabelText("Annual Salary")[1];
+const salaryField = () => screen.getAllByLabelText("Annual salary")[1];
 const navTab = (label) => screen.getAllByText(label)[0];
 
 describe("App routing", () => {

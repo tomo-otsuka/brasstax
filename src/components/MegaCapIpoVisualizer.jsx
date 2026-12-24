@@ -123,7 +123,7 @@ const LedgerBlock = ({ ledger }) => {
       <Box sx={{ ...row, alignItems: "center" }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
           <Typography variant="caption" color="text.secondary">
-            Deployed{multiLot ? ` (${ledger.lots.length} lots)` : ""}
+            Bought{multiLot ? ` (${ledger.lots.length} purchases)` : ""}
           </Typography>
           {!multiLot && ledger.lots[0].source === "disclosed" && (
             <Chip
@@ -178,7 +178,7 @@ const LedgerBlock = ({ ledger }) => {
       <Divider sx={{ my: 0.75, borderColor: `${accent}22` }} />
       <Box sx={{ ...row, alignItems: "center" }}>
         <Typography variant="caption" color="text.secondary">
-          Mark-to-Market
+          Gain or loss
         </Typography>
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
           <TrendIcon sx={{ color: accent, fontSize: 16 }} />
@@ -261,9 +261,9 @@ export const MegaCapIpoVisualizer = ({
   }, [searchParams, searchParamsStr]);
 
   usePageMeta({
-    title: `${config.ticker} — Mega-Cap IPO & Index Inclusion Dynamics`,
+    title: `${config.ticker} | Mega-Cap IPOs`,
     description:
-      "Model index inclusion timelines, float dynamics, and forced passive buying for mega-cap IPOs like SpaceX (SPCX) and Anthropic (ANT).",
+      "See when index funds have to buy newly public giants like SpaceX (SPCX) and Anthropic (ANT), and how much they have to buy.",
   });
 
   const handleTickerChange = (event, nextId) => {
@@ -429,7 +429,7 @@ export const MegaCapIpoVisualizer = ({
                 fontSize: { xs: "1.8rem", md: "2.5rem" },
               }}
             >
-              Mega-Cap IPO & Index Inclusion Dynamics
+              Mega-Cap IPOs
             </Typography>
           </Box>
         </Grid>
@@ -446,11 +446,11 @@ export const MegaCapIpoVisualizer = ({
         color="text.secondary"
         sx={{ mb: 3, maxWidth: 850 }}
       >
-        Model the disruptions to major equity indexes caused by trillion-dollar
-        IPOs with tightly constrained initial floats. Switch between{" "}
-        <strong>SpaceX (SPCX)</strong> and <strong>Anthropic (ANT)</strong> to
-        compare how fast-track rules, staggered lockups, and quarterly rebalance
-        lags drive forced passive buying.
+        When a trillion-dollar company goes public, index funds have to buy it,
+        even if only a small share of its stock (the <strong>float</strong>) can
+        be traded. See when that buying happens and how large it is for{" "}
+        <strong>SpaceX (SPCX)</strong> and <strong>Anthropic (ANT)</strong>, as
+        lockups end and more shares reach the market.
       </Typography>
 
       {/* ──────── IPO Ticker Switcher ──────── */}
@@ -459,7 +459,7 @@ export const MegaCapIpoVisualizer = ({
           value={activeTicker}
           exclusive
           onChange={handleTickerChange}
-          aria-label="Select mega-cap IPO"
+          aria-label="Choose an IPO"
           sx={{
             flexWrap: "wrap",
             gap: 1.5,
@@ -542,7 +542,7 @@ export const MegaCapIpoVisualizer = ({
 
       {/* ──────── Dashboard Section ──────── */}
       <SectionHeader icon={<ShowChartIcon />}>
-        Interactive {config.ticker} Market Dashboard
+        How much index funds have to buy
       </SectionHeader>
 
       <Grid container spacing={3} mb={4}>
@@ -562,7 +562,7 @@ export const MegaCapIpoVisualizer = ({
               gutterBottom
               sx={{ display: "flex", alignItems: "center", gap: 1, mb: 3 }}
             >
-              Adjust Parameters
+              Your assumptions
             </Typography>
 
             <Box mb={3}>
@@ -574,10 +574,10 @@ export const MegaCapIpoVisualizer = ({
                 gap={1}
               >
                 <Typography id="price-slider" gutterBottom>
-                  Assumed {config.ticker} Price: <strong>${price}</strong>
+                  {config.ticker} price: <strong>${price}</strong>
                 </Typography>
                 <Chip
-                  label={`Implied Valuation: $${(impliedMarketCapB / 1000).toFixed(2)}T`}
+                  label={`Company value: $${(impliedMarketCapB / 1000).toFixed(2)}T`}
                   size="small"
                   color="primary"
                   variant="outlined"
@@ -603,12 +603,12 @@ export const MegaCapIpoVisualizer = ({
                 }}
               >
                 <Typography variant="caption" color="text.secondary">
-                  Applies to dates without a recorded close (future dates);
-                  recorded dates use actual closes.
+                  Used for future dates. Past dates use the actual closing
+                  price.
                 </Typography>
                 {hasActuals && (
                   <Chip
-                    label={`As of ${latestActual.date}`}
+                    label={`Prices through ${latestActual.date}`}
                     size="small"
                     variant="outlined"
                   />
@@ -628,13 +628,13 @@ export const MegaCapIpoVisualizer = ({
               <Typography id="timeline-slider" gutterBottom>
                 Date: <strong>{selectedDateStr}</strong>{" "}
                 <Chip
-                  label={`Trading Day ${safeDayIndex + 1}`}
+                  label={`Trading day ${safeDayIndex + 1}`}
                   size="small"
                   variant="outlined"
                   sx={{ ml: 0.5, verticalAlign: "middle" }}
                 />
                 <Chip
-                  label={`Day ${calendarDaysSelected}`}
+                  label={`${calendarDaysSelected} ${calendarDaysSelected === 1 ? "day" : "days"} since IPO`}
                   size="small"
                   variant="outlined"
                   sx={{ ml: 0.5, verticalAlign: "middle" }}
@@ -737,7 +737,7 @@ export const MegaCapIpoVisualizer = ({
                 }
                 label={
                   <Typography variant="body2">
-                    Meets S&P 500 Profitability Rule
+                    Meets the S&P 500 profit rule
                   </Typography>
                 }
               />
@@ -748,7 +748,7 @@ export const MegaCapIpoVisualizer = ({
                       variant="subtitle2"
                       sx={{ fontWeight: 700, mb: 1, color: "#fff" }}
                     >
-                      S&P 500 Profitability Rule
+                      S&P 500 profit rule
                     </Typography>
                     <Typography
                       variant="body2"
@@ -758,10 +758,9 @@ export const MegaCapIpoVisualizer = ({
                         lineHeight: 1.4,
                       }}
                     >
-                      To be eligible for S&P 500 inclusion, a company must have
-                      positive reported earnings (GAAP) in its most recent
-                      quarter, and a positive sum of earnings over its most
-                      recent four quarters.
+                      To join the S&P 500, a company needs positive GAAP
+                      earnings in its latest quarter and in total over its
+                      latest four quarters.
                     </Typography>
                   </Box>
                 }
@@ -797,7 +796,7 @@ export const MegaCapIpoVisualizer = ({
                 alignItems="center"
               >
                 <Typography variant="body2" color="text.secondary">
-                  Computed Public Float
+                  Public float
                 </Typography>
                 <Typography variant="h6" sx={{ fontWeight: "bold" }}>
                   {currentFloat}%
@@ -830,11 +829,11 @@ export const MegaCapIpoVisualizer = ({
             >
               <Box>
                 <Typography variant="body1">
-                  <strong>Total Est. Passive Buying:</strong>
+                  <strong>Estimated index fund buying</strong>
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  Based on {formatMoneyShort(totalBenchmarkedAumB)} total
-                  benchmarked assets (ETFs, Mutual Funds, Institutional)
+                  Based on {formatMoneyShort(totalBenchmarkedAumB)} that tracks
+                  these indexes in ETFs, mutual funds and institutional accounts
                 </Typography>
               </Box>
               <Typography
@@ -876,9 +875,7 @@ export const MegaCapIpoVisualizer = ({
                   gap={2}
                 >
                   <Typography variant="body1">
-                    <strong>
-                      Passive Investors&apos; Mark-to-Market Since Inclusion
-                    </strong>
+                    <strong>Index funds&apos; gain or loss so far</strong>
                   </Typography>
                   <Box sx={{ textAlign: "right" }}>
                     <Typography
@@ -903,17 +900,17 @@ export const MegaCapIpoVisualizer = ({
                       >
                         {totalPercentChange >= 0 ? "+" : "-"}
                         {Math.abs(totalPercentChange).toFixed(1)}% on{" "}
-                        {formatMoneyLong(totalDeployedB)} deployed
+                        {formatMoneyLong(totalDeployedB)} invested
                       </Typography>
                     )}
                   </Box>
                 </Box>
                 <Typography variant="caption" color="text.secondary">
                   {disclosedFundNames.length > 0
-                    ? `Mark-to-market on each fund's own disclosed inclusion-day position where available (${disclosedFundNames.join(", ")} initial buys), modeled from index weight formulas thereafter.`
-                    : "Mark-to-market modeled from index weight formulas at each execution close."}{" "}
-                  Assumes those shares are still held — creations, redemptions,
-                  and rebalancing are not modeled — and is not audited fund NAV.
+                    ? `Uses the first purchases that ${disclosedFundNames.join(", ")} disclosed. Later purchases are modeled from index weights.`
+                    : "Purchases are modeled from index weights at the closing price on each buying day."}{" "}
+                  Assumes the funds still hold every share they bought, so this
+                  isn't a fund's reported performance.
                 </Typography>
               </Box>
             )}
@@ -953,7 +950,7 @@ export const MegaCapIpoVisualizer = ({
           {/* Individual ETF Weight Breakdown */}
           <Box>
             <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>
-              Individual ETF Weight Breakdown on {formatDate(selectedDateStr)}
+              Weight in each index on {formatDate(selectedDateStr)}
             </Typography>
             <Grid container spacing={2}>
               {INDEX_BENCHMARKS.map((benchmark) => {
@@ -1003,7 +1000,7 @@ export const MegaCapIpoVisualizer = ({
                         </Typography>
                         <Divider sx={{ my: 1.5 }} />
                         <Typography variant="body2" color="text.secondary">
-                          Benchmarked Assets:{" "}
+                          Money tracking it:{" "}
                           <strong>{formatMoneyShort(benchmark.aumB)}</strong>
                         </Typography>
                         <Typography
@@ -1012,8 +1009,8 @@ export const MegaCapIpoVisualizer = ({
                           sx={{ mt: 0.5 }}
                         >
                           {isInclusionPast
-                            ? "Est. Position Value"
-                            : "Forced Buying"}
+                            ? "Estimated holding"
+                            : "Forced buying"}
                           :{" "}
                           <strong>
                             {isIncluded
@@ -1026,7 +1023,7 @@ export const MegaCapIpoVisualizer = ({
                           color="text.secondary"
                           sx={{ mt: 0.5 }}
                         >
-                          Example Funds:{" "}
+                          Example funds:{" "}
                           <strong>{benchmark.exampleFunds}</strong>
                         </Typography>
                         <LedgerBlock ledger={ledger} />
@@ -1039,7 +1036,7 @@ export const MegaCapIpoVisualizer = ({
                           }}
                         >
                           <Typography variant="body2" color="text.secondary">
-                            Inclusion: <strong>{inc.inclusionLabel}</strong>
+                            Joins index: <strong>{inc.inclusionLabel}</strong>
                           </Typography>
                           <MuiTooltip
                             title={
@@ -1061,7 +1058,7 @@ export const MegaCapIpoVisualizer = ({
                                     fontSize: "0.8rem",
                                   }}
                                 >
-                                  <strong>Inclusion Rule:</strong>{" "}
+                                  <strong>How it gets in:</strong>{" "}
                                   {inc.inclusionRule}
                                 </Typography>
                               </Box>
@@ -1091,7 +1088,7 @@ export const MegaCapIpoVisualizer = ({
                           }}
                         >
                           <Typography variant="body2" color="text.secondary">
-                            Weighting Rules
+                            How it's weighted
                           </Typography>
                           <MuiTooltip
                             title={
@@ -1113,7 +1110,7 @@ export const MegaCapIpoVisualizer = ({
                                     fontSize: "0.8rem",
                                   }}
                                 >
-                                  <strong>Weighting Rule:</strong>{" "}
+                                  <strong>How it's weighted:</strong>{" "}
                                   {benchmark.weightingRule}
                                 </Typography>
                               </Box>
@@ -1146,7 +1143,7 @@ export const MegaCapIpoVisualizer = ({
 
       {/* ──────── Float Dynamics Section ──────── */}
       <SectionHeader icon={<ShowChartIcon />}>
-        {config.ticker} Float Dynamics Over Time
+        How {config.ticker}&apos;s float grows
       </SectionHeader>
 
       <Paper
@@ -1170,9 +1167,7 @@ export const MegaCapIpoVisualizer = ({
       </Paper>
 
       {/* ──────── Timeline ──────── */}
-      <SectionHeader icon={<TimelineIcon />}>
-        Key Milestone Timeline
-      </SectionHeader>
+      <SectionHeader icon={<TimelineIcon />}>Timeline</SectionHeader>
 
       <Box sx={{ position: "relative", pl: { xs: 3, md: 5 }, pb: 2 }}>
         {/* Vertical connecting line */}
@@ -1217,7 +1212,7 @@ export const MegaCapIpoVisualizer = ({
                 sx={{ flexGrow: 1, borderColor: "rgba(248,250,252,0.3)" }}
               />
               <Chip
-                label={`Today — ${formatDate(item.date)}`}
+                label={`Today: ${formatDate(item.date)}`}
                 size="small"
                 sx={{
                   fontWeight: 700,
@@ -1324,7 +1319,7 @@ export const MegaCapIpoVisualizer = ({
                       >
                         Closed at ${eventClose.toFixed(2)} ·{" "}
                         {returnSincePct >= 0 ? "+" : ""}
-                        {returnSincePct.toFixed(1)}% to date
+                        {returnSincePct.toFixed(1)}% since
                       </Typography>
                     );
                   })()}
@@ -1337,7 +1332,7 @@ export const MegaCapIpoVisualizer = ({
       <Box mt={4}>
         <Alert severity="info" sx={{ borderRadius: 2 }}>
           <Typography variant="body2" component="div">
-            <strong>Key Assumptions ({config.ticker}):</strong>
+            <strong>What this assumes about {config.ticker}</strong>
             <ol
               style={{ marginTop: "8px", marginBottom: 0, paddingLeft: "20px" }}
             >

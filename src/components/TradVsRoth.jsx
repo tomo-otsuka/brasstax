@@ -32,9 +32,9 @@ import { ShareButton } from "./common/ShareButton";
 
 export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
   usePageMeta({
-    title: "Traditional vs Roth IRA Calculator",
+    title: "Traditional vs Roth",
     description:
-      "Compare the long-term tax implications and growth of Traditional vs Roth retirement accounts.",
+      "See whether a Traditional or Roth contribution leaves you with more to spend in retirement.",
   });
 
   const url = { searchParams, setSearchParams };
@@ -144,8 +144,8 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
         {
           label:
             results.brokeragePrincipal > 0
-              ? "Traditional + Invested Savings"
-              : "Traditional (Net after Tax)",
+              ? "Traditional + invested tax savings"
+              : "Traditional (after tax)",
           data: tradData,
           borderColor: `rgb(${CHART_COLORS["Federal Income Tax"]})`,
           backgroundColor: `rgba(${CHART_COLORS["Federal Income Tax"]}, 0.15)`,
@@ -154,7 +154,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
           fill: true,
         },
         {
-          label: "Roth (Tax Free)",
+          label: "Roth (tax-free)",
           data: rothData,
           borderColor: `rgb(${CHART_COLORS["Social Security Tax"]})`,
           backgroundColor: `rgba(${CHART_COLORS["Social Security Tax"]}, 0.15)`,
@@ -184,7 +184,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
       plugins: {
         title: {
           display: true,
-          text: "Investment Growth Comparison (Net Purchasing Power)",
+          text: "What you'd have after tax, in today's dollars",
           color: DARK_CHART_THEME.titleColor,
           font: { size: 16 },
         },
@@ -211,7 +211,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
         y: {
           title: {
             display: true,
-            text: "Net Value ($)",
+            text: "Value after tax ($)",
             color: DARK_CHART_THEME.textColor,
           },
           ticks: {
@@ -241,10 +241,13 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
               }}
             >
               <Typography variant="h4" component="h1">
-                Traditional vs Roth Analyzer
+                Traditional vs Roth
               </Typography>
               <TaxYearBadge />
             </Box>
+            <Typography variant="body2" color="text.secondary">
+              See which account leaves you with more to spend in retirement
+            </Typography>
           </Grid>
           <Grid>
             <ShareButton onCopy={showSnackbar} variant="contained" />
@@ -258,67 +261,67 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
         </AccordionSummary>
         <AccordionDetails>
           <Typography sx={{ mb: 2 }}>
-            This calculator compares the <strong>net spending power</strong> of
-            contributing to a Traditional (Pre-tax) vs Roth (Post-tax) account.
+            This tool compares what you could <strong>spend after tax</strong>{" "}
+            if you put the same amount into a Traditional account (taxed when
+            you withdraw) or a Roth account (taxed before you contribute). The
+            result depends mostly on your marginal tax rate now and in
+            retirement.
           </Typography>
           <Typography sx={{ mb: 2 }}>
-            <strong>The "fair" comparison:</strong> We compare equal
-            contributions (e.g. $7,500 to either account).
+            <strong>Making it a fair comparison.</strong> Take $7,500
+            contributed at a 24% tax rate:
           </Typography>
           <ul>
             <li>
               <Typography>
-                <strong>Roth:</strong> You put $7,500 in. It grows tax-free.
-                Pre-tax earnings required: ~$9,868 (assuming 24% marginal tax).
+                <strong>Roth:</strong> You earn about $9,868, pay the tax, and
+                put in $7,500. It grows tax-free and you owe nothing when you
+                withdraw.
               </Typography>
             </li>
             <li>
               <Typography>
-                <strong>Traditional:</strong> You put $7,500 in. It grows
-                tax-deferred. Pre-tax earnings required: $7,500 (you save $1,800
-                in current taxes).
+                <strong>Traditional:</strong> You put in $7,500 before tax,
+                which cuts this year's tax by $1,800. You pay tax when you
+                withdraw.
                 <br />
-                <em>Model Assumption</em>: We invest the $1,800 tax savings in a
-                taxable brokerage account so both strategies start on equal
-                footing.
+                To keep things even, the tool assumes you invest that $1,800 in
+                a taxable brokerage account.
               </Typography>
             </li>
           </ul>
-          <Typography>
-            The math compares your <strong>Current Marginal Rate</strong> vs
-            your <strong>Future Marginal Rate</strong>.
+
+          <Typography sx={{ mt: 1 }}>
+            <strong>What counts as retirement income?</strong>
+            <br />
+            Include only <strong>taxable</strong> income: pensions, other
+            Traditional 401(k) or IRA withdrawals, and the taxable part of
+            Social Security.
+            <br />
+            Leave out Roth withdrawals and money you take from savings, because
+            they aren't taxed.
           </Typography>
           <Typography sx={{ mt: 1 }}>
-            <strong>What counts as "Retirement Income"?</strong>
+            <strong>Why is there no inflation setting?</strong>
             <br />
-            Include only <strong>taxable</strong> sources: Traditional 401k/IRA
-            withdrawals, Pensions, and the taxable portion of Social Security.
+            Everything is in <strong>today's dollars</strong>.
             <br />
-            <em>Do not</em> include Roth withdrawals or savings account
-            withdrawals (principal), as these are tax-free.
-          </Typography>
-          <Typography sx={{ mt: 1 }}>
-            <strong>Why no inflation? (Today's Dollars)</strong>
+            &bull; <strong>Current income:</strong> Use what you earn today.
             <br />
-            This calculator uses <strong>Real Dollars</strong>.
+            &bull; <strong>Annual return:</strong> Use the return after
+            inflation. If you expect 10% returns and 3% inflation, enter{" "}
+            <strong>7%</strong>.
             <br />
-            &bull; <strong>Current Income:</strong> Use what you earn today.
-            <br />
-            &bull; <strong>Annual Return:</strong> Use a "Real" rate (nominal
-            return minus inflation). For example, if you expect 10% returns and
-            3% inflation, use <strong>7%</strong>.
-            <br />
-            &bull; <strong>Federal Tax Brackets:</strong> These are indexed to
-            inflation by the IRS. By using "Today's Dollars" for everything, we
-            can use <em>current</em> tax brackets as a safe proxy for future
-            purchasing power.
+            &bull; <strong>Tax brackets:</strong> The IRS adjusts them for
+            inflation each year, so today's brackets are a reasonable stand-in
+            for future ones.
           </Typography>
         </AccordionDetails>
       </Accordion>
 
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 5 }}>
-          <InputSection title="Assumptions">
+          <InputSection title="Your numbers">
             <Grid container spacing={2}>
               <Grid size={{ xs: 12 }}>
                 <FormControlLabel
@@ -330,7 +333,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                       }
                     />
                   }
-                  label="Enter Tax Rates Directly"
+                  label="Enter tax rates directly"
                 />
               </Grid>
 
@@ -338,7 +341,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                 <>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
-                      label="Current Annual Income"
+                      label="Current annual income"
                       value={currentIncome}
                       onValueChange={setCurrentIncome}
                       min={0}
@@ -348,19 +351,19 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
-                      label="Est. Base Retirement Income"
+                      label="Other retirement income"
                       value={retirementIncome}
                       onValueChange={setRetirementIncome}
                       min={0}
                       fullWidth
                       inputProps={{ step: 1000 }}
-                      helperText="Taxable income (today's dollars) from OTHER sources (e.g. Pension, Social Security). Used to determine your tax bracket."
+                      helperText="Taxable income from other sources, such as a pension, in today's dollars. Sets your future tax rate."
                     />
                   </Grid>
                   <Grid size={{ xs: 12 }}>
                     <TextField
                       select
-                      label="Filing Status"
+                      label="Filing status"
                       value={filingStatus}
                       onChange={(e) => setFilingStatus(e.target.value)}
                       fullWidth
@@ -377,7 +380,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                 <>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
-                      label="Current Tax Rate (%)"
+                      label="Current tax rate (%)"
                       value={customCurrentRate}
                       onValueChange={setCustomCurrentRate}
                       min={0}
@@ -388,7 +391,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <NumberField
-                      label="Future Tax Rate (%)"
+                      label="Future tax rate (%)"
                       value={customFutureRate}
                       onValueChange={setCustomFutureRate}
                       min={0}
@@ -407,19 +410,19 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                   color="primary"
                   sx={{ mt: 1, mb: 1 }}
                 >
-                  Investment Details
+                  Investment details
                 </Typography>
               </Grid>
 
               <Grid size={{ xs: 12, sm: 12 }}>
                 <NumberField
-                  label="Contribution Amount"
+                  label="Contribution amount"
                   value={investmentAmount}
                   onValueChange={setInvestmentAmount}
                   min={0}
                   fullWidth
                   inputProps={{ step: 100 }}
-                  helperText="Analysis of this specific contribution amount growing over time"
+                  helperText="A single contribution, left to grow"
                 />
               </Grid>
 
@@ -439,14 +442,14 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                     color="textSecondary"
                     gutterBottom
                   >
-                    <strong>Model Assumption (Reinvesting Tax Savings):</strong>
-                    <br />A Traditional contribution reduces current tax by $
+                    <strong>Investing the tax savings</strong>
+                    <br />A Traditional contribution cuts this year's tax by $
                     {Math.round(results.brokeragePrincipal).toLocaleString()}.
-                    This model assumes these funds are invested in a taxable
-                    brokerage account.
+                    The tool assumes you invest that in a taxable brokerage
+                    account.
                   </Typography>
                   <NumberField
-                    label="Capital Gains Tax Rate (%)"
+                    label="Capital gains tax rate (%)"
                     value={capitalGainsRate}
                     onValueChange={setCapitalGainsRate}
                     min={0}
@@ -460,7 +463,7 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
 
               <Grid size={{ xs: 12, sm: 6 }}>
                 <NumberField
-                  label="Years to Grow"
+                  label="Years to grow"
                   value={yearsToGrow}
                   onValueChange={setYearsToGrow}
                   min={0}
@@ -470,14 +473,14 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <NumberField
-                  label="Annual Return (%)"
+                  label="Annual return (%)"
                   value={annualReturn}
                   onValueChange={setAnnualReturn}
                   min={-50}
                   max={50}
                   fullWidth
                   inputProps={{ step: 0.1 }}
-                  helperText="Use real rates (growth above inflation) for purchasing power"
+                  helperText="Return after inflation"
                 />
               </Grid>
             </Grid>
@@ -489,8 +492,8 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
             <ResultCard
               title={
                 results.higherValueStrategy === "Equal"
-                  ? "Values are Equal"
-                  : `Mathematically Higher Result: ${results.higherValueStrategy}`
+                  ? "Both come out the same"
+                  : `${results.higherValueStrategy} comes out ahead`
               }
               icon={<Timeline />}
               value={
@@ -498,11 +501,11 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                   ? results.tradFutureNet
                   : results.rothFutureNet
               }
-              subtitle={`After ${yearsToGrow} years`}
+              subtitle={`Value after tax in ${yearsToGrow} ${yearsToGrow === 1 ? "year" : "years"}`}
               label={
                 results.higherValueStrategy === "Equal"
-                  ? "Tax rates are identical"
-                  : `Net Estimated Difference: $${Math.round(results.difference).toLocaleString()}`
+                  ? "You'd have the same amount either way"
+                  : `$${Math.round(results.difference).toLocaleString()} more than ${results.higherValueStrategy === "Roth" ? "Traditional" : "Roth"}`
               }
             >
               <Grid container spacing={2} sx={{ mb: 2 }}>
@@ -516,14 +519,12 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                     }}
                   >
                     <Typography variant="subtitle2" color="textSecondary">
-                      Current Breakdown
+                      Now
                     </Typography>
                     <Typography variant="h6">
                       {(results.currentMarginalRate * 100).toFixed(1)}%
                     </Typography>
-                    <Typography variant="caption">
-                      Marginal Tax Rate Now
-                    </Typography>
+                    <Typography variant="caption">Marginal tax rate</Typography>
                   </Box>
                 </Grid>
                 <Grid size={{ xs: 6 }}>
@@ -536,14 +537,12 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
                     }}
                   >
                     <Typography variant="subtitle2" color="textSecondary">
-                      Future Breakdown
+                      In retirement
                     </Typography>
                     <Typography variant="h6">
                       {(results.futureRate * 100).toFixed(1)}%
                     </Typography>
-                    <Typography variant="caption">
-                      Marginal Tax Rate Later
-                    </Typography>
+                    <Typography variant="caption">Marginal tax rate</Typography>
                   </Box>
                 </Grid>
               </Grid>

@@ -15,16 +15,17 @@ import {
   Paper,
 } from "@mui/material";
 import { formatSignedCurrency } from "../../utils/formatters";
+import { taxLabel } from "../../utils/taxLabel";
 
 // Keyed by the sign of the joint-minus-separate difference in whole dollars.
 const OUTCOMES = {
   1: {
-    title: "Separate Filing may lower estimated liability",
+    title: "Filing separately may cost less",
     color: "error.light",
     bgcolor: "rgba(244, 63, 94, 0.1)",
   },
   [-1]: {
-    title: "Joint Filing is Estimated to be More Beneficial",
+    title: "Filing jointly costs less",
     color: "success.light",
     bgcolor: "rgba(16, 185, 129, 0.1)",
   },
@@ -51,7 +52,7 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
                 color="text.secondary"
                 gutterBottom
               >
-                Separate (MFS) vs Joint (MFJ)
+                Your estimated total tax
               </Typography>
               <Box
                 sx={{
@@ -61,7 +62,7 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
                   mb: 1,
                 }}
               >
-                <Typography variant="body1">Separate Tax Liability:</Typography>
+                <Typography variant="body1">Filing separately</Typography>
                 <Typography variant="h6">
                   $
                   {(taxMFSCombined["Total Tax"] || 0).toLocaleString(
@@ -78,7 +79,7 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
                   mb: 2,
                 }}
               >
-                <Typography variant="body1">Joint Tax Liability:</Typography>
+                <Typography variant="body1">Filing jointly</Typography>
                 <Typography variant="h6">
                   $
                   {taxMarried["Total Tax"].toLocaleString(undefined, {
@@ -129,37 +130,38 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
                 fontWeight: 700,
               }}
             >
-              ⚠️ Important MFS Warnings
+              ⚠️ What filing separately can cost you
             </Typography>
             <Typography variant="body2" sx={{ mb: 2 }}>
-              Even if the math above shows a lower tax available with MFS,
-              filing separately typically disqualifies you from major tax
-              benefits, including:
+              These aren't included in the totals here. Filing separately
+              usually limits or rules out:
             </Typography>
             <ul style={{ margin: 0, paddingLeft: "20px" }}>
               <li>
                 <Typography variant="body2">
-                  Premium Tax Credit (marketplace insurance)
+                  The premium tax credit for marketplace health insurance
                 </Typography>
               </li>
               <li>
                 <Typography variant="body2">
-                  Student Loan Interest deduction
+                  The student loan interest deduction
                 </Typography>
               </li>
               <li>
                 <Typography variant="body2">
-                  Education credits (AOTC/LLC)
+                  The American Opportunity and Lifetime Learning education
+                  credits
                 </Typography>
               </li>
               <li>
                 <Typography variant="body2">
-                  Child and Dependent Care Credit (usually)
+                  The child and dependent care credit, in most cases
                 </Typography>
               </li>
               <li>
                 <Typography variant="body2">
-                  Roth IRA contributions (income limit often $0)
+                  Direct Roth IRA contributions, which phase out by $10,000 of
+                  income if you lived together during the year
                 </Typography>
               </li>
             </ul>
@@ -170,7 +172,7 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
       {/* Detailed Breakdown Table (Separate vs Joint) */}
       <Box component="section">
         <Typography variant="h6" sx={{ mb: 2, px: 1, fontWeight: 600 }}>
-          Detailed Breakdown (MFS vs MFJ)
+          Breakdown by tax
         </Typography>
         <TableContainer
           component={Paper}
@@ -178,15 +180,15 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
           variant="outlined"
           sx={{ borderRadius: 1, overflowX: "auto" }}
         >
-          <Table aria-label="mfs comparison table" size="medium">
+          <Table aria-label="Tax filing separately vs jointly" size="medium">
             <TableHead>
               <TableRow sx={{ bgcolor: "action.hover" }}>
-                <TableCell sx={{ fontWeight: 700 }}>Tax Category</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>Tax</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>
-                  Separately (Combined MFS)
+                  Separately (both returns)
                 </TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>
-                  Jointly (MFJ)
+                  Jointly
                 </TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>
                   Difference
@@ -213,7 +215,7 @@ export function FilingOptimizationTab({ taxMFSCombined, taxMarried }) {
                         variant={isTotal ? "subtitle1" : "body1"}
                         sx={{ fontWeight: isTotal ? 700 : 500 }}
                       >
-                        {key}
+                        {taxLabel(key)}
                       </Typography>
                     </TableCell>
                     <TableCell align="right">

@@ -72,7 +72,7 @@ describe("ErrorBoundary", () => {
         <MissingChunk />
       </ErrorBoundary>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Reload Page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reload page" }));
     expect(onReload).toHaveBeenCalledTimes(1);
   });
 });

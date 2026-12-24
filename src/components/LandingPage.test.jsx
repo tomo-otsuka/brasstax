@@ -32,7 +32,7 @@ describe("LandingPage", () => {
         screen.getByRole("heading", { name: tool.label }),
       ).toBeInTheDocument();
     });
-    expect(screen.getByText("9 Interactive Models")).toBeInTheDocument();
+    expect(screen.getByText("9 free tools")).toBeInTheDocument();
   });
 
   test("sets the page title", () => {

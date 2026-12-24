@@ -9,7 +9,7 @@ export const buildSavingsChartData = (timeSeriesData) => ({
   labels: timeSeriesData.labels,
   datasets: [
     {
-      label: "Actual Cumulative Taxes (Prop 13)",
+      label: "What you've paid",
       data: timeSeriesData.actualCumulative,
       borderColor: "#d4af57",
       backgroundColor: "rgba(212, 175, 87, 0.12)",
@@ -19,7 +19,7 @@ export const buildSavingsChartData = (timeSeriesData) => ({
       pointHoverRadius: 6,
     },
     {
-      label: "Fair Tax (Revenue Neutral Rate)",
+      label: "Without Prop 13",
       data: timeSeriesData.fairTaxCumulative,
       borderColor: "#ef4444",
       backgroundColor: "rgba(239, 68, 68, 0.05)",

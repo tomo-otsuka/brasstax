@@ -5,11 +5,9 @@ import { TAX_YEAR } from "../../constants/taxRates";
 
 export const TaxYearBadge = ({ year = String(TAX_YEAR) }) => {
   return (
-    <Tooltip
-      title={`Calculations are based on ${year} tax brackets and limits.`}
-    >
+    <Tooltip title={`Uses ${year} tax brackets and limits.`}>
       <Chip
-        label={`Tax Year ${year}`}
+        label={`${year} tax year`}
         size="small"
         variant="outlined"
         color="primary"

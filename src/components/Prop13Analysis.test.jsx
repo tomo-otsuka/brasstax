@@ -23,7 +23,7 @@ describe("Prop13Analysis Component", () => {
     );
 
     expect(screen.getByText("Open")).toBeInTheDocument();
-    expect(screen.getByText(/1\.00% vs\. 0\.49%/i)).toBeInTheDocument();
+    expect(screen.getByText(/1\.00% vs 0\.49%/i)).toBeInTheDocument();
 
     const loopholeSwitch = screen.getByRole("switch");
     expect(loopholeSwitch).toBeChecked();
@@ -45,7 +45,7 @@ describe("Prop13Analysis Component", () => {
     expect(screen.getByText("Closed")).toBeInTheDocument();
     expect(screen.getByText("$100,000.00")).toBeInTheDocument();
     expect(
-      screen.getByText(/aligned with recent commercial buyers/i),
+      screen.getByText(/the same as the recent buyer/i),
     ).toBeInTheDocument();
   });
 });

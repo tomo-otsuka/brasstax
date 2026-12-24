@@ -27,7 +27,7 @@ export function SolvencyTab() {
         }}
       >
         <Warning color="warning" />
-        Solvency & Trust Fund Depletion
+        When the trust funds run out
       </Typography>
       <Alert
         severity="warning"
@@ -35,12 +35,12 @@ export function SolvencyTab() {
         sx={{ borderRadius: 3, mb: 3 }}
       >
         <Typography variant="body1">
-          <strong>Warning:</strong> Based on the 2026 Trustees Report
-          (Intermediate Assumptions), the OASI trust fund is projected to be
-          depleted in Q4 <strong>2032</strong> (paying <strong>78%</strong> of
-          scheduled benefits), and the combined OASDI trust fund in Q3{" "}
-          <strong>2034</strong> (paying <strong>83%</strong> of scheduled
-          benefits).
+          The 2026 Trustees Report projects that the retirement trust fund
+          (OASI) will run out in the fourth quarter of <strong>2032</strong>.
+          Incoming taxes would then cover <strong>78%</strong> of scheduled
+          benefits. Combined with the disability fund (OASDI), the money would
+          last until the third quarter of <strong>2034</strong> and then cover{" "}
+          <strong>83%</strong>. These are the report's intermediate assumptions.
         </Typography>
       </Alert>
       <Grid container spacing={3}>
@@ -56,27 +56,27 @@ export function SolvencyTab() {
               gutterBottom
               fontWeight="600"
             >
-              75-YEAR SOLVENCY REQUIREMENTS
+              What it would take to fix it for 75 years
             </Typography>
             <Grid container spacing={3}>
               {[
                 {
-                  label: "Actuarial Deficit",
+                  label: "Gap between income and costs",
                   value: solvencyNumbers.actuarialDeficitPctPayroll,
                   icon: <TrendingDown />,
                 },
                 {
-                  label: "Open-Group Unfunded Obligation",
+                  label: "Size of the shortfall",
                   value: solvencyNumbers.unfundedObligationTrillions,
                   icon: <AccountBalance />,
                 },
                 {
-                  label: "Payroll Tax Increase Needed",
+                  label: "If fixed only by raising the payroll tax",
                   value: solvencyNumbers.payrollTaxIncreaseNeeded,
                   icon: <AttachMoney />,
                 },
                 {
-                  label: "Benefit Reduction Needed",
+                  label: "If fixed only by cutting benefits",
                   value: solvencyNumbers.benefitReductionNeededPct,
                   icon: <TrendingDown color="error" />,
                 },
@@ -120,7 +120,7 @@ export function SolvencyTab() {
               gutterBottom
               fontWeight="600"
             >
-              HISTORICAL DEPLETION PROJECTIONS
+              How the projected date has moved
             </Typography>
             <Box sx={{ height: 250 }}>
               <Line

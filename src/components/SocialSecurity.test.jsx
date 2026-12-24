@@ -18,10 +18,10 @@ describe("SocialSecurity Component", () => {
       />,
     );
 
-    expect(screen.getByLabelText(/Monthly PIA at FRA/i)).toHaveValue(4152);
+    expect(screen.getByLabelText(/Full monthly benefit/i)).toHaveValue(4152);
     expect(screen.getByText(/^\$4,152/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: /Trust Fund Solvency/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /Trust funds/i }));
 
     expect(screen.getByText(/2026 Trustees Report/i)).toBeInTheDocument();
     expect(screen.getByText(/4\.42% of taxable payroll/i)).toBeInTheDocument();
@@ -37,20 +37,20 @@ describe("SocialSecurity Component", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("tab", { name: /Return on Investment/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /Return on taxes paid/i }));
     expect(
-      screen.getByRole("heading", { name: /Who Paid the Least/i }),
+      screen.getByRole("heading", { name: /Who gets the most back\?/i }),
     ).toBeInTheDocument();
     expect(setSearchParams.mock.calls.at(-1)[0].get("tab")).toBe("1");
 
-    fireEvent.click(screen.getByRole("tab", { name: /Generational Outlook/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /By generation/i }));
     expect(
-      screen.getByRole("heading", { name: /Generational Outlook/i }),
+      screen.getByRole("heading", { name: /How each generation fares/i }),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: /Trust Fund Solvency/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /Trust funds/i }));
     expect(
-      screen.getByRole("heading", { name: /Solvency & Trust Fund Depletion/i }),
+      screen.getByRole("heading", { name: /When the trust funds run out/i }),
     ).toBeInTheDocument();
   });
 });

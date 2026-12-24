@@ -66,7 +66,7 @@ export const TaxRateExplorer = ({
   usePageMeta({
     title: "Tax Rate Explorer",
     description:
-      "Visualize and explore your marginal and effective tax rates across different income levels and states.",
+      "See where your income goes, by tax, and how much tax takes from the next dollar you earn in any state.",
   });
 
   const url = { searchParams, setSearchParams };
@@ -196,7 +196,7 @@ export const TaxRateExplorer = ({
           </Typography>
         </Grid>
         <Grid>
-          <ShareButton onCopy={showSnackbar} label="Share Analysis" />
+          <ShareButton onCopy={showSnackbar} />
         </Grid>
       </Grid>
 
@@ -225,7 +225,7 @@ export const TaxRateExplorer = ({
             variant="caption"
             sx={{ fontWeight: 700, color: "primary.main" }}
           >
-            QUICK SCENARIOS:
+            Try an example:
           </Typography>
           <PresetList
             presets={TAX_CHART_PRESETS}
@@ -236,7 +236,7 @@ export const TaxRateExplorer = ({
           <Grid size={{ xs: 12, sm: 6, md: hasCities ? 4 : 2.5 }}>
             <TextField
               select
-              label="Filing Status"
+              label="Filing status"
               value={filingStatus}
               onChange={(e) => setFilingStatus(e.target.value)}
               fullWidth
@@ -253,7 +253,7 @@ export const TaxRateExplorer = ({
           <Grid size={{ xs: 12, sm: 6, md: hasCities ? 4 : 2.5 }}>
             <TextField
               select
-              label="State Jurisdiction"
+              label="State"
               value={selectedState}
               onChange={(e) => setSelectedState(e.target.value)}
               fullWidth
@@ -274,7 +274,7 @@ export const TaxRateExplorer = ({
           )}
           <Grid size={{ xs: 12, sm: 4, md: hasCities ? 4 : 2.3 }}>
             <NumberField
-              label="Ordinary Income"
+              label="Ordinary income"
               value={ordinaryIncome}
               onValueChange={setOrdinaryIncome}
               min={0}
@@ -286,7 +286,7 @@ export const TaxRateExplorer = ({
           </Grid>
           <Grid size={{ xs: 12, sm: 4, md: hasCities ? 4 : 2.3 }}>
             <NumberField
-              label="Short Term Gains"
+              label="Short-term gains"
               value={shortTermCapitalGains}
               onValueChange={setShortTermCapitalGains}
               min={0}
@@ -298,7 +298,7 @@ export const TaxRateExplorer = ({
           </Grid>
           <Grid size={{ xs: 12, sm: 4, md: hasCities ? 4 : 2.4 }}>
             <NumberField
-              label="Long Term Gains"
+              label="Long-term gains"
               value={longTermCapitalGains}
               onValueChange={setLongTermCapitalGains}
               min={0}
@@ -392,7 +392,7 @@ export const TaxRateExplorer = ({
           id="chart-explanation-header"
         >
           <Typography variant="h6" sx={{ fontWeight: 700 }}>
-            Understanding the Analysis
+            How this works
           </Typography>
         </AccordionSummary>
         <AccordionDetails sx={{ px: 3, pb: 4 }}>
@@ -408,7 +408,7 @@ export const TaxRateExplorer = ({
               rel="noopener noreferrer"
               style={{ color: "inherit" }}
             >
-              Source: IRS Tax Rates & Brackets
+              Source: IRS federal income tax rates and brackets
             </a>
           </Typography>
 
@@ -432,7 +432,7 @@ export const TaxRateExplorer = ({
                     bgcolor: "primary.main",
                   }}
                 />
-                Reading the Chart
+                Reading the chart
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                 <strong>Stacked layers</strong> show your{" "}
@@ -475,7 +475,7 @@ export const TaxRateExplorer = ({
                     bgcolor: "secondary.main",
                   }}
                 />
-                Key Inflection Points
+                What changes your rate
               </Typography>
               <Typography
                 component="div"
@@ -484,21 +484,22 @@ export const TaxRateExplorer = ({
               >
                 <ul style={{ paddingLeft: 20, margin: 0 }}>
                   <li>
-                    <strong>Social Security Cap:</strong> The SS tax disappears
-                    after ${SOCIAL_SECURITY_WAGE_BASE_LIMIT.toLocaleString()} in
-                    wages.
+                    <strong>Social Security cap:</strong> Social Security tax
+                    stops after $
+                    {SOCIAL_SECURITY_WAGE_BASE_LIMIT.toLocaleString()} in wages.
                   </li>
                   <li>
-                    <strong>Progressivity:</strong> Notice the "steps" in
-                    marginal rates as income climbs.
+                    <strong>Tax brackets:</strong> Most steps up in the chart
+                    are new brackets. A higher rate applies only to the income
+                    above the step.
                   </li>
                   <li>
-                    <strong>Capital Gains:</strong> Extra wages can push
+                    <strong>Capital gains:</strong> Extra wages can push
                     long-term gains into a higher rate, which adds to the tax on
                     the next dollar.
                   </li>
                   <li>
-                    <strong>City Taxes:</strong> Some cities tax residents,
+                    <strong>City taxes:</strong> Some cities tax residents,
                     commuters or both. Living in one taxed city while working in
                     another isn't modeled.
                   </li>

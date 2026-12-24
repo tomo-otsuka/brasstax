@@ -11,6 +11,7 @@ import {
 } from "@mui/material";
 import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 import { formatCurrency } from "../../utils/formatters";
+import { taxLabel } from "../../utils/taxLabel";
 
 const KEEP_COLOR = "#3a3f47";
 
@@ -107,7 +108,7 @@ function GroupRows({ group, rate }) {
               scope="row"
               sx={{ ...cellSx, py: 0.25, pl: 2.25, color: "text.secondary" }}
             >
-              {tax}
+              {taxLabel(tax)}
             </TableCell>
             <TableCell
               align="right"

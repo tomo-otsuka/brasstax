@@ -60,13 +60,11 @@ export const Disclaimer = () => {
           lineHeight: 1.6,
         }}
       >
-        <strong>Disclaimer:</strong> This application is for mathematical
-        illustration and educational purposes only. It does not constitute
+        <strong>Disclaimer:</strong> Brass Tax is for education only. It is not
         financial, tax, investment, securities, retirement, or legal advice.
-        Calculations and models (including {TAX_YEAR} tax, Social Security, Prop
-        13, and hypothetical IPO scenarios) are simplified educational
-        estimates. Always consult a qualified professional before making
-        financial decisions. Use at your own risk.
+        Every result, including the {TAX_YEAR} tax, Social Security, Prop 13,
+        and IPO figures, is a simplified estimate. Talk to a qualified
+        professional before making financial decisions. Use at your own risk.
       </Typography>
 
       <Box
@@ -79,7 +77,7 @@ export const Disclaimer = () => {
       >
         <ShieldOutlined sx={{ fontSize: 16, color: "primary.main" }} />
         <Typography variant="caption" color="text.secondary">
-          Local Processing • Zero-Knowledge Architecture •{" "}
+          Your numbers are never sent to us •{" "}
           <Link
             href="https://github.com/tomo-otsuka/brasstax"
             color="inherit"
@@ -88,7 +86,7 @@ export const Disclaimer = () => {
             rel="noopener noreferrer"
             sx={{ "&:hover": { color: "primary.light" } }}
           >
-            View Source
+            View the source code
           </Link>
         </Typography>
       </Box>

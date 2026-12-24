@@ -76,7 +76,7 @@ export class ErrorBoundary extends React.Component {
               <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
                 {needsReload
                   ? "It couldn't load, most likely because the site was updated since you opened it or your connection dropped."
-                  : "This tool encountered an unexpected error while rendering. You can retry or return to the home page."}
+                  : "This tool hit an unexpected error. Try again, or go back to the home page."}
               </Typography>
               {!needsReload && this.state.error?.message && (
                 <Typography
@@ -100,14 +100,14 @@ export class ErrorBoundary extends React.Component {
                   startIcon={<Refresh />}
                   onClick={this.handleRetry}
                 >
-                  {needsReload ? "Reload Page" : "Try Again"}
+                  {needsReload ? "Reload page" : "Try again"}
                 </Button>
                 <Button
                   variant="outlined"
                   startIcon={<Home />}
                   onClick={this.handleGoHome}
                 >
-                  Return Home
+                  Go to home page
                 </Button>
               </Box>
             </CardContent>

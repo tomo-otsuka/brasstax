@@ -1,18 +1,18 @@
 # brasstax
 
-**brasstax** is a comprehensive tax estimation tool designed to help users project their annual tax liabilities and understand the impact of various financial scenarios. This static web application, accessible at [tomo-otsuka.github.io/brasstax](https://tomo-otsuka.github.io/brasstax), provides a suite of calculators and visualizations to make tax planning more transparent and manageable.
+**Brass Tax** is a set of free calculators for US taxes, retirement, Prop 13 and mega-cap IPOs. Everything runs in your browser. Try it at [tomo-otsuka.github.io/brasstax](https://tomo-otsuka.github.io/brasstax).
 
-## Key Features
+## Tools
 
-- **Estimated Taxes:** Project quarterly federal and state tax payments using the annualized income method and prior-year safe harbor rules.
+- **Estimated Taxes:** How much to pay the IRS or your state each quarter, using the annualized income method and the prior-year safe harbor.
 - **Tax Rate Explorer:** Total tax by federal, payroll, capital gains and state, and the tax on your next dollar of wages or long-term gains at and around your income, with optional city income tax.
-- **Traditional vs Roth Analyzer:** Compare long-term net purchasing power of Traditional vs. Roth contributions, including reinvested tax savings.
-- **Marriage Penalty Calculator:** Compare tax liabilities filing jointly (MFJ) versus as two single filers or filing separately (MFS), including city income tax where it applies.
-- **State Tax Comparison:** Compare estimated income, property, and sales tax burdens across all 50 US states and D.C.
-- **Bonus Tax Truth:** Compare flat supplemental bonus withholding (22% / 37%) against actual marginal federal income tax liability.
-- **Prop 13 Analysis:** Explore California property tax timing asymmetries, revenue-neutral rates, and the commercial transfer loophole.
-- **Social Security Claiming Analyzer:** Model claiming ages (62, FRA, 70), break-even ages, cohort ROI, and 2026 Trustees Report solvency projections.
-- **Mega-Cap IPOs:** Model index inclusion timelines, float dynamics, and forced passive buying for mega-cap IPOs (SPCX, ANT).
+- **Trad vs Roth:** Which account leaves you with more to spend in retirement, including invested tax savings.
+- **Marriage Penalty:** Tax filing jointly compared with two single people or two separate returns, with optional city income tax.
+- **State Tax Comparison:** Estimated income, property and sales tax in all 50 states and D.C.
+- **Bonus Truth:** Federal income tax withheld from a bonus (22%, then 37% over $1M) compared with what you actually owe on it.
+- **Prop 13 Analysis:** How California property tax depends on when you bought, what the rate would be without Prop 13, and the commercial loophole.
+- **Social Security:** Claiming at 62, full retirement age or 70, who gets the most back, and when the trust funds are projected to run out.
+- **Mega-Cap IPOs:** When index funds have to buy SpaceX (SPCX) and Anthropic (ANT), and how much.
 
 ## Tech Stack
 
