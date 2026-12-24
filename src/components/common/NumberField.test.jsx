@@ -61,6 +61,15 @@ describe("NumberField", () => {
     expect(field).toHaveValue(0);
   });
 
+  test("with allowEmpty, an empty field is null and stays empty", () => {
+    const { field, onValueChange } = setup({ allowEmpty: true });
+    fireEvent.change(field, { target: { value: "12" } });
+    fireEvent.change(field, { target: { value: "" } });
+    expect(onValueChange).toHaveBeenLastCalledWith(null);
+    fireEvent.blur(field);
+    expect(field).toHaveValue(null);
+  });
+
   test("follows a value changed from elsewhere", () => {
     const { field } = setup();
     fireEvent.change(field, { target: { value: "12" } });

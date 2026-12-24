@@ -375,14 +375,28 @@ export function calculateTax({
     taxBreakdown[cityTax.label] = cityTax.amount;
   }
 
-  // Calculate Finals
-  let totalTax = Object.values(taxBreakdown).reduce((sum, tax) => sum + tax, 0);
-  totalTax -= taxCredits || 0;
-  totalTax = Math.max(0, totalTax);
-
-  taxBreakdown["Total Tax"] = totalTax;
+  taxBreakdown["Total Tax"] = totalAfterCredits(taxBreakdown, taxCredits);
 
   return taxBreakdown;
+}
+
+// Payroll taxes and the taxes on high earners' wages and investments, which
+// nonrefundable credits can't reduce.
+const isReducedByCredits = (label) =>
+  !/^(Social Security Tax|Medicare Tax|Additional Medicare Tax|Self-Employment Tax|NIIT)$|Payroll Tax$/.test(
+    label,
+  );
+
+/** Total of a breakdown's taxes after nonrefundable credits. */
+export function totalAfterCredits(taxBreakdown, taxCredits = 0) {
+  let creditable = 0;
+  let other = 0;
+  Object.entries(taxBreakdown).forEach(([label, tax]) => {
+    if (label === "Total Tax") return;
+    if (isReducedByCredits(label)) creditable += tax;
+    else other += tax;
+  });
+  return Math.max(0, creditable - (taxCredits || 0)) + other;
 }
 
 /**
