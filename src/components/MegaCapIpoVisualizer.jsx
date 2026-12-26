@@ -876,6 +876,7 @@ export const MegaCapIpoVisualizer = ({
                 key={`etf-${activeTicker}`}
                 data={etfChart.data}
                 options={etfChart.options}
+                aria-label={`Line chart of the weight of ${config.ticker} in each index fund over time`}
                 plugins={CHART_PLUGINS}
               />
             </Box>
@@ -1022,6 +1023,7 @@ export const MegaCapIpoVisualizer = ({
             key={`float-${activeTicker}`}
             data={floatChart.data}
             options={floatChart.options}
+            aria-label={`Line chart of the share of ${config.ticker} stock that can be traded over time`}
             plugins={CHART_PLUGINS}
           />
         </Box>

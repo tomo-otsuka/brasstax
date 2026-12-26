@@ -8,15 +8,20 @@ import {
   totalAfterCredits,
 } from "../taxFunctions";
 import {
+  DeductionTypeEnum,
   FilingStatusEnum,
   JurisdictionEnum,
   TAX_YEAR,
   TAX_YEARS,
 } from "../constants";
 import {
+  COLORADO_QBI_MAX_INCOME,
   getEstimatedPaymentRules,
+  STATES_WITH_QBI_DEDUCTION,
   STATES_WITHOUT_SELF_EMPLOYMENT_TAX_DEDUCTION,
 } from "../data/estimatedPaymentRules";
+import { AGE_65_DEDUCTION, SENIOR_DEDUCTION } from "../data/federalTaxData";
+import { calculateCityTax } from "./cityTax";
 import {
   calculateQbiDeduction,
   calculateSelfEmploymentTax,
@@ -93,8 +98,44 @@ function totalIncome(filingStatus, year) {
 }
 
 /**
+ * Federal deductions for `people65` filers who are 65 or older: the addition to
+ * the standard deduction and the temporary senior deduction.
+ */
+export function calculateAgeDeduction({
+  taxYear = TAX_YEAR,
+  filingStatus,
+  deductionType,
+  people65,
+  income,
+}) {
+  const people = Math.min(people65, isJoint(filingStatus) ? 2 : 1);
+  const standard =
+    deductionType === DeductionTypeEnum.STANDARD.name
+      ? AGE_65_DEDUCTION[taxYear][filingStatus]
+      : 0;
+  const { amount, rate, start } = SENIOR_DEDUCTION;
+  const senior = isMfs(filingStatus)
+    ? 0
+    : Math.max(0, amount - rate * Math.max(0, income - start[filingStatus]));
+  return people * (standard + senior);
+}
+
+/** Whether a jurisdiction's tax takes off the business income deduction. */
+function allowsQbiDeduction(jurisdiction, filingStatus, income) {
+  if (jurisdiction === JurisdictionEnum.COLORADO.name) {
+    const { joint, other } = COLORADO_QBI_MAX_INCOME;
+    return income <= (isJoint(filingStatus) ? joint : other);
+  }
+  return (
+    jurisdiction === JurisdictionEnum.FEDERAL.name ||
+    STATES_WITH_QBI_DEDUCTION.has(jurisdiction)
+  );
+}
+
+/**
  * Tax on a full year of income. Federal tax leaves out the Social Security and
- * Medicare tax withheld from wages, which isn't part of estimated tax.
+ * Medicare tax withheld from wages, which isn't part of estimated tax. State tax
+ * includes the tax of `city`, if given (see `calculateCityTax`).
  */
 function calculateYear({
   taxYear,
@@ -103,6 +144,8 @@ function calculateYear({
   deductionType,
   taxCredits,
   sameEarner,
+  people65,
+  city,
   year,
 }) {
   const { shortTermCapitalGains, longTermCapitalGains, itemizedDeductions } =
@@ -128,21 +171,43 @@ function calculateYear({
 
   const netted = netCapitalLosses({ filingStatus, ordinaryIncome, ...gains });
   const adjustedIncome = netted.reduce((sum, amount) => sum + amount, 0);
-  const deduction = calculateDeduction({
-    taxYear,
+  const deductionIn = (place, additionalDeduction = 0) =>
+    calculateDeduction({
+      taxYear,
+      jurisdiction: place,
+      filingStatus,
+      deductionType,
+      itemizedDeduction: itemizedDeductions,
+      additionalDeduction,
+      income: adjustedIncome,
+      ordinaryIncome: netted[0],
+    });
+  const ageDeduction = isFederal
+    ? calculateAgeDeduction({
+        taxYear,
+        filingStatus,
+        deductionType,
+        people65,
+        income: adjustedIncome,
+      })
+    : 0;
+  // Worked out before the top-bracket reduction of itemized deductions
+  // (section 199A(e)(1)).
+  const deductionForQbi =
+    ageDeduction +
+    (deductionType === DeductionTypeEnum.ITEMIZED.name
+      ? itemizedDeductions
+      : deductionIn(JurisdictionEnum.FEDERAL.name));
+  const qbiDeduction = allowsQbiDeduction(
     jurisdiction,
     filingStatus,
-    deductionType,
-    itemizedDeduction: itemizedDeductions,
-    income: adjustedIncome,
-    ordinaryIncome: netted[0],
-  });
-  const qbiDeduction = isFederal
+    adjustedIncome,
+  )
     ? calculateQbiDeduction({
         taxYear,
         filingStatus,
         businessIncome,
-        taxableIncome: Math.max(0, adjustedIncome - deduction),
+        taxableIncome: Math.max(0, adjustedIncome - deductionForQbi),
         longTermGains: netted[2],
       })
     : 0;
@@ -151,10 +216,13 @@ function calculateYear({
     taxYear,
     jurisdiction,
     filingStatus,
-    ordinaryIncome: ordinaryIncome - qbiDeduction,
+    // Unlike the age deductions, this one also lowers federal alternative
+    // minimum tax, which is worked out from income.
+    ordinaryIncome: ordinaryIncome - (isFederal ? qbiDeduction : 0),
     ...gains,
     deductionType,
     itemizedDeduction: itemizedDeductions,
+    additionalDeduction: isFederal ? ageDeduction : qbiDeduction,
   });
   delete taxes["Total Tax"];
 
@@ -178,14 +246,31 @@ function calculateYear({
     );
   }
 
+  // Commuters pay on what they earn, residents on all their income.
+  const localTax = calculateCityTax({
+    taxYear,
+    city,
+    stateJurisdiction: jurisdiction,
+    filingStatus,
+    earners: [city?.worksOnly ? businessIncome + year.wages : ordinaryIncome],
+    ...gains,
+    deductionType,
+    itemizedDeduction: itemizedDeductions,
+  });
+
   return {
     adjustedIncome,
-    deduction,
+    deduction:
+      deductionIn(jurisdiction, ageDeduction + qbiDeduction) + ageDeduction,
     halfDeduction,
     qbiDeduction,
+    localTax,
     taxBreakdown: {
       ...taxes,
-      "Total Tax": totalAfterCredits(taxes, taxCredits),
+      ...(localTax && { [localTax.label]: localTax.amount }),
+      // State credits don't lower local tax.
+      "Total Tax":
+        totalAfterCredits(taxes, taxCredits) + (localTax?.amount ?? 0),
     },
   };
 }
@@ -230,7 +315,9 @@ function expectedYear({
  * - last year's tax, if `includePriorYearCalculation` and it is filled in
  *
  * `expectedIncome`, `priorYearAgi` and `priorYearTax` are null when blank.
- * `sameEarner` says joint wages belong to the self-employed spouse.
+ * `sameEarner` says joint wages belong to the self-employed spouse. `people65` is
+ * how many of the filers are 65 or older, which only changes federal tax.
+ * `city` adds a local tax that the state collects.
  */
 export function calculateEstimatedTaxes({
   taxYear = TAX_YEAR,
@@ -244,6 +331,8 @@ export function calculateEstimatedTaxes({
   shortTermCapitalGains = 0,
   longTermCapitalGains = 0,
   sameEarner = false,
+  people65 = 0,
+  city = null,
   expectedIncome = null,
   deductionType,
   itemizedDeductions = 0,
@@ -271,6 +360,8 @@ export function calculateEstimatedTaxes({
       deductionType,
       taxCredits: taxCreditsAnnual,
       sameEarner,
+      people65,
+      city,
       year,
     }),
   });

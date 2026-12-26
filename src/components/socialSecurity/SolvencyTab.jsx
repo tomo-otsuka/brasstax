@@ -126,6 +126,7 @@ export function SolvencyTab() {
               <Line
                 data={historicalProjectionData}
                 options={historicalProjectionOptions}
+                aria-label="Line chart of the year each past Trustees Report projected the trust funds would run out"
               />
             </Box>
             <Typography variant="caption" color="text.secondary">

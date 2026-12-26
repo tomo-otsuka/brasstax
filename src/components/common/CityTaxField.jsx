@@ -17,7 +17,15 @@ const BASE_TEXT = {
   stateTax: "of your state income tax",
 };
 
-function describeCity(city, worksOnly) {
+function describeCity(city, worksOnly, isCounty) {
+  if (!city && isCounty) {
+    return "Every county here charges its own income tax. Pick yours to add it.";
+  }
+  if (city?.isCounty) {
+    return city.rate
+      ? `${percent(city.rate)} of your taxable income in this state.`
+      : "The rate goes up with your taxable income in this state.";
+  }
   if (!city) return "Some cities here add their own income tax.";
   if (city.isOther) return "This rate applies to wages only.";
   if (city.brackets) return "Only city residents pay this. Commuters don't.";
@@ -31,7 +39,7 @@ function describeCity(city, worksOnly) {
 }
 
 /**
- * Optional city tax picker for the selected state. Takes `fieldProps` from
+ * Optional city or county tax picker for the selected state. Takes `fieldProps` from
  * `useCityTax`; render it only when the state has cities to offer.
  */
 export function CityTaxField({
@@ -42,19 +50,22 @@ export function CityTaxField({
   onCityChange,
   onTieChange,
   onRateChange,
+  variant = "filled",
+  size = "small",
 }) {
+  const isCounty = Boolean(cities[0]?.isCounty);
   return (
     <>
       <TextField
         select
         id="city-tax"
-        label="City tax (optional)"
+        label={isCounty ? "County tax" : "City tax (optional)"}
         value={selected?.id || ""}
         onChange={(e) => onCityChange(e.target.value)}
         fullWidth
-        variant="filled"
-        size="small"
-        helperText={describeCity(selected, worksOnly)}
+        variant={variant}
+        size={size}
+        helperText={describeCity(selected, worksOnly, isCounty)}
         SelectProps={{ displayEmpty: true }}
         InputLabelProps={{ shrink: true }}
       >
@@ -97,8 +108,8 @@ export function CityTaxField({
           min={0}
           max={100}
           fullWidth
-          variant="filled"
-          size="small"
+          variant={variant}
+          size={size}
           inputProps={{ step: 0.1 }}
           sx={{ mt: 1.5 }}
         />

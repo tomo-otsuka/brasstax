@@ -30,6 +30,7 @@ import {
 import {
   AccountTypeEnum,
   CONTRIBUTION_LIMITS,
+  ROTH_CATCH_UP_WAGES,
 } from "../data/retirementAccountData";
 import {
   checkEligibility,
@@ -62,7 +63,7 @@ const ACCOUNT_TYPES = Object.values(AccountTypeEnum);
 
 /** Contribution and income limits that could rule out this comparison. */
 const EligibilityAlerts = ({ eligibility, accountType, amount, taxYear }) => {
-  const { limit, roth, deduction, spouseDeduction } = eligibility;
+  const { limit, mustBeRoth, roth, deduction, spouseDeduction } = eligibility;
   const { base, most } = CONTRIBUTION_LIMITS[taxYear][accountType];
   const messages = [];
   if (limit === "over") {
@@ -72,6 +73,11 @@ const EligibilityAlerts = ({ eligibility, accountType, amount, taxYear }) => {
   } else if (limit === "age") {
     messages.push(
       `${formatCurrency(amount)} is over the ${taxYear} limit of ${formatCurrency(base)}. You need to be 50 or older to put in more.`,
+    );
+  }
+  if (mustBeRoth) {
+    messages.push(
+      `If this employer paid you more than ${formatCurrency(ROTH_CATCH_UP_WAGES[taxYear])} last year, the part over ${formatCurrency(base)} has to go into a Roth account. The result assumes you can choose.`,
     );
   }
   if (roth !== "full") {
@@ -818,7 +824,11 @@ export const TradVsRoth = ({ searchParams, setSearchParams, showSnackbar }) => {
               </Grid>
 
               <Box sx={{ height: 300 }}>
-                <Line data={chartData} options={chartOptions} />
+                <Line
+                  data={chartData}
+                  options={chartOptions}
+                  aria-label={`Line chart of value after tax by year. After ${yearsToGrow} years: Traditional ${formatCurrency(results.tradFutureNet)}, Roth ${formatCurrency(results.rothFutureNet)}.`}
+                />
               </Box>
             </ResultCard>
           </Box>

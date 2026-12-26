@@ -234,6 +234,7 @@ function App() {
                   px: { lg: 1.25, xl: 1.75 },
                   fontWeight: 500,
                   color: "text.secondary",
+                  opacity: 1,
                   "&:hover": {
                     color: "text.primary",
                     bgcolor: "rgba(255, 255, 255, 0.04)",

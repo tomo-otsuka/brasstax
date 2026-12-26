@@ -3,17 +3,12 @@ import {
   calculateStateIncomeTax,
   calculateTax,
 } from "../taxFunctions";
-import {
-  DeductionTypeEnum,
-  FilingStatusEnum,
-  JurisdictionEnum,
-  TAX_YEAR,
-} from "../constants";
-import { FEDERAL_STANDARD_DEDUCTIONS } from "../data/federalTaxData";
+import { FilingStatusEnum, JurisdictionEnum, TAX_YEAR } from "../constants";
+import { AGE_65_DEDUCTION } from "../data/federalTaxData";
 import {
   AccountTypeEnum,
-  AGE_65_DEDUCTION,
   CONTRIBUTION_LIMITS,
+  ROTH_CATCH_UP_WAGES,
   ROTH_IRA_PHASEOUT,
   TRADITIONAL_IRA_PHASEOUT,
   TRADITIONAL_IRA_SPOUSE_PHASEOUT,
@@ -63,10 +58,11 @@ function retirementTax({ taxYear, income, gains = 0, filingStatus, state }) {
     filingStatus,
     ordinaryIncome: income,
     longTermCapitalGains: gains,
-    deductionType: DeductionTypeEnum.ITEMIZED.name,
-    itemizedDeduction:
-      FEDERAL_STANDARD_DEDUCTIONS[taxYear][filingStatus] +
-      AGE_65_DEDUCTION[taxYear][filingStatus],
+    // Both spouses on a joint return. The separate $6,000 senior deduction ends
+    // after 2028, so it is left out of retirement estimates.
+    additionalDeduction:
+      AGE_65_DEDUCTION[taxYear][filingStatus] *
+      (filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name ? 2 : 1),
   });
   const stateTax = state
     ? calculateTax({
@@ -323,7 +319,8 @@ const phaseStatus = (income, [start, end]) => {
  * `income` as the adjusted gross income the IRS limits use (null if unknown).
  *
  * `limit` is "over", "age" (allowed only from age 50) or null, for the larger of
- * the two contributions. `roth`, `deduction` (with a plan at work) and
+ * the two contributions. `mustBeRoth` is true when the amount over the base limit
+ * may only go into a Roth account at this income. `roth`, `deduction` (with a plan at work) and
  * `spouseDeduction` (only a spouse has one) are "full", "reduced" or "none".
  */
 export function checkEligibility({
@@ -343,13 +340,25 @@ export function checkEligibility({
   if (largest > most) limit = "over";
   else if (largest > base) limit = "age";
 
+  const mustBeRoth =
+    accountType === AccountTypeEnum.WORKPLACE.name &&
+    limit === "age" &&
+    (income === null || income > ROTH_CATCH_UP_WAGES[taxYear]);
+
   const hasIncomeLimits =
     accountType === AccountTypeEnum.IRA.name && income !== null;
   if (!hasIncomeLimits) {
-    return { limit, roth: "full", deduction: "full", spouseDeduction: "full" };
+    return {
+      limit,
+      mustBeRoth,
+      roth: "full",
+      deduction: "full",
+      spouseDeduction: "full",
+    };
   }
   return {
     limit,
+    mustBeRoth,
     roth: phaseStatus(income, ROTH_IRA_PHASEOUT[taxYear][filingStatus]),
     deduction: phaseStatus(
       income,

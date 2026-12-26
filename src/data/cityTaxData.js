@@ -1,4 +1,10 @@
-import { FilingStatusEnum, JurisdictionEnum, TAX_YEAR } from "../constants";
+import {
+  byStatus,
+  FilingStatusEnum,
+  JurisdictionEnum,
+  TAX_YEAR,
+} from "../constants";
+import { COUNTY_TAXES } from "./countyTaxData";
 
 /**
  * City income taxes, grouped by state, for 2026 and later unless a city has
@@ -120,8 +126,8 @@ export const CITY_TAX_DATA = {
 export const OTHER_CITY_LABEL = "City Tax";
 
 // States with unlisted cities that charge a flat tax on wages. New York and
-// Missouri have no others. Maryland, Indiana and Oregon use county or
-// threshold-based taxes that a single wage rate would misstate.
+// Missouri have no others. Maryland and Indiana have county taxes instead, and
+// Oregon's local taxes start at an income that a single rate would misstate.
 const STATES_WITH_OTHER_CITIES = [
   JurisdictionEnum.ALABAMA.name,
   JurisdictionEnum.DELAWARE.name,
@@ -131,11 +137,35 @@ const STATES_WITH_OTHER_CITIES = [
   JurisdictionEnum.PENNSYLVANIA.name,
 ];
 
+const flatBrackets = (rate) => {
+  const brackets = [{ bracketStart: 0, rate }];
+  return byStatus(brackets, brackets, brackets, brackets);
+};
+
+/** A state's counties in the same form as its cities, with `isCounty`. */
+const countyOptions = (stateName, taxYear) =>
+  Object.entries(COUNTY_TAXES[taxYear][stateName] || {}).map(
+    ([name, county]) => {
+      const readable = name.endsWith("City") ? name : `${name} County`;
+      return {
+        id: `${stateName}-${name.toLowerCase().replace(/[^a-z]+/g, "-")}`,
+        readable,
+        label: `${readable} Tax`,
+        isCounty: true,
+        ...(typeof county === "number"
+          ? { rate: county, brackets: flatBrackets(county) }
+          : county),
+      };
+    },
+  );
+
 /**
- * City choices for a state; empty when it has none. Ids are unique across
- * states, so a city left over from another state never matches.
+ * City or county choices for a state; empty when it has none. Ids are unique
+ * across states, so a city left over from another state never matches.
  */
 export function getCityOptions(stateName, taxYear = TAX_YEAR) {
+  const counties = countyOptions(stateName, taxYear);
+  if (counties.length > 0) return counties;
   const cities = (CITY_TAX_DATA[stateName] || []).map((city) => ({
     ...city,
     ...city.years?.[taxYear],
@@ -157,4 +187,17 @@ export const CITY_TAX_LABELS = new Set([
     .flat()
     .map(({ label }) => label),
   OTHER_CITY_LABEL,
+  ...Object.keys(COUNTY_TAXES[TAX_YEAR])
+    .flatMap((stateName) => countyOptions(stateName, TAX_YEAR))
+    .map(({ label }) => label),
+]);
+
+/**
+ * States that collect these local taxes themselves, so that they are part of
+ * the state's estimated payments. Other cities collect their own.
+ */
+export const STATES_COLLECTING_LOCAL_TAX = new Set([
+  JurisdictionEnum.INDIANA.name,
+  JurisdictionEnum.MARYLAND.name,
+  JurisdictionEnum.NEW_YORK.name,
 ]);

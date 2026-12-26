@@ -31,7 +31,11 @@ export function RoiTab() {
         retirees, low earners, and married couples with one earner.
       </Typography>
       <Box sx={{ height: 320, width: "100%", mb: 1 }}>
-        <Bar data={roiChartData} options={roiChartOptions} />
+        <Bar
+          data={roiChartData}
+          options={roiChartOptions}
+          aria-label="Bar chart of benefits received for each dollar of tax paid, by type of worker"
+        />
       </Box>
       <Typography
         variant="caption"

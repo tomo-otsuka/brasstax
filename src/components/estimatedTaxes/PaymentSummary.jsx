@@ -270,6 +270,18 @@ export function PaymentSummary({
                   value={-fullYear.qbiDeduction}
                 />
               )}
+              {fullYear.localTax && (
+                <>
+                  <ResultRow
+                    label={`${place} tax`}
+                    value={taxBreakdown["Total Tax"] - fullYear.localTax.amount}
+                  />
+                  <ResultRow
+                    label={taxLabel(fullYear.localTax.label)}
+                    value={fullYear.localTax.amount}
+                  />
+                </>
+              )}
               <ResultRow label="Total tax" value={taxBreakdown["Total Tax"]} />
               <ResultRow
                 label="Average tax rate"
@@ -277,7 +289,7 @@ export function PaymentSummary({
                 isCurrency={false}
               />
             </Paper>
-            {!isFederal && (
+            {!isFederal && !fullYear.localTax && (
               <Note>County and city income tax isn't included.</Note>
             )}
           </Box>

@@ -120,6 +120,26 @@ describe("city tax data", () => {
   );
 });
 
+describe.each(TAX_YEARS)("county tax data for %d", (year) => {
+  test.each([
+    ["maryland", 24],
+    ["indiana", 92],
+  ])("%s has all %d counties with valid rates", (state, count) => {
+    const counties = getCityOptions(state, year);
+    expect(counties).toHaveLength(count);
+    counties.forEach(({ brackets, wholeIncomeRates }) => {
+      FILING_STATUS_VALUES.forEach((status) => {
+        const rates = (brackets || wholeIncomeRates)[status];
+        expectValidBrackets(rates);
+        rates.forEach(({ rate }) => {
+          expect(rate).toBeGreaterThanOrEqual(0.005);
+          expect(rate).toBeLessThanOrEqual(0.033);
+        });
+      });
+    });
+  });
+});
+
 describe("2027 amounts", () => {
   // Yearly amounts are indexed up, so a lower one is likely a typo. These laws
   // changed the brackets themselves.

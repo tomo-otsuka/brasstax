@@ -16,11 +16,11 @@ const wageExclusion = (wages, exclusions = []) =>
   exclusions.find(({ upTo }) => wages <= upTo)?.amount || 0;
 
 /**
- * City income tax as `{ label, amount }`, or null when no city applies.
+ * City or county income tax as `{ label, amount }`, or null when none applies.
  *
  * `city` is `{ id, worksOnly, rate }`: `worksOnly` is true for commuters, and
  * `rate` (a fraction) is only used by the "Other" option. `earners` lists each
- * earner's ordinary income.
+ * earner's ordinary income, and `spouses` is as in `calculateStateIncomeTax`.
  */
 export function calculateCityTax({
   taxYear = TAX_YEAR,
@@ -32,6 +32,7 @@ export function calculateCityTax({
   longTermCapitalGains,
   deductionType,
   itemizedDeduction,
+  spouses = null,
 }) {
   const data = getCityOptions(stateJurisdiction, taxYear).find(
     ({ id }) => id === city?.id,
@@ -49,10 +50,18 @@ export function calculateCityTax({
     longTermCapitalGains,
     deductionType,
     itemizedDeduction,
+    spouses,
   };
   const result = (amount) => ({ label: data.label, amount });
 
   if (data.isOther) return result(wages * Math.max(0, city.rate || 0));
+  if (data.wholeIncomeRates) {
+    const income = sum(adjustIncomes(incomes));
+    const row = data.wholeIncomeRates[filingStatus].find(
+      ({ bracketStart }) => income > bracketStart,
+    );
+    return result(row ? income * row.rate : 0);
+  }
   if (data.brackets) {
     return result(
       calculateTaxFromBrackets(

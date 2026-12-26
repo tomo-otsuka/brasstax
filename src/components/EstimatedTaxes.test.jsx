@@ -102,4 +102,29 @@ describe("EstimatedTaxes Component", () => {
       ).toBeInTheDocument();
     });
   });
+
+  test("offers the age 65 deductions for federal tax only", () => {
+    const { setSearchParams } = renderPage("otherIncome=60000&timePeriod=3");
+    fireEvent.click(screen.getByRole("checkbox", { name: /65 or older/ }));
+    expect(setSearchParams.mock.calls[0][0].get("over65")).toBe("1");
+    expect(screen.getByText("-$24,150")).toBeInTheDocument();
+  });
+
+  test("offers local tax only where the state collects it", () => {
+    renderPage(
+      "jurisdiction=maryland&ordinaryIncome=100000&timePeriod=3&city=maryland-howard",
+    );
+    expect(screen.getByLabelText("County tax")).toHaveTextContent(
+      "Howard County",
+    );
+    expect(screen.getByText("Howard County Tax")).toBeInTheDocument();
+    expect(screen.queryByText(/isn't included/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/65 or older by/)).not.toBeInTheDocument();
+  });
+
+  test("leaves out cities that collect their own tax", () => {
+    renderPage("jurisdiction=pennsylvania&ordinaryIncome=100000");
+    expect(screen.queryByLabelText(/City tax/)).not.toBeInTheDocument();
+    expect(screen.getByText(/isn't included/)).toBeInTheDocument();
+  });
 });

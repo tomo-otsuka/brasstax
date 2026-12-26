@@ -1,4 +1,4 @@
-import { FilingStatusEnum } from "../constants";
+import { byStatus, FilingStatusEnum } from "../constants";
 
 // 2026: Rev. Proc. 2025-32. 2027: irs.gov, Rev. Proc. 2026-35.
 
@@ -207,6 +207,33 @@ export const FILING_STATUS_TO_LONG_TERM_BRACKETS = {
   2026: FILING_STATUS_TO_LONG_TERM_BRACKETS_2026,
   2027: FILING_STATUS_TO_LONG_TERM_BRACKETS_2027,
 };
+
+/**
+ * Addition to the standard deduction for each person 65 or older, by filing
+ * status. Rev. Proc. 2025-32 and 2026-35.
+ */
+export const AGE_65_DEDUCTION = {
+  2026: byStatus(2050, 1650, 1650, 2050),
+  2027: byStatus(2100, 1700, 1700, 2100),
+};
+
+/**
+ * Senior deduction (section 151(d)(5)(C)), for each person 65 or older in 2025
+ * through 2028, with either deduction type. It shrinks by `rate` of income over
+ * `start`. Married people only get it on a joint return.
+ */
+export const SENIOR_DEDUCTION = {
+  amount: 6000,
+  rate: 0.06,
+  start: byStatus(75000, 150000, null, 75000),
+};
+
+/**
+ * Section 68, from 2026: itemized deductions shrink by this share of themselves,
+ * or of taxable income in the top bracket if that is less, so that they save at
+ * most 35 cents on the dollar.
+ */
+export const ITEMIZED_REDUCTION_RATE = 2 / 37;
 
 /**
  * Alternative minimum tax (irs.gov: Form 6251). The exemption shrinks by

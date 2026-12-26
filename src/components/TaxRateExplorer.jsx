@@ -543,9 +543,10 @@ export const TaxRateExplorer = ({
                     It&apos;s in the federal row.
                   </li>
                   <li>
-                    <strong>City taxes:</strong> Some cities tax residents,
-                    commuters or both. Living in one taxed city while working in
-                    another isn't modeled.
+                    <strong>City and county taxes:</strong> Some cities tax
+                    residents, commuters or both. Living in one taxed city while
+                    working in another isn't modeled. Every county in Maryland
+                    and Indiana taxes its residents.
                   </li>
                 </ul>
               </Typography>
