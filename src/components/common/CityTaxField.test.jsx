@@ -77,4 +77,16 @@ describe.each([
     renderPage(Page, "selectedState=missouri&city=philadelphia");
     expect(screen.getByLabelText(CITY)).toHaveTextContent("None");
   });
+
+  test("offers counties in Maryland", () => {
+    renderPage(Page, "selectedState=maryland");
+    expect(
+      screen.getByText(/Every county here charges its own income tax/),
+    ).toBeInTheDocument();
+    choose(/County tax/, "Howard County");
+    expect(screen.getByText("Howard County Tax")).toBeInTheDocument();
+    expect(screen.getByTestId("query")).toHaveTextContent(
+      "city=maryland-howard",
+    );
+  });
 });

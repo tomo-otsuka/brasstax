@@ -197,6 +197,20 @@ export function getEstimatedPaymentRules(jurisdiction, taxYear = TAX_YEAR) {
 }
 
 /**
+ * States whose taxable income starts from the federal one, after the qualified
+ * business income deduction, with nothing added back. Colorado adds it back over
+ * an income limit (C.R.S. 39-22-104(3)(o)). Idaho has its own line for it (Form
+ * 40). Montana tells filers to leave it out (Publication 1).
+ */
+export const STATES_WITH_QBI_DEDUCTION = new Set([
+  JurisdictionEnum.COLORADO.name,
+  JurisdictionEnum.IDAHO.name,
+  JurisdictionEnum.IOWA.name,
+  JurisdictionEnum.NORTH_DAKOTA.name,
+]);
+export const COLORADO_QBI_MAX_INCOME = { joint: 1000000, other: 500000 };
+
+/**
  * States whose income tax doesn't allow the federal deduction for half of
  * self-employment tax. (Alabama and Massachusetts deduct payroll taxes in
  * their own way, see `stateTaxRules.js`.)

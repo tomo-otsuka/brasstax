@@ -11,6 +11,7 @@ import {
   DEDUCTION_TYPE_VALUES,
 } from "../constants";
 import { STICKY_TOP } from "../constants/layout";
+import { STATES_COLLECTING_LOCAL_TAX } from "../data/cityTaxData";
 import { getEstimatedPaymentRules } from "../data/estimatedPaymentRules";
 import { calculateEstimatedTaxes, nextPayment } from "../utils/estimatedTaxes";
 import { formatLongDate } from "../utils/formatters";
@@ -21,6 +22,8 @@ import {
   enumParam,
   booleanParam,
 } from "./common/useUrlState";
+import { useCityTax } from "./common/useCityTax";
+import { CityTaxField } from "./common/CityTaxField";
 import { usePageMeta } from "./common/usePageMeta";
 import { PaymentBar } from "./estimatedTaxes/PaymentBar";
 import { PaymentSummary } from "./estimatedTaxes/PaymentSummary";
@@ -48,6 +51,8 @@ import { PageHeader } from "./common/PageHeader";
 import { useTaxYear } from "./common/useTaxYear";
 import { AwaitingFiguresNote } from "./common/AwaitingFiguresNote";
 
+const AGE_HELP =
+  "By the end of the year. People 65 or older get larger federal deductions.";
 const AMOUNT_PROPS = { fullWidth: true, inputProps: { step: 1000 } };
 
 export const EstimatedTaxes = ({
@@ -108,6 +113,20 @@ export const EstimatedTaxes = ({
     url,
     "sameEarner",
     booleanParam(false),
+  );
+  const [over65, setOver65] = useUrlState(
+    url,
+    "over65",
+    integerParam(0, { min: 0, max: 2 }),
+  );
+  const {
+    city,
+    hasCities,
+    fieldProps: cityFieldProps,
+  } = useCityTax(
+    url,
+    STATES_COLLECTING_LOCAL_TAX.has(jurisdiction) ? jurisdiction : null,
+    taxYear,
   );
   const [investmentIncome, setInvestmentIncome] = useUrlState(
     url,
@@ -177,6 +196,8 @@ export const EstimatedTaxes = ({
         selfEmploymentIncome,
         wages,
         sameEarner,
+        people65: over65,
+        city,
         investmentIncome,
         otherIncome,
         shortTermCapitalGains,
@@ -198,6 +219,8 @@ export const EstimatedTaxes = ({
       selfEmploymentIncome,
       wages,
       sameEarner,
+      over65,
+      city,
       investmentIncome,
       otherIncome,
       shortTermCapitalGains,
@@ -221,11 +244,9 @@ export const EstimatedTaxes = ({
   );
   const isFederal = jurisdiction === JurisdictionEnum.FEDERAL.name;
   const isLastPeriod = timePeriod === TimePeriodEnum.FOURTH.name;
+  const isJoint = filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name;
   const showsSameEarner =
-    filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name &&
-    isFederal &&
-    selfEmploymentIncome > 0 &&
-    wages > 0;
+    isJoint && isFederal && selfEmploymentIncome > 0 && wages > 0;
 
   return (
     <Box sx={{ flexGrow: 1, padding: 2 }}>
@@ -268,6 +289,23 @@ export const EstimatedTaxes = ({
             about $400 once your profit passes about $1,000, and assuming you
             have no employees). Social Security and Medicare tax withheld from
             wages isn't part of estimated tax, so it's left out.
+          </Typography>
+          <Typography sx={{ mb: 2 }}>
+            If you're 65 or older, federal tax also takes off the larger
+            standard deduction and the senior deduction of up to $6,000 a
+            person. The senior deduction runs through 2028. It shrinks once your
+            income passes $75,000 ($150,000 on a joint return), and you can't
+            take it if you're married filing separately. State results assume
+            you're under 65.
+          </Typography>
+          <Typography sx={{ mb: 2 }}>
+            If you itemize and reach the 37% federal bracket, your deductions
+            are reduced so that they save you at most 35 cents per dollar.
+          </Typography>
+          <Typography sx={{ mb: 2 }}>
+            In Maryland, Indiana and New York, you can add your county or city
+            tax, because you pay it along with your state payments. Cities in
+            other states collect their own.
           </Typography>
           <Typography sx={{ mb: 2 }}>
             <a
@@ -349,6 +387,45 @@ export const EstimatedTaxes = ({
                       ))}
                     </TextField>
                   </Grid>
+                  {isFederal && (
+                    <Grid size={{ xs: 12 }}>
+                      {isJoint ? (
+                        <TextField
+                          select
+                          label="Age 65 or older"
+                          value={over65}
+                          onChange={(e) => setOver65(e.target.value)}
+                          fullWidth
+                          helperText={AGE_HELP}
+                        >
+                          <MenuItem value={0}>Neither of you</MenuItem>
+                          <MenuItem value={1}>One of you</MenuItem>
+                          <MenuItem value={2}>Both of you</MenuItem>
+                        </TextField>
+                      ) : (
+                        <FormControlLabel
+                          control={
+                            <Checkbox
+                              checked={over65 > 0}
+                              onChange={(e) =>
+                                setOver65(e.target.checked ? 1 : 0)
+                              }
+                            />
+                          }
+                          label="I'm 65 or older by the end of the year"
+                        />
+                      )}
+                    </Grid>
+                  )}
+                  {hasCities && (
+                    <Grid size={{ xs: 12 }}>
+                      <CityTaxField
+                        {...cityFieldProps}
+                        variant="outlined"
+                        size="medium"
+                      />
+                    </Grid>
+                  )}
                 </Grid>
                 <AwaitingFiguresNote
                   states={[jurisdiction]}

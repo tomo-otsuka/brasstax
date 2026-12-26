@@ -265,7 +265,7 @@ export const INDEX_BENCHMARKS = [
 const SPCX_ACTUALS = {
   ipoPrice: 135,
   isSample: false,
-  asOf: "2026-12-23",
+  asOf: "2026-12-24",
   closes: {
     "2026-06-12": 160.95,
     "2026-06-15": 192.5,
@@ -402,15 +402,16 @@ const SPCX_ACTUALS = {
     "2026-12-21": 151.77,
     "2026-12-22": 150.35,
     "2026-12-23": 154.91,
+    "2026-12-24": 155.15,
   },
 };
 
 // Anthropic recorded daily closes (source: Investing.com / Yahoo Finance
-// daily history from Nov 19, 2026 debut through Dec 23, 2026).
+// daily history from Nov 19, 2026 debut through Dec 24, 2026).
 const ANT_ACTUALS = {
   ipoPrice: 83,
   isSample: false,
-  asOf: "2026-12-23",
+  asOf: "2026-12-24",
   closes: {
     "2026-11-19": 97.17,
     "2026-11-20": 88.91,
@@ -436,6 +437,7 @@ const ANT_ACTUALS = {
     "2026-12-21": 148.5,
     "2026-12-22": 137.85,
     "2026-12-23": 152.91,
+    "2026-12-24": 157.05,
   },
 };
 

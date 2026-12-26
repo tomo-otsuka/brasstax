@@ -185,6 +185,121 @@ test("only some states deduct half of self-employment tax", () => {
   expect(income("new-jersey")).toBe(100000);
 });
 
+describe("people 65 or older", () => {
+  const deduction = (inputs) => run(inputs).fullYear.deduction;
+
+  test("add to the standard deduction and get the senior deduction", () => {
+    expect(deduction({ otherIncome: 60000 })).toBe(16100);
+    expect(deduction({ otherIncome: 60000, people65: 1 })).toBe(24150);
+  });
+
+  test("lose 6% of income over the limit from the senior deduction", () => {
+    expect(deduction({ otherIncome: 100000, people65: 1 })).toBeCloseTo(
+      16100 + 2050 + 4500,
+    );
+    // Each spouse's $6,000 shrinks by $3,000.
+    expect(
+      deduction({
+        otherIncome: 200000,
+        people65: 2,
+        filingStatus: "married-filing-jointly",
+      }),
+    ).toBeCloseTo(32200 + 2 * (1650 + 3000));
+  });
+
+  test("get no senior deduction filing separately, and count once", () => {
+    expect(
+      deduction({
+        otherIncome: 60000,
+        people65: 2,
+        filingStatus: "married-filing-separately",
+      }),
+    ).toBe(16100 + 1650);
+  });
+
+  test("get only the senior deduction when itemizing", () => {
+    expect(
+      deduction({
+        otherIncome: 60000,
+        people65: 1,
+        deductionType: "itemized",
+        itemizedDeductions: 20000,
+      }),
+    ).toBe(26000);
+  });
+
+  test("owe less federal tax but the same state tax", () => {
+    const taxed = (inputs) => total(run({ otherIncome: 60000, ...inputs }));
+    // Taxable income falls from $43,900 to $35,850, all in the 12% bracket.
+    expect(taxed() - taxed({ people65: 1 })).toBeCloseTo(8050 * 0.12);
+    const state = { jurisdiction: "new-york" };
+    expect(taxed({ ...state, people65: 1 })).toBe(taxed(state));
+  });
+});
+
+describe("local tax paid with state tax", () => {
+  const maryland = { jurisdiction: "maryland", wages: 100000 };
+
+  test("adds the county to the total and to the payment", () => {
+    const without = run(maryland);
+    const r = run({ ...maryland, city: { id: "maryland-howard" } });
+    // 100,000 - 3,350 - 3,200
+    expect(r.fullYear.localTax).toEqual({
+      label: "Howard County Tax",
+      amount: expect.closeTo(93450 * 0.032),
+    });
+    expect(r.requiredForYear - without.requiredForYear).toBeCloseTo(
+      93450 * 0.032 * 0.9,
+    );
+  });
+
+  test("isn't lowered by state credits", () => {
+    const r = run({
+      ...maryland,
+      city: { id: "maryland-howard" },
+      taxCreditsAnnual: 1e6,
+    });
+    expect(total(r)).toBeCloseTo(93450 * 0.032);
+  });
+
+  test("taxes Yonkers commuters on earnings only", () => {
+    const r = run({
+      jurisdiction: "new-york",
+      wages: 50000,
+      investmentIncome: 50000,
+      city: { id: "yonkers", worksOnly: true },
+    });
+    expect(r.fullYear.localTax.amount).toBeCloseTo(250);
+  });
+});
+
+describe("business income deduction in states", () => {
+  const qbi = (inputs) =>
+    run({ selfEmploymentIncome: 100000, ...inputs }).fullYear.qbiDeduction;
+
+  test("applies where state tax starts from federal taxable income", () => {
+    const federal = qbi();
+    ["colorado", "idaho", "iowa", "north-dakota"].forEach((jurisdiction) =>
+      expect(qbi({ jurisdiction })).toBeCloseTo(federal),
+    );
+    ["montana", "california", "virginia"].forEach((jurisdiction) =>
+      expect(qbi({ jurisdiction })).toBe(0),
+    );
+  });
+
+  test("lowers the state's tax", () => {
+    const r = run({ jurisdiction: "iowa", selfEmploymentIncome: 100000 });
+    // 100,000 - 7,064.78 - 16,100 - 15,367.05, at 3.8% less the $40 credit
+    expect(total(r)).toBeCloseTo(61468.18 * 0.038 - 40, 1);
+  });
+
+  test("ends in Colorado above $500,000 of income", () => {
+    const colorado = { jurisdiction: "colorado" };
+    expect(qbi({ ...colorado, wages: 390000 })).toBe(400);
+    expect(qbi({ ...colorado, wages: 450000 })).toBe(0);
+  });
+});
+
 describe("calculateEstimatedTaxes", () => {
   test("annualizes first-period income by 4x and owes 25% of it", () => {
     const q1 = run({ timePeriod: 0, wages: 50000 });
@@ -307,4 +422,21 @@ describe("calculateEstimatedTaxes", () => {
   test("zero income has a zero average rate", () => {
     expect(run({}).averageTaxRate).toBe(0);
   });
+});
+
+test("itemized deductions save at most 35% in the top bracket", () => {
+  const itemized = (inputs) =>
+    run({ deductionType: "itemized", wages: 1000000, ...inputs });
+  const saved =
+    total(itemized()) - total(itemized({ itemizedDeductions: 50000 }));
+  expect(saved).toBeCloseTo(50000 * 0.35);
+  // Only $20,000 of income is over the $640,600 start of the bracket.
+  expect(
+    itemized({ wages: 660600, itemizedDeductions: 50000 }).fullYear.deduction,
+  ).toBeCloseTo(50000 - (2 / 37) * 20000);
+  // States don't follow the reduction.
+  expect(
+    itemized({ jurisdiction: "new-york", itemizedDeductions: 50000 }).fullYear
+      .deduction,
+  ).toBe(50000);
 });

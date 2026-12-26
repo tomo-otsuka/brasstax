@@ -4,6 +4,7 @@ import {
   FEDERAL_STANDARD_DEDUCTIONS,
   FEDERAL_INCOME_TAX_BRACKETS,
   FILING_STATUS_TO_LONG_TERM_BRACKETS,
+  ITEMIZED_REDUCTION_RATE,
 } from "./data/federalTaxData.js";
 import {
   STATE_TAX_DATA,
@@ -124,6 +125,7 @@ export function calculateStateIncomeTax({
   longTermCapitalGains = 0,
   deductionType = DeductionTypeEnum.STANDARD.name,
   itemizedDeduction = 0,
+  additionalDeduction = 0,
   spouses = null,
 }) {
   const incomes = {
@@ -135,6 +137,7 @@ export function calculateStateIncomeTax({
     longTermCapitalGains,
     deductionType,
     itemizedDeduction,
+    additionalDeduction,
     spouses,
   };
   const [taxableOrdinary, taxableShortTerm, taxableLongTerm] =
@@ -233,6 +236,9 @@ export function calculateStatePayrollTax(
  * ones; a state as the primary `jurisdiction` gives its income tax alone.
  * `city` (see `calculateCityTax`) adds a city tax in `stateJurisdiction`.
  *
+ * `additionalDeduction` comes off income in the primary jurisdiction on top of
+ * the standard or itemized deduction.
+ *
  * `ordinaryIncome` is a total, or an object with each earner's amount. On a
  * joint return with two earners, `spouseGains` can list whose gains are whose,
  * as `[{ shortTermCapitalGains, longTermCapitalGains }, ...]`; otherwise the
@@ -247,6 +253,7 @@ export function calculateTax({
   longTermCapitalGains = 0,
   deductionType = DeductionTypeEnum.STANDARD.name,
   itemizedDeduction = 0,
+  additionalDeduction = 0,
   taxCredits = 0,
   stateJurisdiction = null,
   city = null,
@@ -282,6 +289,7 @@ export function calculateTax({
       longTermCapitalGains: ltcg,
       deductionType,
       itemizedDeduction,
+      additionalDeduction,
     });
 
   const taxBreakdown = {};
@@ -310,7 +318,11 @@ export function calculateTax({
 
   taxBreakdown[incomeTaxLabel(jurisdiction)] = isFederal
     ? calculateIncomeTax(adjustedIncomes)
-    : calculateStateIncomeTax({ jurisdiction, ...stateIncomes });
+    : calculateStateIncomeTax({
+        jurisdiction,
+        ...stateIncomes,
+        additionalDeduction,
+      });
 
   // LTCG Tax (Federal preferential rates, or state-specific LTCG brackets such as WA)
   taxBreakdown["LTCG Tax"] = calculateLongTermCapitalGainsTax(adjustedIncomes);
@@ -393,6 +405,7 @@ export function calculateTax({
     longTermCapitalGains: ltcg,
     deductionType,
     itemizedDeduction,
+    spouses,
   });
   if (cityTax) {
     taxBreakdown[cityTax.label] = cityTax.amount;
@@ -467,6 +480,7 @@ export function adjustIncomes({
   longTermCapitalGains = 0,
   deductionType = DeductionTypeEnum.STANDARD.name,
   itemizedDeduction = 0,
+  additionalDeduction = 0,
   spouses = null,
 }) {
   const [ordinary, shortTerm, longTerm] = netCapitalLosses({
@@ -493,11 +507,13 @@ export function adjustIncomes({
     filingStatus,
     deductionType,
     itemizedDeduction,
+    additionalDeduction,
     income: context.income,
     ordinaryIncome: context.ordinaryIncome,
     spouses,
   });
   const subtractions =
+    additionalDeduction +
     (rules.deductionIsCredit ? 0 : deduction) +
     (rules.exemption?.(context) || 0) +
     (rules.federalTaxDeduction?.(context) || 0);
@@ -516,6 +532,8 @@ export function adjustIncomes({
 /**
  * Calculates deduction based on type and jurisdiction data. Some states change
  * it with income (before deductions), of which `ordinaryIncome` is part.
+ * `additionalDeduction` isn't in the result, but lowers the taxable income that
+ * federal itemized deductions shrink with.
  */
 export function calculateDeduction({
   taxYear = TAX_YEAR,
@@ -523,6 +541,7 @@ export function calculateDeduction({
   filingStatus,
   deductionType = DeductionTypeEnum.STANDARD.name,
   itemizedDeduction = 0,
+  additionalDeduction = 0,
   income = 0,
   ordinaryIncome = income,
   spouses = null,
@@ -543,9 +562,33 @@ export function calculateDeduction({
     deduction = _getStandardDeduction(taxYear, jurisdiction, filingStatus);
     if (standardDeduction) deduction = standardDeduction(deduction, context);
   } else if (deductionType === DeductionTypeEnum.ITEMIZED.name) {
-    deduction = itemizedDeduction;
+    deduction =
+      jurisdiction === JurisdictionEnum.FEDERAL.name
+        ? limitItemizedDeduction({
+            taxYear,
+            filingStatus,
+            itemizedDeduction,
+            income: income - additionalDeduction,
+          })
+        : itemizedDeduction;
   }
   return maxDeduction ? Math.min(deduction, maxDeduction(context)) : deduction;
+}
+
+/** Federal itemized deductions after the reduction in the top bracket. */
+function limitItemizedDeduction({
+  taxYear,
+  filingStatus,
+  itemizedDeduction,
+  income,
+}) {
+  const [{ bracketStart: topBracketStart }] =
+    FEDERAL_INCOME_TAX_BRACKETS[taxYear][filingStatus];
+  const inTopBracket = Math.max(0, income - topBracketStart);
+  return (
+    itemizedDeduction -
+    ITEMIZED_REDUCTION_RATE * Math.min(itemizedDeduction, inTopBracket)
+  );
 }
 
 function _getStandardDeduction(taxYear, jurisdiction, filingStatus) {
@@ -659,7 +702,7 @@ export function calculateLongTermCapitalGainsTax({
  * place of the standard deduction and rates of 26% and 28%, adds to
  * `regularTax`. Long-term gains keep their lower rates, on top of
  * `taxableOrdinaryIncome`. Itemized deductions count in full, although the part
- * for state and local taxes would not.
+ * for state and local taxes would not. The top-bracket reduction doesn't apply.
  */
 export function calculateAlternativeMinimumTax({
   taxYear = TAX_YEAR,

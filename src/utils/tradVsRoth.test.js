@@ -245,6 +245,7 @@ describe("checkEligibility", () => {
     });
   const allClear = {
     limit: null,
+    mustBeRoth: false,
     roth: "full",
     deduction: "full",
     spouseDeduction: "full",
@@ -274,10 +275,29 @@ describe("checkEligibility", () => {
       check({ income: 245000, filingStatus: "married-filing-jointly" }),
     ).toEqual({
       limit: null,
+      mustBeRoth: false,
       roth: "reduced",
       deduction: "none",
       spouseDeduction: "reduced",
     });
+  });
+
+  test("workplace extras must be Roth above last year's pay limit", () => {
+    const mustBeRoth = (overrides) =>
+      check({
+        accountType: "401k",
+        income: 150001,
+        traditionalContribution: 30000,
+        ...overrides,
+      }).mustBeRoth;
+    expect(mustBeRoth()).toBe(true);
+    expect(mustBeRoth({ income: null })).toBe(true);
+    expect(mustBeRoth({ income: 150000 })).toBe(false);
+    expect(mustBeRoth({ taxYear: 2027 })).toBe(false);
+    expect(mustBeRoth({ traditionalContribution: 24500 })).toBe(false);
+    expect(
+      mustBeRoth({ accountType: "ira", traditionalContribution: 8000 }),
+    ).toBe(false);
   });
 
   test("skips income limits for workplace plans and unknown income", () => {

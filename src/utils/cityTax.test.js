@@ -85,3 +85,48 @@ describe("calculateTax with a city", () => {
     expect(tax["City Tax"]).toBeCloseTo(3750);
   });
 });
+
+describe("county taxes", () => {
+  const countyTax = (county, inputs = {}) => {
+    const [state] = county.split("-");
+    const tax = taxFor(
+      state,
+      { id: county },
+      { ordinaryIncome: 100000, longTermCapitalGains: 0, ...inputs },
+    );
+    return Object.entries(tax).find(([name]) =>
+      /(County|City) Tax$/.test(name),
+    );
+  };
+  // 100,000 - 3,350 - 3,200
+  const taxable = 93450;
+
+  test("apply a flat rate to the state's taxable income", () => {
+    const [label, amount] = countyTax("maryland-prince-george-s");
+    expect(label).toBe("Prince George's County Tax");
+    expect(amount).toBeCloseTo(taxable * 0.032);
+    expect(countyTax("maryland-baltimore-city")[0]).toBe("Baltimore City Tax");
+    // 100,000 - 1,000
+    expect(countyTax("indiana-marion")[1]).toBeCloseTo(99000 * 0.0202);
+  });
+
+  test("Anne Arundel taxes each slice at its own rate", () => {
+    expect(countyTax("maryland-anne-arundel")[1]).toBeCloseTo(
+      50000 * 0.027 + (taxable - 50000) * 0.0294,
+    );
+  });
+
+  test("Frederick taxes all income at one rate", () => {
+    expect(countyTax("maryland-frederick")[1]).toBeCloseTo(taxable * 0.0296);
+    expect(countyTax("maryland-frederick", { ordinaryIncome: 0 })[1]).toBe(0);
+  });
+
+  test("use the rates for the tax year", () => {
+    expect(countyTax("maryland-montgomery", { taxYear: 2027 })[1]).toBeCloseTo(
+      50000 * 0.027 + (taxable - 50000) * 0.03,
+    );
+    expect(countyTax("indiana-miami", { taxYear: 2027 })[1]).toBeCloseTo(
+      99000 * 0.024,
+    );
+  });
+});

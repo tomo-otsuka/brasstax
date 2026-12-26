@@ -642,6 +642,7 @@ export function SocialSecurity({
                     <Line
                       data={claimingChartData}
                       options={claimingChartOptions}
+                      aria-label={`Line chart of total benefits by age. By the end: ${formatCurrency(results.final62)} claiming at 62, ${formatCurrency(results.finalFra)} at ${fraLabel}, ${formatCurrency(results.final70)} at 70.`}
                     />
                   </Box>
                 </ResultCard>

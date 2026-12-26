@@ -414,7 +414,11 @@ export const Prop13Analysis = ({
                       <Box
                         sx={{ mt: 3, height: { xs: 300, sm: 380, md: 480 } }}
                       >
-                        <Line data={chartData} options={VALUE_CHART_OPTIONS} />
+                        <Line
+                          data={chartData}
+                          options={VALUE_CHART_OPTIONS}
+                          aria-label="Line chart of assessed value and market value by year"
+                        />
                       </Box>
                     )}
                   </CardContent>

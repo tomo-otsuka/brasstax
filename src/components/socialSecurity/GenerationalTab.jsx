@@ -77,7 +77,11 @@ export function GenerationalTab() {
         </Typography>
       </Alert>
       <Box sx={{ height: 350, width: "100%", mb: 1 }}>
-        <Bar data={generationalValueData} options={generationalValueOptions} />
+        <Bar
+          data={generationalValueData}
+          options={generationalValueOptions}
+          aria-label="Bar chart of Social Security's value to each generation"
+        />
       </Box>
       <Typography
         variant="caption"

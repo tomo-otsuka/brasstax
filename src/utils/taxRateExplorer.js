@@ -35,14 +35,17 @@ const groupOf = (name) => {
  * `taxes` leaves out the ones that are zero.
  */
 export function groupTaxes(breakdown, stateName) {
-  const hasCity = Object.keys(breakdown).some((name) =>
+  const localTax = Object.keys(breakdown).find((name) =>
     CITY_TAX_LABELS.has(name),
   );
+  const localKind = localTax?.endsWith("County Tax") ? "county" : "city";
   const labels = {
     federal: "Federal income",
     payroll: "Payroll",
     gains: "Capital gains",
-    state: hasCity ? `${stateName} and city income` : `${stateName} income`,
+    state: localTax
+      ? `${stateName} and ${localKind} income`
+      : `${stateName} income`,
   };
   return Object.entries(labels).map(([id, label]) => {
     const taxes = Object.entries(breakdown).filter(

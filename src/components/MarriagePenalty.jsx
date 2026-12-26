@@ -423,8 +423,8 @@ export function MarriagePenalty({
               </a>
             </Typography>
             <Typography variant="body2">
-              A city tax applies to both people. Living in one taxed city while
-              working in another isn't modeled.
+              A city or county tax applies to both people. Living in one taxed
+              city while working in another isn't modeled.
             </Typography>
           </AccordionDetails>
         </Accordion>

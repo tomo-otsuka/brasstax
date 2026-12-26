@@ -62,11 +62,8 @@ export const TRADITIONAL_IRA_SPOUSE_PHASEOUT = {
 };
 
 /**
- * Addition to the federal standard deduction from age 65, for both spouses on a
- * joint return. Rev. Proc. 2025-32 and 2026-35. The separate $6,000 senior
- * deduction ends after 2028, so it is left out of retirement estimates.
+ * Extra contributions from age 50 to a workplace plan must be Roth for people
+ * paid more than this by the employer the year before.
+ * irs.gov: Notices 2025-67 and 2026-66.
  */
-export const AGE_65_DEDUCTION = {
-  2026: byStatus(2050, 2 * 1650, 1650, 2050),
-  2027: byStatus(2100, 2 * 1700, 1700, 2100),
-};
+export const ROTH_CATCH_UP_WAGES = { 2026: 150000, 2027: 155000 };
