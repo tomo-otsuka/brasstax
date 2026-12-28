@@ -228,7 +228,7 @@ describe("people 65 or older", () => {
     ).toBe(26000);
   });
 
-  test("owe less federal tax but the same state tax", () => {
+  test("owe less federal tax, and the same tax in states with no rules for them", () => {
     const taxed = (inputs) => total(run({ otherIncome: 60000, ...inputs }));
     // Taxable income falls from $43,900 to $35,850, all in the 12% bracket.
     expect(taxed() - taxed({ people65: 1 })).toBeCloseTo(8050 * 0.12);

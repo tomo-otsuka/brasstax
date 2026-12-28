@@ -27,10 +27,10 @@ const flat = (rate) => sameForAll(brackets([rate], []));
 
 /**
  * States that had not published all of their yearly amounts for a tax year when
- * these tables were last checked (December 24, 2026). They use the latest ones
+ * these tables were last checked (December 28, 2026). They use the latest ones
  * from the year before, which are usually a little lower after inflation.
- * - Brackets: Arkansas, California, Idaho, North Dakota, Oregon, South Carolina,
- *   Vermont and Wisconsin
+ * - Brackets: Arkansas, California, Idaho, North Dakota, South Carolina, Vermont
+ *   and Wisconsin
  * - Standard deduction: the same states other than Idaho and North Dakota, plus
  *   D.C., Louisiana and Maryland
  * - Georgia: a cut to 4.865% and a larger deduction depend on revenue tests
@@ -50,7 +50,6 @@ export const STATES_AWAITING_FIGURES = {
       JurisdictionEnum.LOUISIANA,
       JurisdictionEnum.MARYLAND,
       JurisdictionEnum.NORTH_DAKOTA,
-      JurisdictionEnum.OREGON,
       JurisdictionEnum.SOUTH_CAROLINA,
       JurisdictionEnum.UTAH,
       JurisdictionEnum.VERMONT,
@@ -87,6 +86,9 @@ export const STANDARD_DEDUCTIONS_2027 = {
   [JurisdictionEnum.MINNESOTA.name]: byStatus(15800, 31600, 15800, 23750),
   // revenue.nebraska.gov: 2027 Form 1040N-ES
   [JurisdictionEnum.NEBRASKA.name]: byStatus(9100, 18200, 9100, 13400),
+  // oregon.gov/dor: 2027 withholding formulas. They leave out heads of household,
+  // whose 2026 amount is raised by the same 3.1%.
+  [JurisdictionEnum.OREGON.name]: byStatus(3000, 6000, 3000, 4840),
   // tax.ri.gov: ADV 2026-24
   [JurisdictionEnum.RHODE_ISLAND.name]: byStatus(11550, 23150, 11575, 17350),
   // tax.virginia.gov: 2026 Legislative Summary
@@ -191,6 +193,14 @@ export const INCOME_TAX_BRACKETS_2027 = {
   ),
   // S.L. 2026-41
   [JurisdictionEnum.NORTH_CAROLINA.name]: flat(0.0349),
+  // oregon.gov/dor: 2027 withholding formulas
+  [JurisdictionEnum.OREGON.name]: bracketsByStatus(
+    [0.0475, 0.0675, 0.0875, 0.099],
+    [4700, 11750, 125000],
+    [9400, 23500, 250000],
+    [4700, 11750, 125000],
+    [9400, 23500, 250000],
+  ),
   // tax.ri.gov: ADV 2026-24, with the 1% surtax over $1 million
   [JurisdictionEnum.RHODE_ISLAND.name]: sameForAll(
     brackets([0.0375, 0.0475, 0.0599, 0.0699], [84700, 192550, 1000000]),
