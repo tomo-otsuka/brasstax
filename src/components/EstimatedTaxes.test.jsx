@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { EstimatedTaxes } from "./EstimatedTaxes";
 
 const renderPage = (query, setSearchParams = jest.fn()) => {
@@ -103,7 +103,7 @@ describe("EstimatedTaxes Component", () => {
     });
   });
 
-  test("offers the age 65 deductions for federal tax only", () => {
+  test("takes off the age 65 deductions", () => {
     const { setSearchParams } = renderPage("otherIncome=60000&timePeriod=3");
     fireEvent.click(screen.getByRole("checkbox", { name: /65 or older/ }));
     expect(setSearchParams.mock.calls[0][0].get("over65")).toBe("1");
@@ -119,6 +119,13 @@ describe("EstimatedTaxes Component", () => {
     );
     expect(screen.getByText("Howard County Tax")).toBeInTheDocument();
     expect(screen.queryByText(/isn't included/)).not.toBeInTheDocument();
+  });
+
+  test("asks about age only where it changes the tax", () => {
+    renderPage("jurisdiction=georgia&otherIncome=60000&timePeriod=3&over65=1");
+    expect(screen.getByLabelText(/65 or older by/)).toBeChecked();
+    cleanup();
+    renderPage("jurisdiction=new-york&otherIncome=60000&timePeriod=3");
     expect(screen.queryByText(/65 or older by/)).not.toBeInTheDocument();
   });
 

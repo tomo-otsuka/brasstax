@@ -13,6 +13,7 @@ import {
 import { STICKY_TOP } from "../constants/layout";
 import { STATES_COLLECTING_LOCAL_TAX } from "../data/cityTaxData";
 import { getEstimatedPaymentRules } from "../data/estimatedPaymentRules";
+import { STATE_SENIOR_RULES } from "../data/stateSeniorRules";
 import { calculateEstimatedTaxes, nextPayment } from "../utils/estimatedTaxes";
 import { formatLongDate } from "../utils/formatters";
 import {
@@ -51,8 +52,6 @@ import { PageHeader } from "./common/PageHeader";
 import { useTaxYear } from "./common/useTaxYear";
 import { AwaitingFiguresNote } from "./common/AwaitingFiguresNote";
 
-const AGE_HELP =
-  "By the end of the year. People 65 or older get larger federal deductions.";
 const AMOUNT_PROPS = { fullWidth: true, inputProps: { step: 1000 } };
 
 export const EstimatedTaxes = ({
@@ -243,6 +242,8 @@ export const EstimatedTaxes = ({
     ({ name }) => name === timePeriod,
   );
   const isFederal = jurisdiction === JurisdictionEnum.FEDERAL.name;
+  const hasAgeRules =
+    isFederal || Boolean(STATE_SENIOR_RULES[taxYear][jurisdiction]);
   const isLastPeriod = timePeriod === TimePeriodEnum.FOURTH.name;
   const isJoint = filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name;
   const showsSameEarner =
@@ -295,8 +296,16 @@ export const EstimatedTaxes = ({
             standard deduction and the senior deduction of up to $6,000 a
             person. The senior deduction runs through 2028. It shrinks once your
             income passes $75,000 ($150,000 on a joint return), and you can't
-            take it if you're married filing separately. State results assume
-            you're under 65.
+            take it if you're married filing separately.
+          </Typography>
+          <Typography sx={{ mb: 2 }}>
+            State results include what your state gives everyone 65 or older,
+            such as a larger deduction or a credit. They leave out breaks that
+            are only for pensions, retirement account withdrawals or Social
+            Security, or that start at another age, such as Michigan's at 67. If
+            you qualify for one of those, leave the untaxed part out of your
+            income. Georgia's exclusion covers investment income too, so it's
+            included.
           </Typography>
           <Typography sx={{ mb: 2 }}>
             If you itemize and reach the 37% federal bracket, your deductions
@@ -387,7 +396,7 @@ export const EstimatedTaxes = ({
                       ))}
                     </TextField>
                   </Grid>
-                  {isFederal && (
+                  {hasAgeRules && (
                     <Grid size={{ xs: 12 }}>
                       {isJoint ? (
                         <TextField
@@ -396,7 +405,7 @@ export const EstimatedTaxes = ({
                           value={over65}
                           onChange={(e) => setOver65(e.target.value)}
                           fullWidth
-                          helperText={AGE_HELP}
+                          helperText="By the end of the year"
                         >
                           <MenuItem value={0}>Neither of you</MenuItem>
                           <MenuItem value={1}>One of you</MenuItem>

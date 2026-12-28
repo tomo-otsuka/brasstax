@@ -1,13 +1,13 @@
 {
   "files": {
     "main.css": "/brasstax/static/css/main.538c0573.css",
-    "main.js": "/brasstax/static/js/main.a2594dcc.js",
-    "static/js/585.48ad01a2.chunk.js": "/brasstax/static/js/585.48ad01a2.chunk.js",
-    "static/js/986.2147427d.chunk.js": "/brasstax/static/js/986.2147427d.chunk.js",
-    "static/js/535.c8dd44d1.chunk.js": "/brasstax/static/js/535.c8dd44d1.chunk.js",
-    "static/js/387.36e90771.chunk.js": "/brasstax/static/js/387.36e90771.chunk.js",
-    "static/js/819.3d0dba0f.chunk.js": "/brasstax/static/js/819.3d0dba0f.chunk.js",
-    "static/js/176.8b924d8f.chunk.js": "/brasstax/static/js/176.8b924d8f.chunk.js",
+    "main.js": "/brasstax/static/js/main.e1ed145e.js",
+    "static/js/585.6d1961d5.chunk.js": "/brasstax/static/js/585.6d1961d5.chunk.js",
+    "static/js/986.0d18cbd1.chunk.js": "/brasstax/static/js/986.0d18cbd1.chunk.js",
+    "static/js/535.256b02f9.chunk.js": "/brasstax/static/js/535.256b02f9.chunk.js",
+    "static/js/387.ee976393.chunk.js": "/brasstax/static/js/387.ee976393.chunk.js",
+    "static/js/819.60f2e447.chunk.js": "/brasstax/static/js/819.60f2e447.chunk.js",
+    "static/js/176.fa6fb4f4.chunk.js": "/brasstax/static/js/176.fa6fb4f4.chunk.js",
     "static/js/5.a174e5c3.chunk.js": "/brasstax/static/js/5.a174e5c3.chunk.js",
     "static/js/153.316b7f2f.chunk.js": "/brasstax/static/js/153.316b7f2f.chunk.js",
     "static/js/763.e0e25551.chunk.js": "/brasstax/static/js/763.e0e25551.chunk.js",
@@ -21,17 +21,17 @@
     "static/js/30.0fc44362.chunk.js": "/brasstax/static/js/30.0fc44362.chunk.js",
     "static/js/958.c9ea77b6.chunk.js": "/brasstax/static/js/958.c9ea77b6.chunk.js",
     "static/js/496.a8c1795b.chunk.js": "/brasstax/static/js/496.a8c1795b.chunk.js",
-    "static/js/207.893ec8ab.chunk.js": "/brasstax/static/js/207.893ec8ab.chunk.js",
+    "static/js/640.acf8be0a.chunk.js": "/brasstax/static/js/640.acf8be0a.chunk.js",
     "index.html": "/brasstax/index.html",
     "static/media/brasstax-logo.svg": "/brasstax/static/media/brasstax-logo.bcb16120ea0d03cf1a53328dc54f54c3.svg",
     "main.538c0573.css.map": "/brasstax/static/css/main.538c0573.css.map",
-    "main.a2594dcc.js.map": "/brasstax/static/js/main.a2594dcc.js.map",
-    "585.48ad01a2.chunk.js.map": "/brasstax/static/js/585.48ad01a2.chunk.js.map",
-    "986.2147427d.chunk.js.map": "/brasstax/static/js/986.2147427d.chunk.js.map",
-    "535.c8dd44d1.chunk.js.map": "/brasstax/static/js/535.c8dd44d1.chunk.js.map",
-    "387.36e90771.chunk.js.map": "/brasstax/static/js/387.36e90771.chunk.js.map",
-    "819.3d0dba0f.chunk.js.map": "/brasstax/static/js/819.3d0dba0f.chunk.js.map",
-    "176.8b924d8f.chunk.js.map": "/brasstax/static/js/176.8b924d8f.chunk.js.map",
+    "main.e1ed145e.js.map": "/brasstax/static/js/main.e1ed145e.js.map",
+    "585.6d1961d5.chunk.js.map": "/brasstax/static/js/585.6d1961d5.chunk.js.map",
+    "986.0d18cbd1.chunk.js.map": "/brasstax/static/js/986.0d18cbd1.chunk.js.map",
+    "535.256b02f9.chunk.js.map": "/brasstax/static/js/535.256b02f9.chunk.js.map",
+    "387.ee976393.chunk.js.map": "/brasstax/static/js/387.ee976393.chunk.js.map",
+    "819.60f2e447.chunk.js.map": "/brasstax/static/js/819.60f2e447.chunk.js.map",
+    "176.fa6fb4f4.chunk.js.map": "/brasstax/static/js/176.fa6fb4f4.chunk.js.map",
     "5.a174e5c3.chunk.js.map": "/brasstax/static/js/5.a174e5c3.chunk.js.map",
     "153.316b7f2f.chunk.js.map": "/brasstax/static/js/153.316b7f2f.chunk.js.map",
     "763.e0e25551.chunk.js.map": "/brasstax/static/js/763.e0e25551.chunk.js.map",
@@ -45,10 +45,10 @@
     "30.0fc44362.chunk.js.map": "/brasstax/static/js/30.0fc44362.chunk.js.map",
     "958.c9ea77b6.chunk.js.map": "/brasstax/static/js/958.c9ea77b6.chunk.js.map",
     "496.a8c1795b.chunk.js.map": "/brasstax/static/js/496.a8c1795b.chunk.js.map",
-    "207.893ec8ab.chunk.js.map": "/brasstax/static/js/207.893ec8ab.chunk.js.map"
+    "640.acf8be0a.chunk.js.map": "/brasstax/static/js/640.acf8be0a.chunk.js.map"
   },
   "entrypoints": [
     "static/css/main.538c0573.css",
-    "static/js/main.a2594dcc.js"
+    "static/js/main.e1ed145e.js"
   ]
 }

@@ -32,6 +32,8 @@ export function calculateCityTax({
   longTermCapitalGains,
   deductionType,
   itemizedDeduction,
+  people65 = 0,
+  earnedIncome = null,
   spouses = null,
 }) {
   const data = getCityOptions(stateJurisdiction, taxYear).find(
@@ -50,6 +52,8 @@ export function calculateCityTax({
     longTermCapitalGains,
     deductionType,
     itemizedDeduction,
+    people65,
+    earnedIncome,
     spouses,
   };
   const result = (amount) => ({ label: data.label, amount });

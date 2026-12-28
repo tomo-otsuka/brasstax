@@ -20,7 +20,8 @@ import {
   STATES_WITH_QBI_DEDUCTION,
   STATES_WITHOUT_SELF_EMPLOYMENT_TAX_DEDUCTION,
 } from "../data/estimatedPaymentRules";
-import { AGE_65_DEDUCTION, SENIOR_DEDUCTION } from "../data/federalTaxData";
+import { STATE_SENIOR_RULES } from "../data/stateSeniorRules";
+import { calculateAgeDeduction, countFilers } from "./ageDeduction";
 import { calculateCityTax } from "./cityTax";
 import {
   calculateQbiDeduction,
@@ -97,29 +98,6 @@ function totalIncome(filingStatus, year) {
   }).reduce((sum, amount) => sum + amount, 0);
 }
 
-/**
- * Federal deductions for `people65` filers who are 65 or older: the addition to
- * the standard deduction and the temporary senior deduction.
- */
-export function calculateAgeDeduction({
-  taxYear = TAX_YEAR,
-  filingStatus,
-  deductionType,
-  people65,
-  income,
-}) {
-  const people = Math.min(people65, isJoint(filingStatus) ? 2 : 1);
-  const standard =
-    deductionType === DeductionTypeEnum.STANDARD.name
-      ? AGE_65_DEDUCTION[taxYear][filingStatus]
-      : 0;
-  const { amount, rate, start } = SENIOR_DEDUCTION;
-  const senior = isMfs(filingStatus)
-    ? 0
-    : Math.max(0, amount - rate * Math.max(0, income - start[filingStatus]));
-  return people * (standard + senior);
-}
-
 /** Whether a jurisdiction's tax takes off the business income deduction. */
 function allowsQbiDeduction(jurisdiction, filingStatus, income) {
   if (jurisdiction === JurisdictionEnum.COLORADO.name) {
@@ -171,6 +149,7 @@ function calculateYear({
 
   const netted = netCapitalLosses({ filingStatus, ordinaryIncome, ...gains });
   const adjustedIncome = netted.reduce((sum, amount) => sum + amount, 0);
+  const earnedIncome = businessIncome + year.wages;
   const deductionIn = (place, additionalDeduction = 0) =>
     calculateDeduction({
       taxYear,
@@ -181,20 +160,30 @@ function calculateYear({
       additionalDeduction,
       income: adjustedIncome,
       ordinaryIncome: netted[0],
+      people65,
     });
+  const federalAgeDeduction = calculateAgeDeduction({
+    taxYear,
+    filingStatus,
+    deductionType,
+    people65,
+    income: adjustedIncome,
+  });
+  // Most states add part of theirs to the standard deduction instead.
   const ageDeduction = isFederal
-    ? calculateAgeDeduction({
+    ? federalAgeDeduction
+    : (STATE_SENIOR_RULES[taxYear][jurisdiction]?.deduction?.({
         taxYear,
         filingStatus,
-        deductionType,
-        people65,
+        people: countFilers(filingStatus),
+        people65: Math.min(people65, countFilers(filingStatus)),
         income: adjustedIncome,
-      })
-    : 0;
+        earnedIncome,
+      }) ?? 0);
   // Worked out before the top-bracket reduction of itemized deductions
   // (section 199A(e)(1)).
   const deductionForQbi =
-    ageDeduction +
+    federalAgeDeduction +
     (deductionType === DeductionTypeEnum.ITEMIZED.name
       ? itemizedDeductions
       : deductionIn(JurisdictionEnum.FEDERAL.name));
@@ -223,6 +212,8 @@ function calculateYear({
     deductionType,
     itemizedDeduction: itemizedDeductions,
     additionalDeduction: isFederal ? ageDeduction : qbiDeduction,
+    people65,
+    earnedIncome,
   });
   delete taxes["Total Tax"];
 
@@ -252,10 +243,12 @@ function calculateYear({
     city,
     stateJurisdiction: jurisdiction,
     filingStatus,
-    earners: [city?.worksOnly ? businessIncome + year.wages : ordinaryIncome],
+    earners: [city?.worksOnly ? earnedIncome : ordinaryIncome],
     ...gains,
     deductionType,
     itemizedDeduction: itemizedDeductions,
+    people65,
+    earnedIncome,
   });
 
   return {
@@ -316,8 +309,8 @@ function expectedYear({
  *
  * `expectedIncome`, `priorYearAgi` and `priorYearTax` are null when blank.
  * `sameEarner` says joint wages belong to the self-employed spouse. `people65` is
- * how many of the filers are 65 or older, which only changes federal tax.
- * `city` adds a local tax that the state collects.
+ * how many of the filers are 65 or older. `city` adds a local tax that the state
+ * collects.
  */
 export function calculateEstimatedTaxes({
   taxYear = TAX_YEAR,

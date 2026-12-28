@@ -11,7 +11,9 @@ import {
   STATE_STANDARD_DEDUCTION_AMOUNTS,
 } from "./data/stateTaxData.js";
 import { STATE_PAYROLL_TAXES } from "./data/statePayrollTaxData.js";
+import { STATE_SENIOR_RULES } from "./data/stateSeniorRules.js";
 import { STATE_TAX_RULES } from "./data/stateTaxRules.js";
+import { calculateAgeDeduction, countFilers } from "./utils/ageDeduction";
 import { calculateCityTax } from "./utils/cityTax";
 import {
   FilingStatusEnum,
@@ -54,9 +56,6 @@ function incomeTaxLabel(jurisdiction) {
   return `${JurisdictionNameToEnum[jurisdiction]?.readable || jurisdiction} Income Tax`;
 }
 
-const countFilers = (filingStatus) =>
-  filingStatus === FilingStatusEnum.MARRIED_FILING_JOINTLY.name ? 2 : 1;
-
 const statePayrollTaxLabel = (jurisdiction) =>
   `${JurisdictionNameToEnum[jurisdiction].readable} Payroll Tax`;
 
@@ -73,8 +72,11 @@ function stateTaxContext({
   longTermCapitalGains,
   deductionType,
   itemizedDeduction,
+  people65,
+  earnedIncome,
   spouses,
 }) {
+  const income = ordinaryIncome + shortTermCapitalGains + longTermCapitalGains;
   const incomes = {
     ordinaryIncome,
     shortTermCapitalGains,
@@ -90,6 +92,13 @@ function stateTaxContext({
         ...incomes,
         deductionType,
         itemizedDeduction,
+        additionalDeduction: calculateAgeDeduction({
+          taxYear,
+          filingStatus,
+          deductionType,
+          people65,
+          income,
+        }),
       })
     : {};
   return {
@@ -97,8 +106,10 @@ function stateTaxContext({
     taxYear,
     filingStatus,
     people: countFilers(filingStatus),
+    people65: Math.min(people65, countFilers(filingStatus)),
+    earnedIncome: earnedIncome ?? ordinaryIncome,
     spouses,
-    income: ordinaryIncome + shortTermCapitalGains + longTermCapitalGains,
+    income,
     federalTax: needsFederalTax
       ? federalTaxes["Federal Income Tax"] +
         federalTaxes["LTCG Tax"] +
@@ -115,6 +126,10 @@ function stateTaxContext({
  * `spouses` is each spouse's own `{ ordinaryIncome, shortTermCapitalGains,
  * longTermCapitalGains }` on a joint return, for states that tax spouses
  * separately or give two-earner credits. Without it, one earner is assumed.
+ *
+ * `people65` is how many filers are 65 or older, and `earnedIncome` is the part
+ * of `ordinaryIncome` from work, by default all of it (see
+ * `STATE_SENIOR_RULES`).
  */
 export function calculateStateIncomeTax({
   taxYear = TAX_YEAR,
@@ -126,6 +141,8 @@ export function calculateStateIncomeTax({
   deductionType = DeductionTypeEnum.STANDARD.name,
   itemizedDeduction = 0,
   additionalDeduction = 0,
+  people65 = 0,
+  earnedIncome = null,
   spouses = null,
 }) {
   const incomes = {
@@ -138,6 +155,8 @@ export function calculateStateIncomeTax({
     deductionType,
     itemizedDeduction,
     additionalDeduction,
+    people65,
+    earnedIncome,
     spouses,
   };
   const [taxableOrdinary, taxableShortTerm, taxableLongTerm] =
@@ -173,7 +192,9 @@ export function calculateStateIncomeTax({
       : Infinity;
 
   const tax = taxOn(taxableIncome);
-  if (!adjustTax) return Math.min(tax, separateTax);
+  const seniorCredit =
+    people65 > 0 && STATE_SENIOR_RULES[taxYear][jurisdiction]?.credit;
+  if (!adjustTax && !seniorCredit) return Math.min(tax, separateTax);
 
   const [ordinary, shortTerm, longTerm] = netCapitalLosses(incomes);
   const context = stateTaxContext({
@@ -182,29 +203,30 @@ export function calculateStateIncomeTax({
     shortTermCapitalGains: shortTerm,
     longTermCapitalGains: longTerm,
   });
-  const adjusted = Math.max(
-    0,
-    adjustTax(tax, {
-      ...context,
-      taxableIncome,
-      taxableShortTerm,
-      taxableLongTerm,
-      deduction: calculateDeduction({
-        taxYear,
-        jurisdiction,
-        filingStatus,
-        deductionType,
-        itemizedDeduction,
-        income: context.income,
-        ordinaryIncome: context.ordinaryIncome,
-        spouses,
-      }),
-      brackets:
-        STATE_TAX_DATA[taxYear][jurisdiction].income_tax_brackets[filingStatus],
-      taxOn,
+  const taxContext = {
+    ...context,
+    taxableIncome,
+    taxableShortTerm,
+    taxableLongTerm,
+    deduction: calculateDeduction({
+      taxYear,
+      jurisdiction,
+      filingStatus,
+      deductionType,
+      itemizedDeduction,
+      income: context.income,
+      ordinaryIncome: context.ordinaryIncome,
+      people65,
+      spouses,
     }),
-  );
-  return Math.min(adjusted, separateTax);
+    brackets:
+      STATE_TAX_DATA[taxYear][jurisdiction].income_tax_brackets?.[filingStatus],
+    taxOn,
+  };
+  const adjusted =
+    (adjustTax ? adjustTax(tax, taxContext) : tax) -
+    (seniorCredit ? seniorCredit(taxContext) : 0);
+  return Math.min(Math.max(0, adjusted), separateTax);
 }
 
 /**
@@ -237,7 +259,9 @@ export function calculateStatePayrollTax(
  * `city` (see `calculateCityTax`) adds a city tax in `stateJurisdiction`.
  *
  * `additionalDeduction` comes off income in the primary jurisdiction on top of
- * the standard or itemized deduction.
+ * the standard or itemized deduction. `people65` and `earnedIncome` only change
+ * state and local tax (see `calculateStateIncomeTax`); for federal tax, pass
+ * `calculateAgeDeduction` as the `additionalDeduction`.
  *
  * `ordinaryIncome` is a total, or an object with each earner's amount. On a
  * joint return with two earners, `spouseGains` can list whose gains are whose,
@@ -254,6 +278,8 @@ export function calculateTax({
   deductionType = DeductionTypeEnum.STANDARD.name,
   itemizedDeduction = 0,
   additionalDeduction = 0,
+  people65 = 0,
+  earnedIncome = null,
   taxCredits = 0,
   stateJurisdiction = null,
   city = null,
@@ -290,6 +316,8 @@ export function calculateTax({
       deductionType,
       itemizedDeduction,
       additionalDeduction,
+      people65,
+      earnedIncome,
     });
 
   const taxBreakdown = {};
@@ -313,6 +341,8 @@ export function calculateTax({
     longTermCapitalGains: ltcg,
     deductionType,
     itemizedDeduction,
+    people65,
+    earnedIncome,
     spouses,
   };
 
@@ -405,6 +435,8 @@ export function calculateTax({
     longTermCapitalGains: ltcg,
     deductionType,
     itemizedDeduction,
+    people65,
+    earnedIncome,
     spouses,
   });
   if (cityTax) {
@@ -481,6 +513,8 @@ export function adjustIncomes({
   deductionType = DeductionTypeEnum.STANDARD.name,
   itemizedDeduction = 0,
   additionalDeduction = 0,
+  people65 = 0,
+  earnedIncome = null,
   spouses = null,
 }) {
   const [ordinary, shortTerm, longTerm] = netCapitalLosses({
@@ -499,6 +533,8 @@ export function adjustIncomes({
     longTermCapitalGains: longTerm,
     deductionType,
     itemizedDeduction,
+    people65,
+    earnedIncome,
     spouses,
   });
   const deduction = calculateDeduction({
@@ -510,12 +546,16 @@ export function adjustIncomes({
     additionalDeduction,
     income: context.income,
     ordinaryIncome: context.ordinaryIncome,
+    people65,
     spouses,
   });
+  const seniorDeduction =
+    people65 > 0 && STATE_SENIOR_RULES[taxYear][jurisdiction]?.deduction;
   const subtractions =
     additionalDeduction +
     (rules.deductionIsCredit ? 0 : deduction) +
     (rules.exemption?.(context) || 0) +
+    (seniorDeduction ? seniorDeduction(context) : 0) +
     (rules.federalTaxDeduction?.(context) || 0);
 
   const adjOrdinary = ordinary - subtractions;
@@ -533,7 +573,8 @@ export function adjustIncomes({
  * Calculates deduction based on type and jurisdiction data. Some states change
  * it with income (before deductions), of which `ordinaryIncome` is part.
  * `additionalDeduction` isn't in the result, but lowers the taxable income that
- * federal itemized deductions shrink with.
+ * federal itemized deductions shrink with. The addition to a state's standard
+ * deduction for `people65` is in the result.
  */
 export function calculateDeduction({
   taxYear = TAX_YEAR,
@@ -544,6 +585,7 @@ export function calculateDeduction({
   additionalDeduction = 0,
   income = 0,
   ordinaryIncome = income,
+  people65 = 0,
   spouses = null,
 }) {
   const { standardDeduction, maxDeduction } =
@@ -559,7 +601,13 @@ export function calculateDeduction({
 
   let deduction = 0;
   if (deductionType === DeductionTypeEnum.STANDARD.name) {
-    deduction = _getStandardDeduction(taxYear, jurisdiction, filingStatus);
+    const seniorAddition =
+      STATE_SENIOR_RULES[taxYear][jurisdiction]?.standardDeduction;
+    deduction =
+      _getStandardDeduction(taxYear, jurisdiction, filingStatus) +
+      (seniorAddition
+        ? Math.min(people65, context.people) * seniorAddition(context)
+        : 0);
     if (standardDeduction) deduction = standardDeduction(deduction, context);
   } else if (deductionType === DeductionTypeEnum.ITEMIZED.name) {
     deduction =

@@ -9,8 +9,8 @@ import {
 
 /**
  * State income tax rules that brackets and a flat standard deduction
- * (see `stateTaxData.js`) can't express. Everyone is assumed to be under 65
- * with no dependents. Gains are assumed to be on ordinary investments such as
+ * (see `stateTaxData.js`) can't express. These are for people under 65
+ * with no dependents; `stateSeniorRules.js` has what changes at 65. Gains are assumed to be on ordinary investments such as
  * stocks, not on farms, small businesses or in-state property.
  *
  * Each state may set any of these. They take the taxpayer's context,
@@ -145,6 +145,13 @@ const CALIFORNIA_CREDIT_PHASEOUT = byStatus(
   { start: 260800, per: 1250 },
   { start: 391200, per: 2500 },
 );
+
+// ftb.ca.gov: 2026 exemption credit of $158 a person, reduced by $6 for each
+// $2,500 of income over the start.
+export const californiaCredit = ({ income, filingStatus }) => {
+  const { start, per } = CALIFORNIA_CREDIT_PHASEOUT[filingStatus];
+  return Math.max(0, 158 - (6 * Math.max(0, income - start)) / per);
+};
 
 // Personal credit: starts of the 75%, 70%, 30%, 14% and 9% rows of Table E.
 // Rows after the 70%, 30%, 14% and 9% ones follow every $500.
@@ -404,12 +411,23 @@ const OREGON_FEDERAL_TAX_CAP = (cap, start, step) =>
     i === 0 ? 0 : start + step * (i - 1) - 1,
     cap * share,
   ]);
-const OREGON = byStatus(
-  { cap: OREGON_FEDERAL_TAX_CAP(8750, 125000, 5000), creditLimit: 100000 },
-  { cap: OREGON_FEDERAL_TAX_CAP(8750, 250000, 10000), creditLimit: 200000 },
-  { cap: OREGON_FEDERAL_TAX_CAP(4375, 125000, 5000), creditLimit: 100000 },
-  { cap: OREGON_FEDERAL_TAX_CAP(8750, 250000, 10000), creditLimit: 200000 },
-);
+const OREGON_CREDIT_LIMIT = byStatus(100000, 200000, 100000, 200000);
+// oregon.gov/dor: withholding formulas (federal tax subtraction, up to
+// `maxFederalTax`) and OR-40 instructions (exemption credit).
+const oregon = ({ maxFederalTax, credit }) => {
+  const caps = byStatus(
+    OREGON_FEDERAL_TAX_CAP(maxFederalTax, 125000, 5000),
+    OREGON_FEDERAL_TAX_CAP(maxFederalTax, 250000, 10000),
+    OREGON_FEDERAL_TAX_CAP(maxFederalTax / 2, 125000, 5000),
+    OREGON_FEDERAL_TAX_CAP(maxFederalTax, 250000, 10000),
+  );
+  return {
+    federalTaxDeduction: ({ federalTax, income, filingStatus }) =>
+      Math.min(federalTax, stepValue(income, caps[filingStatus])),
+    adjustTax: (tax, { income, people, filingStatus }) =>
+      tax - (income <= OREGON_CREDIT_LIMIT[filingStatus] ? credit * people : 0),
+  };
+};
 
 // tax.ri.gov: inflation-adjusted amounts. The deduction and exemptions shrink by
 // 20% for each `step` of income over `start`.
@@ -476,14 +494,9 @@ const STATE_TAX_RULES_2026 = {
       return total - ARKANSAS_CREDIT[filingStatus];
     },
   },
-  // ftb.ca.gov: 2026 exemption credit of $158 a person, reduced by $6 for each
-  // $2,500 of income over the start.
   [JurisdictionEnum.CALIFORNIA.name]: {
-    adjustTax: (tax, { income, people, filingStatus }) => {
-      const { start, per } = CALIFORNIA_CREDIT_PHASEOUT[filingStatus];
-      const reduction = (6 * Math.max(0, income - start)) / per;
-      return tax - people * Math.max(0, 158 - reduction);
-    },
+    adjustTax: (tax, context) =>
+      tax - context.people * californiaCredit(context),
   },
   // tax.colorado.gov: from 2026, federal deductions over this limit are added
   // back when income is $300,000 or more (Proposition MM).
@@ -666,14 +679,7 @@ const STATE_TAX_RULES_2026 = {
     },
   },
   [JurisdictionEnum.OKLAHOMA.name]: { exemption: perPerson(1000) },
-  // oregon.gov/dor: 2026 withholding formulas (federal tax subtraction) and
-  // OR-40 instructions (exemption credit).
-  [JurisdictionEnum.OREGON.name]: {
-    federalTaxDeduction: ({ federalTax, income, filingStatus }) =>
-      Math.min(federalTax, stepValue(income, OREGON[filingStatus].cap)),
-    adjustTax: (tax, { income, people, filingStatus }) =>
-      tax - (income <= OREGON[filingStatus].creditLimit ? 263 * people : 0),
-  },
+  [JurisdictionEnum.OREGON.name]: oregon({ maxFederalTax: 8750, credit: 263 }),
   [JurisdictionEnum.RHODE_ISLAND.name]: rhodeIsland({
     exemption: 5250,
     start: 261000,
@@ -767,6 +773,7 @@ const STATE_TAX_RULES_2027 = {
     byStatus(65000, 130000, 65000, 97500),
   ),
   [JurisdictionEnum.NEBRASKA.name]: { adjustTax: creditPerPerson(181) },
+  [JurisdictionEnum.OREGON.name]: oregon({ maxFederalTax: 9000, credit: 272 }),
   [JurisdictionEnum.RHODE_ISLAND.name]: rhodeIsland({
     exemption: 5400,
     start: 269550,
